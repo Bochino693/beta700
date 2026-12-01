@@ -20,6 +20,7 @@ Mesa arcade 12 × 12 com toque capacitivo para 1, 2 ou 4 jogadores. O **jogo rod
 | `godot/` | o jogo: `main.gd` (telas, menus, placar, som), `jogos.gd` (as regras), `mesa.gd` (Wi‑Fi/UDP), `main.tscn` (5 linhas: o Godot 4 exige uma cena principal), `ferramentas/teste_auto.gd` |
 | `esp32/grid_blast_mesa/` | firmware da mesa (Arduino IDE) |
 | `esp32/teste_pc/` | roda o firmware no PC, com sensores simulados, para testar sem hardware |
+| `diagrama_montagem.html` | diagrama de fiação da mesa (abra no navegador) |
 
 ---
 
@@ -102,28 +103,35 @@ No preset, preencha *Keystore → Release* com esse arquivo, o alias e a senha, 
 **Arduino IDE:** instale a placa **esp32** (Espressif) e a biblioteca **FastLED 3.9 ou mais nova**. Escolha **ESP32 Dev Module** e carregue `esp32/grid_blast_mesa/grid_blast_mesa.ino`.
 
 ### Ligações
-```
- ESP32 GPIO21 (SDA) ─┬─ TCA9548A (0x70) ── canal 0: MPR121 0x5A 0x5B 0x5C 0x5D  → fileiras 0-3
- ESP32 GPIO22 (SCL) ─┘                  ├─ canal 1: MPR121 0x5A 0x5B 0x5C 0x5D  → fileiras 4-7
-                                        └─ canal 2: MPR121 0x5A 0x5B 0x5C 0x5D  → fileiras 8-11
-   (endereço do MPR121 pelo pino ADDR: GND=0x5A, 3V3=0x5B, SDA=0x5C, SCL=0x5D)
-   eletrodo 0..11 de cada MPR121 = coluna 0..11 daquela fileira
+O desenho completo, com as três figuras, as tabelas e o checklist, está em **[`diagrama_montagem.html`](diagrama_montagem.html)**: abra no navegador.
 
- GPIO25 ─ 330 Ω ─┐
- GPIO26 ─ 330 Ω ─┤ 74AHCT125 (3,3 V → 5 V) ─ DIN das 4 partes da fita (144 LEDs cada)
- GPIO27 ─ 330 Ω ─┤
- GPIO32 ─ 330 Ω ─┘
- Fonte 5 V 20 A ── injete +5 V no começo de cada parte da fita · GND comum com o ESP32
+A mesa é montada em **4 faixas iguais de 12 × 3 quadrados**, e cada faixa tem o mesmo kit: 1 canal do TCA9548A, 3 MPR121 e 1 saída de LED. Cada MPR121 cuida de um **bloco de 4 × 3 quadrados** e fica no centro dele, assim nenhum fio de anel passa de 15 cm.
 ```
-- MPR121 e TCA9548A em **3,3 V**. Fio do anel até o MPR121 com **no máximo 15 cm**, como no seu projeto.
-- Orientação: a fileira 0 é o **lado de cima** (P1/P2). A coluna 0 fica **à esquerda de quem está no lado de baixo** (P3 / jogador do 1P).
-- LEDs com `MAPA_LEDS 0`: matriz de 24 × 24 LEDs em zigue-zague por fileira de LEDs. A fileira 0 vai da coluna 0 até a 23, a fileira 1 volta. A primeira saída pega as fileiras de LED 0–5, a segunda 6–11, e assim por diante. Se cada quadrado tiver a sua plaquinha de 4 LEDs ligados em sequência, use `MAPA_LEDS 1`.
+ ESP32 GPIO21 (SDA) ─┬─ TCA9548A (0x70) ─ canal 0: MPR121 0x5A 0x5B 0x5C → faixa 0 (fileiras 0-2)
+ ESP32 GPIO22 (SCL) ─┘                  ├ canal 1: MPR121 0x5A 0x5B 0x5C → faixa 1 (fileiras 3-5)
+                                        ├ canal 2: MPR121 0x5A 0x5B 0x5C → faixa 2 (fileiras 6-8)
+                                        └ canal 3: MPR121 0x5A 0x5B 0x5C → faixa 3 (fileiras 9-11)
+   0x5A = ADDR no GND, colunas 0-3 · 0x5B = ADDR no 3V3, colunas 4-7 · 0x5C = ADDR no SDA, colunas 8-11
+   eletrodos: E0-E3 na fileira de cima do bloco, E4-E7 na do meio, E8-E11 na de baixo
+
+ GPIO25 ─ 74AHCT125 pino 2 → 3  ─ 330 Ω ─ DIN faixa 0 (LEDs 0-143)
+ GPIO26 ─ 74AHCT125 pino 5 → 6  ─ 330 Ω ─ DIN faixa 1 (LEDs 144-287)
+ GPIO27 ─ 74AHCT125 pino 9 → 8  ─ 330 Ω ─ DIN faixa 2 (LEDs 288-431)
+ GPIO32 ─ 74AHCT125 pino 12 → 11 ─ 330 Ω ─ DIN faixa 3 (LEDs 432-575)
+   74AHCT125: pino 14 no +5 V, pino 7 no GND, pinos 1, 4, 10 e 13 (OE) no GND
+
+ Fonte 5 V 20 A ─ +5 V em cada faixa (fusível 10 A + 1000 µF) · GND comum com tudo
+```
+- TCA9548A e MPR121 no **3,3 V** do ESP32. As fitas e o 74AHCT125 ficam no 5 V da fonte.
+- Nas plaquinhas MPR121 mais baratas, o ADDR costuma vir ligado ao GND por uma trilha: corte essa trilha nos chips 0x5B e 0x5C.
+- Orientação: a fileira 0 é o **lado de cima** (P1/P2) e a coluna 0 é o **lado da torre**.
+- LEDs com `MAPA_LEDS 0`: cada faixa é um pedaço de fita separado (matriz de 24 × 6 LEDs) que entra pelo lado da torre e vai em zigue-zague: fileira de LED par da esquerda para a direita, ímpar de volta. Se cada quadrado tiver a sua plaquinha de 4 LEDs ligados em sequência, use `MAPA_LEDS 1`.
 
 ### Testar a mesa sozinha (sem TV)
 Sem a TV conectada, a mesa entra no **modo local**:
 - arco-íris fraco;
 - o quadrado tocado acende branco;
-- a **fileira de um MPR121 que não respondeu pisca vermelha**.
+- o **bloco 4 × 3 de um MPR121 que não respondeu pisca vermelho**.
 
 No Monitor Serial (115200):
 
@@ -160,7 +168,7 @@ Recordes por jogo e modo ficam em `user://grid_blast.cfg`.
 godot --headless --path godot -- --autoteste
 ```
 ```bash
-# 18 testes do firmware (toque, palma, reenvio, LEDs, sensor que cai e volta)
+# 20 testes do firmware (mapa dos sensores, toque, palma, reenvio, LEDs, sensor que cai e volta)
 cd esp32/teste_pc && g++ -std=gnu++17 -Iinc main.cpp -o teste_mesa && ./teste_mesa
 ```
 ```bash

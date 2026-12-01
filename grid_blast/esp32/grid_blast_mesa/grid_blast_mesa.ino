@@ -11,8 +11,11 @@
    (IP 192.168.4.1) e conversa por UDP na porta 4210.
 
    Sem TV conectada (ou durante a montagem), a mesa entra no MODO LOCAL:
-   arco-iris fraco, o quadrado tocado acende branco e a fileira de um sensor
-   que nao respondeu pisca vermelha - da para testar tudo sem a TV Box.
+   arco-iris fraco, o quadrado tocado acende branco e o bloco 4 x 3 de um
+   sensor que nao respondeu pisca vermelho - da para testar tudo sem a TV Box.
+
+   Montagem em 4 FAIXAS iguais de 12 x 3 quadrados. Cada faixa tem:
+     1 canal do multiplexador TCA9548A + 3 MPR121 + 1 saida de LEDs.
 
    Placa ......: ESP32 Dev Module (ESP32-WROOM)
    Bibliotecas : FastLED 3.9 ou mais nova (Wire e WiFi ja vem com o ESP32)
@@ -44,8 +47,12 @@
 #define PORTA_UDP 4210
 
 // ---- Toque: 12 x MPR121 atras de um multiplexador TCA9548A ----------------
-// Chip k: canal k/4 do multiplexador, endereco 0x5A + (k % 4) (pino ADDR).
-// Cada chip cuida de uma FILEIRA de 12 quadrados: eletrodo e = coluna e.
+// Cada MPR121 cuida de um BLOCO de 4 x 3 quadrados, para o fio do anel ate o
+// chip ficar abaixo de 15 cm (no centro do bloco, o mais longe fica a ~11 cm).
+//   faixa f (fileiras 3f a 3f+2) = canal f do TCA9548A
+//   0x5A = colunas 0-3 | 0x5B = colunas 4-7 | 0x5C = colunas 8-11  (pino ADDR)
+//   E0-E3 = 1a fileira do bloco, E4-E7 = 2a, E8-E11 = 3a, da coluna menor
+//   para a maior. Chip k: faixa k / 3, posicao k % 3.
 #define PINO_SDA 21
 #define PINO_SCL 22
 #define I2C_HZ 400000
@@ -53,8 +60,7 @@
 #define NUM_CHIPS 12
 #define LIMIAR_TOQUE 8   // menor = mais sensivel (acrilico de 6 mm: comece com 6-8)
 #define LIMIAR_SOLTA 4   // sempre menor que LIMIAR_TOQUE
-const uint8_t LINHA_DO_CHIP[NUM_CHIPS] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
-#define INVERTER_COLUNAS 0  // 1 = eletrodo 0 fica na coluna 11
+#define CHIPS_POR_FAIXA 3
 
 // ---- LEDs -----------------------------------------------------------------
 #define LADO 12
@@ -128,6 +134,7 @@ uint32_t ultimoShowMs = 0;
 uint8_t canalDoChip(uint8_t k);
 uint8_t enderecoDoChip(uint8_t k);
 uint8_t celulaDe(uint8_t k, uint8_t e);
+uint8_t chipDaCelula(uint8_t c);
 void muxCanal(uint8_t ch);
 bool mprEscreve(uint8_t end, uint8_t reg, uint8_t val);
 bool mprLe(uint8_t end, uint8_t reg, uint8_t *buf, uint8_t n);
@@ -148,13 +155,18 @@ void iniciarWifi();
 
 // ============================== SENSORES =====================================
 
-uint8_t canalDoChip(uint8_t k) { return k / 4; }
-uint8_t enderecoDoChip(uint8_t k) { return 0x5A + (k % 4); }
+uint8_t canalDoChip(uint8_t k) { return k / CHIPS_POR_FAIXA; }
+uint8_t enderecoDoChip(uint8_t k) { return 0x5A + (k % CHIPS_POR_FAIXA); }
 
+// Eletrodo e do chip k -> quadrado da mesa
 uint8_t celulaDe(uint8_t k, uint8_t e) {
-  uint8_t x = INVERTER_COLUNAS ? (LADO - 1 - e) : e;
-  return LINHA_DO_CHIP[k] * LADO + x;
+  uint8_t x = (k % CHIPS_POR_FAIXA) * 4 + (e % 4);
+  uint8_t y = (k / CHIPS_POR_FAIXA) * 3 + (e / 4);
+  return y * LADO + x;
 }
+
+// Quadrado da mesa -> chip que le esse quadrado
+uint8_t chipDaCelula(uint8_t c) { return (c / LADO / 3) * CHIPS_POR_FAIXA + (c % LADO) / 4; }
 
 void muxCanal(uint8_t ch) {
   if ((int8_t)ch == canalAtual) return;
@@ -214,8 +226,9 @@ void iniciarSensores() {
   Serial.printf("Sensores MPR121 respondendo: %d de %d\n", __builtin_popcount(mascaraChips), NUM_CHIPS);
   for (uint8_t k = 0; k < NUM_CHIPS; k++)
     if (!chipOk[k])
-      Serial.printf("  FALTA o chip %d (canal %d do mux, endereco 0x%02X) = fileira %d\n", k, canalDoChip(k),
-                    enderecoDoChip(k), LINHA_DO_CHIP[k]);
+      Serial.printf("  FALTA o chip %d (canal %d do mux, endereco 0x%02X) = fileiras %d-%d, colunas %d-%d\n", k,
+                    canalDoChip(k), enderecoDoChip(k), (k / CHIPS_POR_FAIXA) * 3, (k / CHIPS_POR_FAIXA) * 3 + 2,
+                    (k % CHIPS_POR_FAIXA) * 4, (k % CHIPS_POR_FAIXA) * 4 + 3);
 }
 
 void varrer() {
@@ -391,15 +404,14 @@ void montarLeds() {
     }
 }
 
-// Sem TV: arco-iris fraco, toque acende branco, fileira sem sensor pisca
+// Sem TV: arco-iris fraco, toque acende branco, bloco sem sensor pisca
 void desenharLocal() {
   uint32_t t = millis();
   bool pisca = (t / 300) & 1;
   for (uint8_t c = 0; c < N_QUADRADOS; c++) {
     uint8_t x = c % LADO, y = c / LADO;
     CRGB k = CHSV((uint8_t)(t / 20 + x * 8 + y * 5), 255, 40);
-    for (uint8_t ch = 0; ch < NUM_CHIPS; ch++)
-      if (!chipOk[ch] && LINHA_DO_CHIP[ch] == y) k = pisca ? CRGB(120, 0, 0) : CRGB(0, 0, 0);
+    if (!chipOk[chipDaCelula(c)]) k = pisca ? CRGB(120, 0, 0) : CRGB(0, 0, 0);
     if (tocado[c]) k = CRGB(60, 60, 60);
     if (brilhoLocal[c]) {
       k = CRGB(brilhoLocal[c], brilhoLocal[c], brilhoLocal[c]);

@@ -6,6 +6,7 @@
 
 extern int simForca[144];          // "quanto de mao" em cima de cada quadrado
 extern bool simChipPresente[12];
+int simCelula(int chip, int eletrodo);  // o mesmo mapa do firmware
 
 struct MprSim {
   uint8_t reg[256];
@@ -15,7 +16,7 @@ struct MprSim {
     int fil[13], base[13];
     uint16_t st = 0;
     for (int e = 0; e < 13; e++) {
-      int d = (e < 12 && rodando) ? simForca[chip * 12 + e] : 0;
+      int d = (e < 12 && rodando) ? simForca[simCelula(chip, e)] : 0;
       base[e] = 200; fil[e] = 800 - d;
       if (e < 12 && rodando && d >= reg[0x41 + 2 * e] && reg[0x41 + 2 * e] > 0) st |= 1 << e;
     }
@@ -37,7 +38,7 @@ struct TwoWire {
   TwoWire() { for (auto &c : chip) c.reset(); }
   int achar(uint8_t a) {
     for (int k = 0; k < 12; k++)
-      if (simChipPresente[k] && (mux & (1 << (k / 4))) && a == 0x5A + k % 4) return k;
+      if (simChipPresente[k] && (mux & (1 << (k / 3))) && a == 0x5A + k % 3) return k;
     return -1;
   }
   bool begin(int, int, uint32_t) { return true; }
