@@ -1,0 +1,39 @@
+; GRID BLAST - projeto Godot 4 (testado no 4.4.1)
+; Renderizador "Compatibility" (OpenGL ES 3.0) em PC e Android: e o que roda
+; bem nas TV Box com GPU Mali (G31, G52, G57...). Mali-400/450 so tem
+; OpenGL ES 2.0 e NAO roda Godot 4.
+
+config_version=5
+
+[application]
+
+config/name="GRID BLAST"
+config/description="Mesa arcade de quadrados de luz - placar na TV"
+run/main_scene="res://main.tscn"
+run/max_fps=60
+config/features=PackedStringArray("4.4", "GL Compatibility")
+boot_splash/bg_color=Color(0.027, 0.039, 0.078, 1)
+boot_splash/show_image=false
+
+[debug]
+
+gdscript/warnings/integer_division=0
+gdscript/warnings/narrowing_conversion=0
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/handheld/orientation=0
+window/energy_saving/keep_screen_on=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.027, 0.039, 0.078, 1)
