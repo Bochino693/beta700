@@ -1,0 +1,7 @@
+# binarios do simulador
+simulador_pc/simulador
+simulador_pc/*.exe
+# saida de build da IDE / arduino-cli
+build/
+*.hex
+*.elf
