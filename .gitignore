@@ -5,3 +5,8 @@ simulador_pc/*.exe
 build/
 *.hex
 *.elf
+
+# APKs gerados pelo Godot
+grid_blast/exportado/
+*.apk
+*.aab

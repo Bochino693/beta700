@@ -57,14 +57,41 @@ O projeto usa o renderizador **Compatibility (OpenGL ES 3.0)**, o mais leve e o 
 
 Para conferir a GPU da sua TV Box, instale o app **AIDA64** ou **CPU‑Z** e veja a GPU e a versão do OpenGL ES (precisa ser 3.0 ou maior).
 
-### Exportar para Android
-1. No Godot: **Editor → Gerenciar modelos de exportação** → baixe os do Android. Configure o Android SDK/JDK em **Configurações do Editor → Exportar → Android**.
-2. **Projeto → Exportar → Adicionar → Android**:
-   - *Architectures*: `arm64-v8a` (marque também `armeabi-v7a` se a TV Box for 32 bits);
-   - *Permissions*: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE`;
-   - *Screen → Orientation*: Landscape.
-3. Instale o `.apk` na TV Box (pendrive ou `adb install`).
-4. Na TV Box, conecte o Wi‑Fi na rede **GRIDBLAST** (senha `gridblast2026`). Ela reconecta sozinha quando ligar.
+### Gerar o APK
+O projeto já vem com o preset **"Android (TV Box)"** pronto (`godot/export_presets.cfg`):
+
+| Item | Valor |
+|------|-------|
+| Pacote | `br.com.lazersport.gridblast`, versão 1.0 |
+| Arquiteturas | `arm64-v8a` e `armeabi-v7a` (servem para TV Box de 64 e de 32 bits) |
+| Permissões | Wi‑Fi e internet |
+| Tela | cheia, deitada (paisagem) |
+| Ícone | o do GRID BLAST |
+| Exige | OpenGL ES 3.0 |
+
+Para gerar o APK você precisa preparar o Godot **uma vez**:
+1. **Editor → Gerenciar modelos de exportação → Baixar e instalar** (Godot 4.4.1).
+2. Instale o **JDK 17** e o **Android SDK** (o jeito mais simples é instalar o Android Studio).
+3. **Editor → Configurações do Editor → Exportar → Android**: preencha *Java SDK Path* e *Android SDK Path*. A chave de depuração o Godot cria sozinho.
+4. **Projeto → Exportar → Android (TV Box) → Exportar Projeto**. O APK sai em `grid_blast/exportado/grid_blast.apk`.
+
+Pela linha de comando (de dentro de `grid_blast/godot`):
+```bash
+godot --headless --path . --export-debug "Android (TV Box)" ../exportado/grid_blast.apk
+```
+
+**Chave de release (para a máquina final):** o APK de depuração instala normalmente, mas, para atualizar as máquinas sem precisar desinstalar, use sempre a mesma chave sua:
+```bash
+keytool -genkeypair -keystore gridblast.keystore -alias gridblast -keyalg RSA -keysize 2048 -validity 10000
+```
+No preset, preencha *Keystore → Release* com esse arquivo, o alias e a senha, e exporte **sem** "Exportar com depuração". Guarde o `.keystore` e a senha fora do Git. Se perder a chave, não dá mais para atualizar o app por cima.
+
+**Google TV / Android TV oficial:** nesses aparelhos, um app só aparece na tela inicial se for exportado com Gradle. No preset, ligue *Use Gradle Build* e *Show In Android Tv*; isso pede o Android SDK completo. Sem isso o app instala, mas só abre por **Configurações → Apps**. TV Box com Android comum (X96, Tanix, H96…) mostra o app normalmente na lista de aplicativos.
+
+### Instalar na TV Box
+1. Copie o `grid_blast.apk` para um pendrive. Na TV Box, abra o arquivo pelo gerenciador de arquivos e permita "fontes desconhecidas" quando ela pedir. Também dá pelo cabo: `adb install -r grid_blast.apk`.
+2. Na TV Box, conecte o Wi‑Fi na rede **GRIDBLAST** (senha `gridblast2026`). Ela reconecta sozinha quando ligar.
+3. Abra o **GRID BLAST**. No rodapé da TV deve aparecer **"MESA OK · 12/12 sensores"**.
 
 > A TV Box precisa de internet para outra coisa? No firmware, use `WIFI_CRIA_REDE 0` com o nome e a senha da rede do local, e ligue a TV Box nessa mesma rede. O jogo acha a mesa sozinho (por broadcast).
 

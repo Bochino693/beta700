@@ -9,6 +9,7 @@ config_version=5
 
 config/name="GRID BLAST"
 config/description="Mesa arcade de quadrados de luz - placar na TV"
+config/icon="res://icon.png"
 run/main_scene="res://main.tscn"
 run/max_fps=60
 config/features=PackedStringArray("4.4", "GL Compatibility")
