@@ -1,0 +1,147 @@
+# GRID BLAST — mesa de 144 quadrados de luz + placar na TV (Godot)
+
+Mesa arcade 12 × 12 com toque capacitivo para 1, 2 ou 4 jogadores. O **jogo roda no Godot**, numa TV Box Android ligada à TV de 32" da torre. O **ESP32** debaixo da mesa só lê o toque e acende os LEDs.
+
+```
+  MESA (91 × 91 cm)                                         TORRE
+  ┌──────────────────────────────┐                     ┌──────────────┐
+  │ 144 anéis de cobre           │                     │  TV 32"      │
+  │   └─ 12 × MPR121 ─ TCA9548A ─┤                     │  (HDMI)      │
+  │                    (I2C)     ├─ ESP32 ~~ Wi-Fi ~~ ─┤  TV Box      │
+  │ 576 LEDs WS2812B ── 4 saídas ┤   "GRIDBLAST"  UDP  │  Android     │
+  └──────────────────────────────┘                     │  (Godot)     │
+                                                       └──────────────┘
+```
+
+**Por que Wi‑Fi e não o cabo USB-C direto na TV Box?** No Android, o Godot não lê a porta USB serial sem um plugin escrito em Java/Kotlin. Já o UDP é GDScript puro e funciona igual no PC e na TV Box. O ESP32 cria a própria rede, sem precisar de roteador, e o atraso fica em poucos milissegundos. O USB-C continua servindo para alimentar e gravar o ESP32.
+
+| Pasta | O que é |
+|-------|---------|
+| `godot/` | o jogo: `main.gd` (telas, menus, placar, som), `jogos.gd` (as regras), `mesa.gd` (Wi‑Fi/UDP), `main.tscn` (5 linhas: o Godot 4 exige uma cena principal), `ferramentas/teste_auto.gd` |
+| `esp32/grid_blast_mesa/` | firmware da mesa (Arduino IDE) |
+| `esp32/teste_pc/` | roda o firmware no PC, com sensores simulados, para testar sem hardware |
+
+---
+
+## 1. Os jogos
+
+Como a mesa não sabe **quem** encostou, cada toque vale para o dono da área onde ele caiu. Assim o mesmo jogo funciona nos 3 modos sem mudar nada:
+
+| Modo | Áreas |
+|------|-------|
+| **1 jogador** | P1 joga na metade de baixo (6 fileiras); a de cima fica com um brilho fraco |
+| **2 jogadores** | frente a frente: P1 na metade de cima, P2 na de baixo |
+| **4 jogadores** | um quadrante 6 × 6 cada: P1 e P2 em cima, P3 e P4 embaixo |
+
+| # | Jogo | Regra |
+|---|------|-------|
+| 1 | **PINTA TERRITÓRIO** | Bata nos quadrados apagados ou do adversário para pintá-los com a sua cor. Os quadrados vão apagando sozinhos (piscam antes de apagar, e um toque salva). A cada 8 pintados você joga uma **bomba de tinta**: uma cruz da sua cor na área de outro jogador. Ganha quem tiver mais quadrados no fim. |
+| 2 | **CHUVA** | Gotas caem do meio da mesa em direção à sua borda. Bata nelas antes que cheguem. Quanto mais longe da borda, mais pontos. A **dourada** vale mais e a **vermelha** é bomba. Combo x2 a cada 8 seguidas. |
+| 3 | **PONG DE TOQUE** | A bola atravessa a mesa e quica nas laterais. Quando ela chega no seu lado, bata nela: ela volta mais rápida e o ângulo depende de onde você bateu. Deixou passar, é ponto do outro lado. Em 4P vira dupla contra dupla. Em 1P a metade de cima é uma parede. Da metade do jogo em diante entra uma segunda bola. |
+
+**Fluxo:** vitrine → toque → **quantos jogadores** (toque na faixa 1, 2 ou 4 da mesa) → **qual jogo** (faixa 1, 2 ou 3) → 3‑2‑1 → 60 s de jogo → resultado com ranking, **tickets** (pontos ÷ 500) e recorde → um toque já começa outra partida. Os números aparecem na mesa nas duas orientações, para quem está de cada lado.
+
+Atalhos no PC: **V** mostra ou esconde a **mesa virtual** (clique nos quadrados para jogar sem hardware) e **Esc** volta para a vitrine.
+
+---
+
+## 2. TV Box com GPU Mali
+
+O projeto usa o renderizador **Compatibility (OpenGL ES 3.0)**, o mais leve e o mais estável nas Mali. Não usa shaders e desenha só em 2D.
+
+| GPU da TV Box | Roda Godot 4? |
+|---------------|---------------|
+| Mali‑G31, G52, G57, G610 (Amlogic S905X3/X4, S905Y4, RK3566, RK3588, Allwinner H616/H618…) | **sim** |
+| Mali‑T720/T820 (OpenGL ES 3.1) | deve rodar; teste antes |
+| **Mali‑400 / Mali‑450** (S905W, S905X, RK3318, RK3328, H3/H6 antigas) | **não**: só têm OpenGL ES 2.0 |
+
+Para conferir a GPU da sua TV Box, instale o app **AIDA64** ou **CPU‑Z** e veja a GPU e a versão do OpenGL ES (precisa ser 3.0 ou maior).
+
+### Exportar para Android
+1. No Godot: **Editor → Gerenciar modelos de exportação** → baixe os do Android. Configure o Android SDK/JDK em **Configurações do Editor → Exportar → Android**.
+2. **Projeto → Exportar → Adicionar → Android**:
+   - *Architectures*: `arm64-v8a` (marque também `armeabi-v7a` se a TV Box for 32 bits);
+   - *Permissions*: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE`;
+   - *Screen → Orientation*: Landscape.
+3. Instale o `.apk` na TV Box (pendrive ou `adb install`).
+4. Na TV Box, conecte o Wi‑Fi na rede **GRIDBLAST** (senha `gridblast2026`). Ela reconecta sozinha quando ligar.
+
+> A TV Box precisa de internet para outra coisa? No firmware, use `WIFI_CRIA_REDE 0` com o nome e a senha da rede do local, e ligue a TV Box nessa mesma rede. O jogo acha a mesa sozinho (por broadcast).
+
+---
+
+## 3. Firmware da mesa (ESP32)
+
+**Arduino IDE:** instale a placa **esp32** (Espressif) e a biblioteca **FastLED 3.9 ou mais nova**. Escolha **ESP32 Dev Module** e carregue `esp32/grid_blast_mesa/grid_blast_mesa.ino`.
+
+### Ligações
+```
+ ESP32 GPIO21 (SDA) ─┬─ TCA9548A (0x70) ── canal 0: MPR121 0x5A 0x5B 0x5C 0x5D  → fileiras 0-3
+ ESP32 GPIO22 (SCL) ─┘                  ├─ canal 1: MPR121 0x5A 0x5B 0x5C 0x5D  → fileiras 4-7
+                                        └─ canal 2: MPR121 0x5A 0x5B 0x5C 0x5D  → fileiras 8-11
+   (endereço do MPR121 pelo pino ADDR: GND=0x5A, 3V3=0x5B, SDA=0x5C, SCL=0x5D)
+   eletrodo 0..11 de cada MPR121 = coluna 0..11 daquela fileira
+
+ GPIO25 ─ 330 Ω ─┐
+ GPIO26 ─ 330 Ω ─┤ 74AHCT125 (3,3 V → 5 V) ─ DIN das 4 partes da fita (144 LEDs cada)
+ GPIO27 ─ 330 Ω ─┤
+ GPIO32 ─ 330 Ω ─┘
+ Fonte 5 V 20 A ── injete +5 V no começo de cada parte da fita · GND comum com o ESP32
+```
+- MPR121 e TCA9548A em **3,3 V**. Fio do anel até o MPR121 com **no máximo 15 cm**, como no seu projeto.
+- Orientação: a fileira 0 é o **lado de cima** (P1/P2). A coluna 0 fica **à esquerda de quem está no lado de baixo** (P3 / jogador do 1P).
+- LEDs com `MAPA_LEDS 0`: matriz de 24 × 24 LEDs em zigue-zague por fileira de LEDs. A fileira 0 vai da coluna 0 até a 23, a fileira 1 volta. A primeira saída pega as fileiras de LED 0–5, a segunda 6–11, e assim por diante. Se cada quadrado tiver a sua plaquinha de 4 LEDs ligados em sequência, use `MAPA_LEDS 1`.
+
+### Testar a mesa sozinha (sem TV)
+Sem a TV conectada, a mesa entra no **modo local**:
+- arco-íris fraco;
+- o quadrado tocado acende branco;
+- a **fileira de um MPR121 que não respondeu pisca vermelha**.
+
+No Monitor Serial (115200):
+
+| Comando | O que faz |
+|---------|-----------|
+| `i` | resumo: sensores, varreduras por segundo, TV conectada |
+| `d` | mapa 12 × 12 com a **força** de cada toque; use para ajustar `LIMIAR_TOQUE` |
+| `r` | reinicia os sensores |
+
+### Ajuste do toque
+- Com o acrílico de 6 mm, comece com `LIMIAR_TOQUE 8` / `LIMIAR_SOLTA 4`. Não detecta? Baixe para 6/3. Toque fantasma? Suba.
+- **Palma em cima de vários quadrados:** o firmware gera **um toque só**, no quadrado de sinal mais forte. Os vizinhos ficam ignorados até a mão sair, então a mão saindo torta não gera toque fantasma. Consequência: dois dedos de pessoas diferentes em quadrados **encostados** contam como um só.
+- Toque perdido no Wi‑Fi: cada toque tem número de sequência e é reenviado por 0,5 s, e a TV ignora os repetidos.
+
+---
+
+## 4. Ajustes no Godot
+
+| Onde | O quê |
+|------|-------|
+| `main.gd` → `PONTOS_POR_TICKET` | quantos pontos valem 1 ticket (padrão 500) |
+| `jogos.gd` → `duracao` em `Jogo` | duração da partida (padrão 60 s) |
+| `mesa.gd` → `brilho` | brilho geral da mesa (0 a 1) |
+| `mesa.gd` → `IP_PADRAO` / linha de comando `-- --esp=IP` | endereço da mesa |
+
+Recordes por jogo e modo ficam em `user://grid_blast.cfg`.
+
+---
+
+## 5. Testes que já rodam
+
+```bash
+# 9 partidas (3 jogos × 1/2/4 jogadores) jogadas por robôs + protocolo UDP
+godot --headless --path godot -- --autoteste
+```
+```bash
+# 18 testes do firmware (toque, palma, reenvio, LEDs, sensor que cai e volta)
+cd esp32/teste_pc && g++ -std=gnu++17 -Iinc main.cpp -o teste_mesa && ./teste_mesa
+```
+```bash
+# ponta a ponta: firmware simulado conversando por UDP com o Godot (rode os dois juntos)
+./teste_mesa --e2e
+```
+```bash
+godot --headless --path ../../godot -- --esp=127.0.0.1 --observar
+```
+
+**Ainda não foi testado:** o hardware real, a compilação com o core real do ESP32 (só com o simulador de PC) e o `.apk` numa TV Box Mali.

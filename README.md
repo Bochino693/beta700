@@ -1,12 +1,12 @@
-# ARENA NEON
+# GRID BLAST — Lazer & Sport
 
-Mesa arcade de ladrilhos de LED para até 4 jogadores, feita com **Arduino Mega 2560**, fita WS2812B, um microswitch por ladrilho e placar em LCD 20×4 I2C.
+Mesa arcade de **144 quadrados de luz** (12 × 12) com toque capacitivo, para 1, 2 ou 4 jogadores. O jogo e o placar rodam em **Godot** numa TV Box Android, na TV da torre. Um **ESP32** na mesa lê os sensores e acende os 576 LEDs, e conversa com a TV Box por Wi‑Fi.
 
-Quatro jogos: **CAÇA‑CORES**, **DOMÍNIO** (vermelho × verde, com CPU), **METEOROS** e **MEMÓRIA**.
+Jogos: **PINTA TERRITÓRIO**, **CHUVA** e **PONG DE TOQUE**.
 
 | Pasta | Conteúdo |
 |-------|----------|
-| [`arena_neon/`](arena_neon/) | firmware (`arena_neon.ino`) e o guia completo de montagem ([`LEIAME.md`](arena_neon/LEIAME.md)) |
-| [`simulador_pc/`](simulador_pc/) | roda o mesmo `.ino` no PC com robôs jogando, para testar regras sem hardware |
-
-Comece pelo [guia de montagem](arena_neon/LEIAME.md).
+| [`grid_blast/`](grid_blast/) | **o projeto atual** — leia o [guia](grid_blast/LEIAME.md) |
+| [`grid_blast/godot/`](grid_blast/godot/) | jogo + placar da TV (Godot 4, renderizador Compatibility para GPUs Mali) |
+| [`grid_blast/esp32/`](grid_blast/esp32/) | firmware da mesa (ESP32 + 12 × MPR121 + WS2812B) e o teste dele no PC |
+| [`arena_neon/`](arena_neon/), [`simulador_pc/`](simulador_pc/) | versão anterior: tudo num Arduino Mega com placar em LCD |
