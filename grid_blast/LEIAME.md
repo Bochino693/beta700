@@ -17,8 +17,12 @@ Mesa arcade 12 × 12 com toque capacitivo para 1, 2 ou 4 jogadores. O **jogo rod
 
 | Pasta | O que é |
 |-------|---------|
-| `godot/` | o jogo: `main.gd` (telas, menus, placar, som), `jogos.gd` (as regras), `mesa.gd` (Wi‑Fi/UDP), `main.tscn` (5 linhas: o Godot 4 exige uma cena principal), `ferramentas/teste_auto.gd` |
-| `esp32/grid_blast_mesa/` | firmware da mesa (Arduino IDE) |
+| `godot/` | o jogo: `main.gd` (telas, menus, placar), `jogos.gd` (as regras), `mesa.gd` (Wi‑Fi/UDP), `arte.gd` (fontes, cores, logos, ícones), `espelho.gd` (a mesa em 3D na TV), `som.gd` (trilha e efeitos), `main.tscn` (5 linhas: o Godot 4 exige uma cena principal), `ferramentas/teste_auto.gd` |
+| `godot/fontes/` | fontes **Unbounded** e **Sora** (licença livre OFL, arquivos `OFL-*.txt`) |
+| `godot/sons/` | trilha da vitrine, trilha da partida e 19 efeitos (`.ogg`) |
+| `godot/arte/` | tela de abertura e o lugar do **logo da empresa** (veja `arte/LEIAME.txt`) |
+| `arte_fonte/` | scripts que geram os sons (`gerar_sons.py`) e o ícone/abertura (`gerar_arte.py`) |
+| `esp32/grid_blast_mesa/` | firmware da mesa (Arduino IDE) — **o único firmware do projeto** |
 | `esp32/teste_pc/` | roda o firmware no PC, com sensores simulados, para testar sem hardware |
 | `diagrama_montagem.html` | diagrama de fiação da mesa (abra no navegador) |
 
@@ -40,15 +44,29 @@ Como a mesa não sabe **quem** encostou, cada toque vale para o dono da área on
 | 2 | **CHUVA** | Gotas caem do meio da mesa em direção à sua borda. Bata nelas antes que cheguem. Quanto mais longe da borda, mais pontos. A **dourada** vale mais e a **vermelha** é bomba. Combo x2 a cada 8 seguidas. |
 | 3 | **PONG DE TOQUE** | A bola atravessa a mesa e quica nas laterais. Quando ela chega no seu lado, bata nela: ela volta mais rápida e o ângulo depende de onde você bateu. Deixou passar, é ponto do outro lado. Em 4P vira dupla contra dupla. Em 1P a metade de cima é uma parede. Da metade do jogo em diante entra uma segunda bola. |
 
+### O que aparece na TV
+
+| Tela | O que mostra |
+|------|--------------|
+| **Vitrine** | logo GRID BLAST em degradê, a **mesa em 3D ao vivo** (o mesmo desenho que está nos LEDs), e três cenas que se revezam: apresentação, os 3 jogos com prévia animada e o **Hall da Fama** com os recordes de cada modo |
+| **Jogadores / Jogo** | cartões grandes (SOLO, DUELO, QUARTETO) com a mesa em miniatura mostrando a área de cada jogador; depois os 3 jogos com prévia animada, a etiqueta (estratégia, reflexo, duelo) e o recorde |
+| **3‑2‑1** | a mesa 3D grande, com o selo P1…P4 em cima da área de cada um e a contagem em anel |
+| **Partida** | relógio em anel no topo, a mesa 3D no meio e o **cartão de cada jogador do lado da TV em que ele está na mesa**. Os pontos saem voando do quadrado tocado, o cartão pisca a cada acerto e mostra sequência, melhor sequência, toques, barra e tickets. Avisos grandes: BOMBA DE TINTA, COMBO ×2, GOL DO P2, BOLA EXTRA. Nos últimos 10 s a tela pulsa em vermelho e a trilha acelera |
+| **Fim** | “P2 VENCEU!” com confete e fogos, ranking com pontos e tickets, **NOVO RECORDE**, e o **mapa de calor** de onde a mesa foi tocada |
+
+Entre as telas, uma cortina de 144 quadrados (um por quadrado da mesa) abre a tela nova. Na mesa, a vitrine reveza 4 animações (aurora, espiral, letreiro “GRID BLAST” lido dos dois lados e chuva de estrelas) e tudo que se move deixa um rastro suave de luz.
+
 **Fluxo:** vitrine → toque → **quantos jogadores** (toque na faixa 1, 2 ou 4 da mesa) → **qual jogo** (faixa 1, 2 ou 3) → 3‑2‑1 → 60 s de jogo → resultado com ranking, **tickets** (pontos ÷ 500) e recorde → um toque já começa outra partida. Os números aparecem na mesa nas duas orientações, para quem está de cada lado.
 
-Atalhos no PC: **V** mostra ou esconde a **mesa virtual** (clique nos quadrados para jogar sem hardware) e **Esc** volta para a vitrine.
+Atalhos no PC: clique na **mesa 3D** da TV para tocar nela (ou nos cartões dos menus); **1/2/3** tocam nas faixas da mesa, **Espaço** toca num quadrado qualquer, **V** mostra uma mesa virtual plana e **Esc** volta para a vitrine.
 
 ---
 
 ## 2. TV Box com GPU Mali
 
-O projeto usa o renderizador **Compatibility (OpenGL ES 3.0)**, o mais leve e o mais estável nas Mali. Não usa shaders e desenha só em 2D.
+O projeto usa o renderizador **Compatibility (OpenGL ES 3.0)**, o mais leve e o mais estável nas Mali. Tudo é 2D; há só dois shaders pequenos (a mesa em 3D e o degradê do logo). As luzes, brilhos e o granulado são texturas geradas na hora, sem arquivos de imagem.
+
+Se a TV Box não der conta de 45 quadros por segundo durante a partida, o jogo passa sozinho para o **modo leve** (tira o granulado, a grade de pontos e uma das luzes do fundo). Para forçar o modo leve, mude `QUALIDADE` para `0` no `main.gd`.
 
 | GPU da TV Box | Roda Godot 4? |
 |---------------|---------------|
@@ -100,7 +118,20 @@ No preset, preencha *Keystore → Release* com esse arquivo, o alias e a senha, 
 
 ## 3. Firmware da mesa (ESP32)
 
-**Arduino IDE:** instale a placa **esp32** (Espressif) e a biblioteca **FastLED 3.9 ou mais nova**. Escolha **ESP32 Dev Module** e carregue `esp32/grid_blast_mesa/grid_blast_mesa.ino`.
+### Gravar no ESP32 (Arduino IDE)
+1. **Arquivo → Preferências → URLs adicionais para Gerenciadores de Placas:** `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+2. **Ferramentas → Placa → Gerenciador de Placas:** instale **esp32** da **Espressif Systems** (o pacote “Arduino ESP32 Boards” é outro e não serve).
+3. **Ferramentas → Gerenciar Bibliotecas:** instale a **FastLED** (versão mais nova). WiFi, WiFiUdp e Wire já vêm com o ESP32.
+4. Abra `esp32/grid_blast_mesa/grid_blast_mesa.ino` (a pasta tem o mesmo nome do arquivo).
+5. **Ferramentas → Placa → esp32 → ESP32 Dev Module**, escolha a **Porta** e clique em **Carregar**. Parou em `Connecting...`? Segure o botão **BOOT**.
+6. Monitor Serial em **115200**: aparece `GRID BLAST - mesa` e quantos sensores responderam.
+
+| Erro na IDE | O que fazer |
+|-------------|-------------|
+| `LiquidCrystal_I2C.h: No such file` ou `Sketch too big` | o código aberto é o da versão antiga (ARENA NEON, Arduino Mega + LCD), que saiu do projeto. Abra o `grid_blast_mesa.ino` |
+| `Este firmware e para ESP32` | a placa escolhida não é ESP32: escolha **ESP32 Dev Module** |
+| `Placa do pacote 'Arduino ESP32 Boards'` ou erros de `pinMode` dentro da FastLED | troque para o pacote **esp32 da Espressif** e a placa **ESP32 Dev Module** |
+| `Failed to connect to ESP32` | segure o **BOOT** durante o `Connecting...` e use um cabo USB de dados |
 
 ### Ligações
 O desenho completo, com as três figuras, as tabelas e o checklist, está em **[`diagrama_montagem.html`](diagrama_montagem.html)**: abra no navegador.
@@ -156,6 +187,10 @@ No Monitor Serial (115200):
 | `jogos.gd` → `duracao` em `Jogo` | duração da partida (padrão 60 s) |
 | `mesa.gd` → `brilho` | brilho geral da mesa (0 a 1) |
 | `mesa.gd` → `IP_PADRAO` / linha de comando `-- --esp=IP` | endereço da mesa |
+| `main.gd` → `GIRO_ESPELHO` | como a mesa 3D aparece na TV. `1` (padrão) = torre do lado da coluna 0: quem olha a TV vê o lado de P1/P2 à direita. Se a torre ficar em outro lado, teste `0`, `2` ou `3` até os cartões ficarem do lado certo |
+| `main.gd` → `VOLUME_MUSICA_DB`, `VOLUME_EFEITOS_DB`, `MUSICA_LIGADA` | volume da trilha e dos efeitos (em dB; −6 = metade do volume) e liga/desliga a trilha |
+| `main.gd` → `QUALIDADE`, `QUALIDADE_AUTO` | visual completo (`1`) ou leve (`0`); com `AUTO` o jogo escolhe sozinho |
+| `godot/arte/logo_empresa.png` | logo oficial da empresa no canto da TV (PNG com fundo transparente). Sem o arquivo, aparece o letreiro LAZER & SPORT |
 
 Recordes por jogo e modo ficam em `user://grid_blast.cfg`.
 
@@ -166,6 +201,8 @@ Recordes por jogo e modo ficam em `user://grid_blast.cfg`.
 ```bash
 # 9 partidas (3 jogos × 1/2/4 jogadores) jogadas por robôs + protocolo UDP
 godot --headless --path godot -- --autoteste
+# o mesmo, salvando uma foto de cada tela (precisa de tela/GPU)
+godot --path godot --resolution 1920x1080 -- --autoteste --capturas=/pasta/das/fotos
 ```
 ```bash
 # 20 testes do firmware (mapa dos sensores, toque, palma, reenvio, LEDs, sensor que cai e volta)
@@ -179,4 +216,6 @@ cd esp32/teste_pc && g++ -std=gnu++17 -Iinc main.cpp -o teste_mesa && ./teste_me
 godot --headless --path ../../godot -- --esp=127.0.0.1 --observar
 ```
 
-**Ainda não foi testado:** o hardware real, a compilação com o core real do ESP32 (só com o simulador de PC) e o `.apk` numa TV Box Mali.
+Para refazer os sons ou o ícone/abertura: `cd arte_fonte && python3 gerar_sons.py ../godot/sons` e `python3 gerar_arte.py ../godot` (precisam de numpy, Pillow e ffmpeg).
+
+**Ainda não foi testado:** o hardware real, a compilação com o pacote real do ESP32 (só com o simulador de PC) e o `.apk` numa TV Box Mali.

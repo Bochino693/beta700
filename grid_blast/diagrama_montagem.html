@@ -862,5 +862,35 @@ footer { overflow-wrap: anywhere; font-size: 13px; color: var(--mut); border-top
   </div>
 </section>
 
+<section>
+  <header>
+    <h2>5. Gravar o firmware no ESP32 (Arduino IDE)</h2>
+    <p>Um firmware só: <code>grid_blast/esp32/grid_blast_mesa/grid_blast_mesa.ino</code>. A mesa não usa LCD nem Arduino Mega.</p>
+  </header>
+  <div class="grade">
+    <div class="cartao">
+      <h3>Passo a passo</h3>
+      <ol>
+        <li><b>Arquivo → Preferências →</b> “URLs adicionais para Gerenciadores de Placas”: cole <code>https://espressif.github.io/arduino-esp32/package_esp32_index.json</code></li>
+        <li><b>Ferramentas → Placa → Gerenciador de Placas:</b> procure <b>esp32</b> e instale o da <b>Espressif Systems</b>. O pacote “Arduino ESP32 Boards” é outro.</li>
+        <li><b>Ferramentas → Gerenciar Bibliotecas:</b> instale a <b>FastLED</b>, na versão mais nova. WiFi, WiFiUdp e Wire já vêm com o ESP32.</li>
+        <li>Abra o arquivo <code>grid_blast_mesa.ino</code> pela pasta dele. A pasta tem que ter o mesmo nome do arquivo.</li>
+        <li><b>Ferramentas → Placa → esp32 → ESP32 Dev Module</b> e a <b>Porta</b> COM do ESP32.</li>
+        <li>Clique em <b>Carregar</b>. Se parar em <code>Connecting...</code>, segure o botão <b>BOOT</b> do ESP32 até começar a gravar.</li>
+        <li>Abra o <b>Monitor Serial em 115200</b>. Deve aparecer <code>GRID BLAST - mesa</code> e quantos sensores responderam.</li>
+      </ol>
+    </div>
+    <div class="alerta">
+      <h3>Se aparecer um destes erros</h3>
+      <ul>
+        <li><code>LiquidCrystal_I2C.h: No such file</code> ou <code>Sketch too big</code>: o código aberto é o da versão antiga (ARENA NEON). Abra o <code>grid_blast_mesa.ino</code>.</li>
+        <li><code>Este firmware e para ESP32</code>: a placa escolhida não é ESP32. Escolha <b>ESP32 Dev Module</b>.</li>
+        <li><code>Placa do pacote 'Arduino ESP32 Boards'</code> ou erros de <code>pinMode</code> dentro da FastLED: troque para o pacote <b>esp32 da Espressif</b> e a placa <b>ESP32 Dev Module</b>.</li>
+        <li><code>Failed to connect to ESP32</code>: segure o <b>BOOT</b> durante o “Connecting...” e use um cabo USB que passe dados.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
 <footer>Conferido com <code>grid_blast/esp32/grid_blast_mesa/grid_blast_mesa.ino</code>. Vista de cima: a fileira 0 é o lado de P1/P2 e a coluna 0 é o lado da torre.</footer>
 </main>

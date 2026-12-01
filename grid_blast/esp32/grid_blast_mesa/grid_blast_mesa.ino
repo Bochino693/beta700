@@ -32,10 +32,23 @@
   ============================================================================
 */
 
+// Placa certa: "ESP32 Dev Module", do pacote "esp32" da Espressif Systems.
+// Com outra placa a IDE mostraria dezenas de erros confusos; estes avisos
+// dizem o que fazer.
+#if !defined(ESP32) && !defined(SIMULADOR_PC)
+#error "Este firmware e para ESP32: instale o pacote 'esp32' da Espressif Systems (Gerenciador de Placas) e escolha Ferramentas > Placa > esp32 > ESP32 Dev Module."
+#endif
+#if defined(BOARD_HAS_PIN_REMAP) && !defined(BOARD_USES_HW_GPIO_NUMBERS)
+#error "Placa do pacote 'Arduino ESP32 Boards' (Nano ESP32): a FastLED nao compila com a numeracao de pinos do Arduino. Use o pacote 'esp32' da Espressif e a placa 'ESP32 Dev Module' (ou, no Nano ESP32, Ferramentas > Pin Numbering > By GPIO number (legacy))."
+#endif
+
 #include <WiFi.h>
 #include <WiFiUdp.h>
 #include <Wire.h>
 #include <FastLED.h>
+#if __has_include(<esp_random.h>)
+#include <esp_random.h>  // esp_random() no pacote esp32 3.x
+#endif
 
 // ============================== CONFIGURACAO =================================
 
