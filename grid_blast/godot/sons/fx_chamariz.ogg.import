@@ -1,0 +1,15 @@
+[remap]
+
+importer="ogg_vorbis"
+type="AudioStreamOGGVorbis"
+path="res://.import/fx_chamariz.ogg-ab839d0984d07fc8e5c931fd15019ffe.oggstr"
+
+[deps]
+
+source_file="res://sons/fx_chamariz.ogg"
+dest_files=[ "res://.import/fx_chamariz.ogg-ab839d0984d07fc8e5c931fd15019ffe.oggstr" ]
+
+[params]
+
+loop=true
+loop_offset=0

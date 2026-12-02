@@ -1,0 +1,15 @@
+[remap]
+
+importer="ogg_vorbis"
+type="AudioStreamOGGVorbis"
+path="res://.import/fx_nota.ogg-59fbaea99987116d370faa823990e786.oggstr"
+
+[deps]
+
+source_file="res://sons/fx_nota.ogg"
+dest_files=[ "res://.import/fx_nota.ogg-59fbaea99987116d370faa823990e786.oggstr" ]
+
+[params]
+
+loop=true
+loop_offset=0

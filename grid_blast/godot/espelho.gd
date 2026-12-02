@@ -2,7 +2,8 @@ extends Reference
 ## GRID BLAST - "espelho" da mesa na TV (Godot 3.6, sem shader).
 ##
 ## Desenha a mesa de verdade (os 144 quadrados, com as cores que vao para os
-## LEDs) como uma placa inclinada em 3D. Cada quadrado e um poligono ja
+## LEDs) como uma placa inclinada em 3D ou, com as larguras iguais, plana de
+## frente (como no jogo original). Cada quadrado e um poligono ja
 ## projetado; os cantos so sao recalculados quando a placa muda de lugar.
 ##
 ## Giro da vista (GIRO): como a mesa aparece para quem olha a TV.
@@ -106,13 +107,14 @@ func desenhar(ci: CanvasItem, cores: Array, borda: Color) -> void:
 	var esp = 26.0 * (_larg_celula / 60.0)
 	var base = Color(0.02, 0.025, 0.04, a)
 	var topo = Color(0.1, 0.12, 0.2, a)
-	# espessura (frente e lados)
+	# espessura (frente e, na vista 3D, os lados)
 	ci.draw_polygon(PoolVector2Array([_moldura[3], _moldura[2], _moldura[2] + Vector2(0, esp), _moldura[3] + Vector2(0, esp)]),
 		PoolColorArray([topo, topo, base, base]))
-	ci.draw_polygon(PoolVector2Array([_moldura[0], _moldura[3], _moldura[3] + Vector2(0, esp), _moldura[0] + Vector2(0, esp * 0.5)]),
-		PoolColorArray([base, topo, base, base]))
-	ci.draw_polygon(PoolVector2Array([_moldura[1], _moldura[2], _moldura[2] + Vector2(0, esp), _moldura[1] + Vector2(0, esp * 0.5)]),
-		PoolColorArray([base, topo, base, base]))
+	if abs(_moldura[0].x - _moldura[3].x) > 2.0:
+		ci.draw_polygon(PoolVector2Array([_moldura[0], _moldura[3], _moldura[3] + Vector2(0, esp), _moldura[0] + Vector2(0, esp * 0.5)]),
+			PoolColorArray([base, topo, base, base]))
+		ci.draw_polygon(PoolVector2Array([_moldura[1], _moldura[2], _moldura[2] + Vector2(0, esp), _moldura[1] + Vector2(0, esp * 0.5)]),
+			PoolColorArray([base, topo, base, base]))
 	# moldura e fundo preto da mesa
 	ci.draw_colored_polygon(_moldura, Color(0.035, 0.04, 0.065, a))
 	ci.draw_colored_polygon(_mesa, Color(0.012, 0.014, 0.024, a))

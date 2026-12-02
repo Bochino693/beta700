@@ -12,6 +12,8 @@ extends Reference
 ##   TV -> mesa  'P'                                     procura a mesa
 ##   TV -> mesa  'L' brilho  R G B x 144                 quadro de LEDs
 ##   mesa -> TV  'H' boot(4) seq(4) sensores(2) varreduras_s(1) tocados(18)
+##                   [fichas(4)]   total de fichas do moedeiro desde que a
+##                                 mesa ligou (firmware novo; o antigo nao manda)
 ##   mesa -> TV  'E' boot(4) seq(4) n(1) celula x n      ultimos toques;
 ##                                                       o ultimo tem numero seq
 
@@ -32,6 +34,8 @@ var sensores_ok = 0              # bits: um por MPR121 respondendo
 var varreduras_s = 0
 var pacotes_recebidos = 0
 var quadros_enviados = 0
+var boot_mesa = -1               # numero de boot da mesa (muda quando ela reinicia)
+var fichas_total = -1            # fichas do moedeiro desde que a mesa ligou (-1 = sem moedeiro)
 
 var _toques = []
 var _boot = -1
@@ -142,6 +146,9 @@ func _tratar(p: PoolByteArray, ip: String) -> void:
 			varreduras_s = p[11]
 			for i in N:
 				tocados[i] = (p[12 + (i >> 3)] >> (i & 7)) & 1
+			boot_mesa = _u32(p, 1)
+			if p.size() >= 34:
+				fichas_total = _u32(p, 30)
 		0x45:  # 'E' toques
 			if p.size() < 10:
 				return

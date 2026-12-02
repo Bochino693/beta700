@@ -17,7 +17,7 @@ Mesa arcade 12 × 12 com toque capacitivo para 1, 2 ou 4 jogadores. O **jogo rod
 
 | Pasta | O que é |
 |-------|---------|
-| `godot/` | o jogo (**Godot 3.6**): `main.gd` (telas, entrada, placar), `jogos.gd` (a partida e as fases), `mesa.gd` (Wi‑Fi/UDP), `arte.gd` (fontes, cores, logos, ícones), `espelho.gd` (a mesa em 3D na TV), `som.gd` (trilha e efeitos), `main.tscn` (a cena principal, 5 linhas), `ferramentas/` (autotestes) |
+| `godot/` | o jogo (**Godot 3.6**): `main.gd` (telas, entrada, escolha, placar), `jogos.gd` (os 6 jogos e os níveis), `config.gd` (modos, fichas, cadastros e a página do celular), `menu_operador.gd`, `cadastro.gd` (formulário do evento), `fundo_vivo.gd` (fundo animado), `mesa.gd` (Wi‑Fi/UDP), `arte.gd` (fontes, cores, logos, ícones), `espelho.gd` (a mesa em 3D na TV), `som.gd` (trilha e efeitos), `main.tscn` (a cena principal, 5 linhas), `ferramentas/` (autotestes) |
 | `godot/fontes/` | fontes **Unbounded** e **Sora** (licença livre OFL, arquivos `OFL-*.txt`) |
 | `godot/sons/` | trilha da vitrine, trilha da partida e 19 efeitos (`.ogg`) |
 | `godot/arte/` | fundo, logos e tela de abertura prontos, e o lugar do **logo da empresa** (veja `arte/LEIAME.txt`) |
@@ -33,35 +33,63 @@ Mesa arcade 12 × 12 com toque capacitivo para 1, 2 ou 4 jogadores. O **jogo rod
 
 ## 1. A partida
 
-**Entrada:** depois do primeiro toque, a mesa acende **4 pontos**, um na posição de cada jogador (P1 e P2 no lado de cima, P3 e P4 no de baixo). Cada um bate no **seu** ponto para entrar: **um toque, um jogador**. Quem entrou fica com o ponto aceso e aparece **PRONTO!** na TV. A partida começa 10 s depois do primeiro (cada novo jogador dá mais tempo), ou na hora se os 4 entrarem.
+**Fluxo:** vitrine → **entrada** (cada jogador bate no ponto aceso da sua posição: **um toque, um jogador**) → **escolha do jogo** (os jogadores votam na mesa) → **3 níveis** do jogo escolhido → resultado.
 
-**Áreas:** cada jogador joga **sempre no seu quadrante 6 × 6** (P1 cima-esquerda, P2 cima-direita, P3 baixo-esquerda, P4 baixo-direita). Quadrante sem jogador fica **desativado**: apagado na mesa, sem toque e com o selo **DESATIVADO** na TV. Ninguém ganha área a mais.
+### Modos de operação (menu do operador)
 
-**Antes de cada fase** (inclusive a primeira): a TV mostra **"FASE N DE 4"**, o nome e a dica da fase, e depois **3, 2, 1** em número grande; na mesa aparece o número da fase e depois o 3, 2, 1 na área de cada jogador.
+| Modo | Como funciona |
+|------|---------------|
+| **LIVRE** | qualquer um entra, sem ficha |
+| **FICHA** | cada jogador gasta **1 ficha** (ajustável) ao bater no seu ponto. A ficha é que libera o ponto: sem ficha, os pontos ficam apagados e a TV pede **INSIRA A FICHA**. Pôs 5 fichas e só 3 jogaram? As **2 que sobram ficam guardadas** para os próximos, mesmo se a TV Box ou a mesa desligarem. As fichas vêm do **moedeiro** ligado na mesa (seção 3) ou do menu |
+| **EVENTO** | quem entra preenche **nome, idade, telefone e cidade** na TV (teclado na tela, pelo controle remoto ou teclado USB). O nome aparece no placar e no resultado, a vitrine mostra o **ranking do evento** e os cadastros ficam salvos com os pontos |
 
-**Fases** (os pontos somam de uma fase para a outra; em todas você bate nas **luzes da sua cor**, e o que muda é o vermelho que atrapalha):
+**Menu do operador:** botão **MENU** do controle remoto, ou **segurar OK por 2 s** na vitrine, ou tocar os **4 cantos da mesa** em sequência na vitrine (cima-esquerda → cima-direita → baixo-direita → baixo-esquerda). No PC: **M** ou **F1**. Ajusta: modo, fichas por jogador, fichas guardadas, tempo de cada nível, volumes da música e dos efeitos, pontos por ticket, chamariz, mesa na TV (plana ou 3D), exportar/zerar cadastros e zerar recordes.
 
-| Fase | Mecânica |
-|------|----------|
-| 1 **CAÇA-LUZES** | quadrados vermelhos aparecem soltos na sua área; bater neles tira 100. Quanto mais rápido você bate na luz, mais pontos; combo ×2 e ×3; a dourada vale 300 |
-| 2 **FAIXA VERMELHA** | uma faixa vermelha **varre a sua área de ponta a ponta** (deitada e em pé, cada vez mais rápida). Ela **apaga as luzes** por onde passa e tira 100 de quem **bater nela ou estiver com a mão no caminho** quando ela passar |
-| 3 **QUADRADO GIRANDO** | um **bloco vermelho 2 × 2 roda pela borda** da sua área e **come as suas luzes**; na metade da fase entra um segundo bloco. Encostar no bloco (ou deixar a mão onde ele chega) tira 100 |
-| 4 **FRENESI** | luzes muito rápidas e muita dourada, com o bloco girando e vermelhos soltos; o vermelho tira 200 |
+**Cadastros no celular:** com o celular na mesma rede Wi‑Fi da TV Box, abra o endereço que o menu mostra (`http://IP-DA-TV-BOX:8080`): aparece a lista e o botão **Baixar planilha (.csv)**, que abre no Excel. O menu também tenta salvar a planilha na pasta Download da TV Box.
 
-A "mão no caminho" usa o estado dos sensores que a mesa manda 4 vezes por segundo: cada passada da faixa tira pontos uma vez só. No fim, a **cor de quem venceu toma a mesa inteira**, com fogos.
+### Escolha do jogo
 
-**Sons:** efeitos macios (sino, marimba) e trilha calma; nenhum som fica repetindo sozinho. Os volumes ficam no topo do `main.gd` (`VOLUME_MUSICA_DB`, `VOLUME_EFEITOS_DB`, `MUSICA_LIGADA`).
+A mesa vira **6 painéis** (3 em cima, 3 embaixo), cada um com a cor e uma prévia animada do jogo; a TV mostra os nomes em cima de cada painel, quem votou em quê e os 3 níveis do jogo em destaque. Cada jogador **toca no painel** (o voto conta para o dono do quadrante tocado). Em 12 s, ou quando todos votarem, começa o mais votado (empate: sorteio). O operador também escolhe pelo controle (setas + OK).
+
+### Os 6 jogos (3 níveis cada, sempre mais rápido e mais difícil)
+
+| Jogo | Nível 1 | Nível 2 | Nível 3 |
+|------|---------|---------|---------|
+| **CAÇA-LUZES** | bata nas luzes da sua cor | aparece vermelho solto (−100) | turbo, muita dourada (300), vermelho −200 |
+| **FAIXA VERMELHA** | faixa lenta varre a área | vai e volta, deitada e em pé | duas faixas ao mesmo tempo |
+| **QUADRADO GIRANDO** | um bloco 2 × 2 roda pela borda e come as luzes | dois blocos | os blocos trocam de sentido sem avisar |
+| **MEMÓRIA** | a área mostra uma sequência; repita na ordem (começa com 3) | sequências maiores e mais rápidas | relâmpago, com vermelho de pegadinha |
+| **PINTA TERRITÓRIO** | pinte a área; o que pisca vai apagar, toque para salvar | apaga mais rápido e o vermelho borra a pintura | tempestade |
+| **ARENA** | caça-luzes com vermelho | faixa vermelha | blocos girando em frenesi |
+
+Na faixa e no bloco, quem **bate no vermelho** ou **está com a mão no caminho** quando ele chega perde pontos (a mesa manda 4 vezes por segundo quem está com a mão em cima; cada passada da faixa tira pontos uma vez só). **Antes de cada nível** (inclusive o primeiro): a TV mostra o jogo, **"NÍVEL N DE 3"**, o nome e a dica, e depois **3, 2, 1**; a mesa mostra o número e o 3, 2, 1 na área de cada jogador.
+
+### Áreas dos jogadores
+
+| Jogadores | Área de cada um |
+|-----------|-----------------|
+| 1 | a **mesa inteira** |
+| 2 | a **mesa toda dividida em duas metades**: do mesmo lado (P1 e P2, ou P3 e P4) = metade esquerda e metade direita; em lados opostos = cada um com a metade do seu lado |
+| 3 | cada um no seu quadrante 6 × 6; o quarto fica **desativado** (apagado, sem toque e com o selo DESATIVADO na TV) |
+| 4 | um quadrante 6 × 6 para cada |
+
+### Sons e vida na TV
+
+- **Sons modernos e macios:** sinos FM, plucks e arpejos com eco; o acerto sobe uma nota da escala a cada acerto seguido (vira melodia); ficha com o "plim plim" clássico; "VAI!" com impacto; subir de nível com arpejo. Trilha **synthwave** (vitrine 100 BPM, partida 120 BPM) com bateria macia.
+- **Chamariz:** na vitrine, a cada 45 s (ajustável), toca uma vinheta, a mesa faz um show de luzes e a TV chama **VEM JOGAR!** (no modo ficha: **INSIRA A FICHA!**).
+- **Fundo vivo:** brilhos coloridos passeando, feixes de luz, partículas e um piso neon que pulsam na batida da música e ganham a cor de quem está ganhando.
 
 ### O que aparece na TV
 
 | Tela | O que mostra |
 |------|--------------|
-| **Vitrine** | logo GRID BLAST, a **mesa em 3D ao vivo** (o mesmo desenho que está nos LEDs) e três cenas que se revezam: apresentação, as 4 fases e o **Hall da Fama** (os 5 melhores pontos) |
-| **Entrada** | os 4 jogadores lado a lado (P1 a P4): **BATA NO SEU PONTO** ou **PRONTO!**, e a contagem para começar |
-| **Partida** | **placar com os 4 jogadores sempre individuais, lado a lado**, cada um na sua cor: pontos grandes, posição ao vivo (1º, 2º…), coroa do líder, barra comparando com o líder, acertos, vermelhos e tickets. Em cima, o tempo da fase e as fases (bolinhas); embaixo, a mesa 3D, com os pontos saindo voando do quadrado tocado. Quem não entrou aparece como **LIVRE** |
-| **Fim** | “P3 VENCEU!” com confete, ranking com pontos e tickets, **NOVO RECORDE** e o **mapa de calor** de onde a mesa foi tocada |
+| **Vitrine** | logo, a **mesa ao vivo** e três cenas que se revezam: apresentação, os 6 jogos e o **Hall da Fama** (no modo evento, o ranking com nomes e cidades) |
+| **Entrada** | os 4 jogadores lado a lado: **BATA NO SEU PONTO**, **INSIRA A FICHA** ou **PRONTO!** (no evento, o nome), e a contagem para começar |
+| **Escolha** | a mesa com os 6 painéis e os nomes dos jogos, os votos e os níveis do jogo em destaque |
+| **Partida** | placar com os 4 jogadores **sempre individuais**, lado a lado (pontos, posição, coroa, acertos, vermelhos e tickets), o tempo do nível e, embaixo, a **mesa plana de frente** (como no jogo original; no menu dá para trocar para 3D) |
+| **Fim** | "ANA VENCEU!" (ou P3) com confete, ranking, tickets, **NOVO RECORDE** e o **mapa de calor** |
 
-Atalhos no PC: clique na **mesa 3D** da TV para tocar nela; **1 a 4** tocam no ponto de entrada de cada jogador, **Espaço** toca num quadrado qualquer, **V** mostra uma mesa virtual plana e **Esc** volta para a vitrine.
+Atalhos no PC: clique na mesa da TV para tocar nela; **1 a 4** tocam no ponto de entrada de cada jogador; **F** põe uma ficha; **M** abre o menu; **Espaço** toca num quadrado qualquer; **V** mostra uma mesa virtual; **Esc** volta para a vitrine.
 
 ---
 
@@ -144,6 +172,12 @@ A mesa é montada em **4 faixas iguais de 12 × 3 quadrados**, e cada faixa tem 
 - Orientação: a fileira 0 é o **lado de cima** (P1/P2) e a coluna 0 é o **lado da torre**.
 - LEDs com `MAPA_LEDS 0`: cada faixa é um pedaço de fita separado (matriz de 24 × 6 LEDs) que entra pelo lado da torre e vai em zigue-zague: fileira de LED par da esquerda para a direita, ímpar de volta. Se cada quadrado tiver a sua plaquinha de 4 LEDs ligados em sequência, use `MAPA_LEDS 1`.
 
+### Moedeiro (modo FICHA)
+- Fio **COIN** do moedeiro no **GPIO33**; **GND** do moedeiro no GND comum; o moedeiro tem a sua fonte de **12 V · 1 A**.
+- Moedeiros tipo **CH‑926** têm saída coletor aberto e ligam direto (o ESP32 usa o pull-up interno). Se o COIN do seu tiver 12 V, ligue por um optoacoplador **PC817**.
+- No firmware: `PINO_FICHA 33` (−1 = sem moedeiro) e `PULSOS_POR_FICHA` (quantos pulsos o moedeiro dá por ficha).
+- O ESP32 conta as fichas e manda o total no batimento; a TV guarda as fichas mesmo se ela ou a mesa reiniciarem. Para testar sem moedeiro, digite `f` no Monitor Serial.
+
 ### Testar a mesa sozinha (sem TV)
 Sem a TV conectada, a mesa entra no **modo local**:
 - arco-íris fraco;
@@ -177,26 +211,28 @@ Para provar a ideia **sem MPR121, sem TCA9548A, sem 74AHCT125 e sem TV**: o firm
 
 ## 4. Ajustes no Godot
 
+A maioria dos ajustes fica no **menu do operador** (seção 1) e é salva na própria TV Box. No código:
+
 | Onde | O quê |
 |------|-------|
-| `main.gd` → `PONTOS_POR_TICKET` | quantos pontos valem 1 ticket (padrão 500) |
-| `main.gd` → `ESPERA_ENTRADA` | segundos para os outros entrarem depois do primeiro (padrão 10) |
-| `jogos.gd` → `FASES` | nome, dica e duração de cada fase (padrão 18, 18, 18 e 16 s) |
+| `config.gd` | valores padrão do menu (modo, fichas por jogador, tempo de cada nível, volumes, pontos por ticket, chamariz, mesa plana/3D) e a porta da página dos cadastros (`PORTA_HTTP`, 8080) |
+| `jogos.gd` → `JOGOS` | o catálogo: nome, cor, descrição e os 3 níveis de cada jogo |
 | `jogos.gd` → `PONTOS_ENTRADA` | onde ficam os 4 pontos de entrada na mesa |
+| `main.gd` → `ESPERA_ENTRADA`, `TEMPO_ESCOLHA` | segundos para os outros entrarem (10) e para votar no jogo (12) |
+| `main.gd` → `GIRO_ESPELHO` | como a mesa **3D** aparece na TV (`1` = torre do lado da coluna 0). A mesa plana usa sempre P1/P2 em cima |
 | `mesa.gd` → `brilho` | brilho geral da mesa (0 a 1) |
 | `mesa.gd` → `IP_PADRAO` / linha de comando `--esp=IP` | endereço da mesa |
-| `main.gd` → `GIRO_ESPELHO` | como a mesa 3D aparece na TV. `1` (padrão) = torre do lado da coluna 0: quem olha a TV vê o lado de P1/P2 à direita. Se a torre ficar em outro lado, teste `0`, `2` ou `3` |
-| `main.gd` → `VOLUME_MUSICA_DB`, `VOLUME_EFEITOS_DB`, `MUSICA_LIGADA` | volume da trilha e dos efeitos (em dB; −6 = metade do volume) e liga/desliga a trilha |
+| `arte_fonte/gerar_sons.py` | todos os sons (trilhas, efeitos, chamariz) e o volume de cada efeito (`VOLUME_FX`) |
 | `godot/arte/logo_empresa.png` | logo oficial da empresa no canto da TV (PNG com fundo transparente). Sem o arquivo, aparece o letreiro LAZER & SPORT |
 
-Os 5 melhores pontos ficam em `user://grid_blast.cfg`.
+Configurações, fichas guardadas e os 5 melhores pontos ficam em `user://grid_blast.cfg`; os cadastros do evento, em `user://cadastros_evento.csv`.
 
 ---
 
 ## 5. Testes que já rodam
 
 ```bash
-# robôs entram pelos pontos e jogam as 4 fases com 4, 2, 1 e 3 jogadores + protocolo UDP
+# robôs entram, votam e jogam os 6 jogos (1 a 4 jogadores) + áreas, mecânicas, modo ficha, cadastro do evento e protocolo UDP
 godot --path godot --autoteste
 # o mesmo, salvando uma foto de cada tela
 godot --path godot --resolution 1920x1080 --autoteste --capturas=/pasta/das/fotos

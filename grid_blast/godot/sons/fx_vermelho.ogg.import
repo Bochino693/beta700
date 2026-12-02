@@ -1,0 +1,15 @@
+[remap]
+
+importer="ogg_vorbis"
+type="AudioStreamOGGVorbis"
+path="res://.import/fx_vermelho.ogg-48e9f92c3a09b921c2d92e05f2eb897c.oggstr"
+
+[deps]
+
+source_file="res://sons/fx_vermelho.ogg"
+dest_files=[ "res://.import/fx_vermelho.ogg-48e9f92c3a09b921c2d92e05f2eb897c.oggstr" ]
+
+[params]
+
+loop=true
+loop_offset=0

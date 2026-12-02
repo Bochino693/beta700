@@ -3,14 +3,16 @@ extends Node
 ##
 ## Os arquivos ficam em res://sons e sao gerados pelo script
 ## grid_blast/arte_fonte/gerar_sons.py (tudo original, sintetizado).
-## Volumes no topo do main.gd.
+## Os volumes vem do menu do operador (config.gd).
 
-const EFEITOS := ["toque", "selecionar", "whoosh", "bip", "bip_alto", "vai", "pinta", "salva", "bomba", "ouro",
-	"gota", "erro", "rebate", "gol", "tique", "combo", "fim", "vitoria", "recorde"]
-const CANAIS := 10
+const EFEITOS := ["acerto", "nota", "pinta", "ouro", "combo", "vermelho", "erro", "salva", "conta", "vai", "nivel",
+	"faixa", "vez", "ficha", "sem_ficha", "entrou", "voto", "tecla", "selecionar", "escolha", "tique", "fim",
+	"whoosh", "vitoria", "recorde", "chamariz"]
+const BPM := {"vitrine": 100.0, "jogo": 120.0}
+const CANAIS := 12
 
-var volume_musica_db = -10.0
-var volume_efeitos_db = -2.0
+var volume_musica_db = -15.0
+var volume_efeitos_db = -4.0
 var musica_ligada = true
 
 var _fx = {}
@@ -22,7 +24,7 @@ var _alvo_vol = [-80.0, -80.0]
 var _vel_fade = [40.0, 40.0]
 var _atual = ""
 var _lado = 0
-var _abafar = 0.0      # abaixa a musica enquanto toca uma fanfarra
+var _abafar = 0.0      # abaixa a musica enquanto toca uma fanfarra ou o chamariz
 var _ritmo = 1.0
 
 
@@ -48,12 +50,19 @@ func _ready() -> void:
 		_mus.append(p)
 
 
+func aplicar_volumes(musica_db: float, efeitos_db: float) -> void:
+	volume_musica_db = musica_db
+	volume_efeitos_db = efeitos_db
+	if _atual != "":
+		_alvo_vol[_lado] = volume_musica_db
+
+
 ## toca um efeito; tom muda a altura (1 = normal)
 func tocar(nome: String, tom: float = 1.0, vol_db: float = 0.0) -> void:
-	if not _fx.has(nome):
+	if not _fx.has(nome) or volume_efeitos_db <= -79.0:
 		return
 	var agora = OS.get_ticks_msec()
-	if agora - int(_ultimo_ms.get(nome, -1000)) < 25:
+	if agora - int(_ultimo_ms.get(nome, -1000)) < 30:
 		return
 	_ultimo_ms[nome] = agora
 	var escolhido = null
@@ -72,6 +81,8 @@ func tocar(nome: String, tom: float = 1.0, vol_db: float = 0.0) -> void:
 	escolhido.play()
 	if nome == "vitoria" or nome == "recorde":
 		_abafar = 3.5
+	elif nome == "chamariz":
+		_abafar = 6.5
 
 
 ## troca a trilha com transicao suave ("" = silencio)
@@ -99,6 +110,17 @@ func musica(nome: String, fade: float = 0.8) -> void:
 ## acelera a trilha (ultimos segundos da partida)
 func ritmo(fator: float) -> void:
 	_ritmo = fator
+
+
+## pulso da batida da musica: 1 no bumbo, cai ate 0 (para o fundo pulsar)
+func batida() -> float:
+	if _atual == "" or not BPM.has(_atual):
+		return 0.0
+	var p: AudioStreamPlayer = _mus[_lado]
+	if not p.playing:
+		return 0.0
+	var b = p.get_playback_position() * BPM[_atual] / 60.0 * p.pitch_scale
+	return exp(-fmod(b, 1.0) * 5.0) * clamp((p.volume_db + 40.0) / 25.0, 0.0, 1.0)
 
 
 func _process(delta: float) -> void:

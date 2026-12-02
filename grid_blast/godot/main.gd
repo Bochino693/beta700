@@ -2,33 +2,44 @@ extends Node2D
 ## GRID BLAST - jogo principal (Godot 3.6, renderizador GLES2).
 ##
 ## Fluxo: vitrine -> ENTRADA (cada jogador bate no ponto aceso da sua posicao:
-## um toque, um jogador) -> partida em 4 FASES (antes de cada uma: nome da
-## fase e 3, 2, 1) -> resultado. Cada jogador joga no seu quadrante; quadrante
-## sem jogador fica desativado.
+## um toque, um jogador) -> ESCOLHA do jogo (6 paineis na mesa, cada jogador
+## vota tocando) -> partida em 3 NIVEIS do jogo escolhido (antes de cada um:
+## nome do nivel e 3, 2, 1) -> resultado.
+##
+## Modos de operacao (menu do operador, config.gd): LIVRE, FICHA (cada
+## jogador gasta uma ficha para entrar; as que sobram ficam guardadas) e
+## EVENTO (cada jogador preenche nome, idade, telefone e cidade).
 ##
 ## A TV e desenhada em camadas (nos filhos deste no):
-##   fundo (imagem pronta) -> paineis/textos/logos -> mesa 3D -> brilhos
-##   (aditivo) -> textos da frente -> transicao -> mesa virtual (PC)
+##   fundo (imagem) -> fundo vivo (aditivo) -> paineis/textos -> mesa ->
+##   brilhos (aditivo) -> textos da frente -> transicao -> mesa virtual (PC)
+##   -> cadastro -> menu do operador
 ## Tudo leve para TV Box: nada de shader nem efeito de tela cheia.
 ##
-## No PC: clique na mesa 3D da TV para tocar. Teclas 1-4 = ponto de entrada
-## de cada jogador, Espaco = toque, V = mesa virtual plana, Esc = vitrine.
-## Linha de comando (depois de --): --esp=IP  --mesa-virtual  --sem-musica
+## Controle remoto: MENU (ou segurar OK 2 s na vitrine) abre o menu do
+## operador. No PC: clique na mesa da TV para tocar; teclas 1-4 = ponto de
+## entrada de cada jogador; F = +1 ficha; M ou F1 = menu; V = mesa virtual;
+## Esc = vitrine. Linha de comando (depois de --): --esp=IP --mesa-virtual
+## --sem-musica
 
 const Mesa = preload("res://mesa.gd")
 const Jogos = preload("res://jogos.gd")
 const Arte = preload("res://arte.gd")
 const Espelho = preload("res://espelho.gd")
 const Som = preload("res://som.gd")
+const Config = preload("res://config.gd")
+const MenuOperador = preload("res://menu_operador.gd")
+const Cadastro = preload("res://cadastro.gd")
+const FundoVivo = preload("res://fundo_vivo.gd")
 
 # ============================== AJUSTES =======================================
-## Como a mesa aparece na TV (veja espelho.gd). 1 = torre do lado da coluna 0.
+## Mesa 3D na TV (veja espelho.gd): 1 = torre do lado da coluna 0.
+## A mesa PLANA (padrao, de frente como no jogo original) usa o giro 0:
+## P1 em cima a esquerda, P2 em cima a direita, P3 e P4 embaixo.
 const GIRO_ESPELHO := 1
-const VOLUME_MUSICA_DB := -15.0
-const VOLUME_EFEITOS_DB := -4.0
 const MUSICA_LIGADA := true
-const PONTOS_POR_TICKET := 500
 const ESPERA_ENTRADA := 10.0    # segundos para entrar depois do primeiro jogador
+const TEMPO_ESCOLHA := 12.0     # segundos para votar no jogo
 const ARQUIVO_RECORDES := "user://grid_blast.cfg"
 # ==============================================================================
 
@@ -41,25 +52,36 @@ const LETRAS := {"G": [7, 4, 5, 5, 7], "R": [6, 5, 6, 5, 5], "I": [7, 2, 2, 2, 7
 	"B": [6, 5, 6, 5, 6], "L": [4, 4, 4, 4, 7], "A": [2, 5, 7, 5, 5], "S": [7, 4, 7, 1, 7], "T": [7, 2, 2, 2, 2],
 	" ": [0, 0, 0, 0, 0]}
 const PALETA := [Color("#22E1FF"), Color("#2F8BFF"), Color("#8B5CFF"), Color("#FF3EA5")]
+const CANTOS := [0, 11, 143, 132]   # toque secreto na vitrine: abre o menu do operador
 
-enum { ATRACAO, ENTRADA, CONTAGEM, JOGO, FIM }   # CONTAGEM nao e mais usada (o 3-2-1 e de cada fase)
+enum { ATRACAO, ENTRADA, CONTAGEM, JOGO, FIM, ESCOLHA }   # CONTAGEM nao e mais usada
 
 var mesa
 var arte
 var espelho
 var som
+var config
+var menu
+var cadastro
+var fundo
 var partida = null
 var estado = ATRACAO
 var t = 0.0
 var t_estado = 0.0
 var entrou = [false, false, false, false]
 var t_entrou = [-9.0, -9.0, -9.0, -9.0]
+var nomes = ["", "", "", ""]          # modo evento: primeiro nome de cada jogador
+var cadastro_id = [-1, -1, -1, -1]    # modo evento: id do cadastro de cada jogador
+var _fila_cadastro = []               # jogadores esperando o formulario
 var espera = 0.0
+var votos = [-1, -1, -1, -1]          # escolha do jogo: painel de cada jogador
+var jogo_escolhido = -1
+var _cursor_escolha = 0
 var ranking = []
 var empate = false
 var novo_recorde = false
 var mesa_virtual = false
-var recordes = []      # [{"pontos", "p", "data"}] os 5 melhores
+var recordes = []      # [{"pontos", "p", "data", "nome"}] os 5 melhores
 
 # camadas da TV
 var c_fundo: Node2D
@@ -93,6 +115,12 @@ var _prox_fogo = 0.0
 var _ondas_menu = []
 var _letreiro = []
 var _previa = []        # cores das miniaturas da vitrine (reaproveitado)
+var _aviso = {}         # faixa de aviso na TV: {"txt", "cor", "t0"}
+var _prox_chamariz = 30.0
+var _t_chamariz = -99.0
+var _cantos = []        # progresso do toque secreto nos cantos
+var _t_ok = -1.0        # quando o OK do controle comecou a ser segurado
+var _giro_atual = -1
 
 # particulas (luz aditiva)
 const MAX_PART := 160
@@ -113,6 +141,8 @@ func _ready() -> void:
 			musica = false
 		elif a == "--autoteste" or a == "--observar":
 			autoteste = true
+	config = Config.new()
+	add_child(config)
 	mesa = Mesa.new()
 	mesa.iniciar(ip)
 	arte = Arte.new()
@@ -126,18 +156,35 @@ func _ready() -> void:
 	_montar_letreiro("GRID BLAST  ")
 	_aditivo.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	c_fundo = _camada("_d_fundo")
+	fundo = FundoVivo.new()
+	fundo.tex = arte.tex_brilho
+	add_child(fundo)
 	c_ui = _camada("_d_ui")
 	c_mesa = _camada("_d_mesa")
 	c_luz = _camada("_d_luz", _aditivo)
 	c_frente = _camada("_d_frente")
 	c_transicao = _camada("_d_transicao")
 	c_virtual = _camada("_d_virtual")
+	cadastro = Cadastro.new()
+	cadastro.arte = arte
+	cadastro.visible = false
+	add_child(cadastro)
+	cadastro.connect("confirmado", self, "_cadastro_ok")
+	cadastro.connect("cancelado", self, "_cadastro_cancelado")
+	menu = MenuOperador.new()
+	menu.arte = arte
+	menu.config = config
+	menu.visible = false
+	add_child(menu)
+	menu.connect("mudou", self, "_config_mudou")
+	menu.connect("fechou", self, "_config_mudou")
+	menu.connect("zerar_recordes", self, "_zerar_recordes")
 	som = Som.new()
-	som.volume_musica_db = VOLUME_MUSICA_DB
-	som.volume_efeitos_db = VOLUME_EFEITOS_DB
 	som.musica_ligada = musica
 	add_child(som)
+	_config_mudou()
 	_carregar_recordes()
+	_prox_chamariz = float(config.chamariz_intervalo)
 	_mudar(ATRACAO)
 	if autoteste:
 		var teste: Node = load("res://ferramentas/teste_auto.gd").new()
@@ -153,6 +200,24 @@ func _camada(metodo: String, mat: Material = null) -> Node2D:
 	return n
 
 
+func _config_mudou() -> void:
+	som.aplicar_volumes(config.db_musica(), config.db_efeitos())
+	var g = 0 if config.mesa_tv == "plana" else GIRO_ESPELHO
+	if g != _giro_atual:
+		_giro_atual = g
+		espelho.giro = g
+		espelho._params = []   # recalcula os quadrados na proxima definicao
+
+
+func _zerar_recordes() -> void:
+	recordes = []
+	_salvar_recordes()
+
+
+func avisar(txt: String, k: Color) -> void:
+	_aviso = {"txt": txt, "cor": k, "t0": t}
+
+
 # =============================================================================
 #  LACO PRINCIPAL
 # =============================================================================
@@ -161,8 +226,13 @@ func _process(delta: float) -> void:
 	t += delta
 	t_estado += delta
 	mesa.atualizar()
+	if mesa.fichas_total >= 0:
+		var novas = config.atualizar_moedeiro(mesa.boot_mesa, mesa.fichas_total)
+		if novas > 0:
+			_ficha_entrou(novas)
 	for c in mesa.pegar_toques():
-		_tocar(c)
+		if not menu.aberto:
+			_tocar(c)
 	if partida != null:
 		partida.pressionados = mesa.tocados
 	_atualizar_estado(delta)
@@ -175,8 +245,36 @@ func _process(delta: float) -> void:
 			_evento(e)
 		partida.eventos.clear()
 	_atualizar_visual(delta)
+	_atualizar_fundo(delta)
+	if _t_ok >= 0.0 and t - _t_ok > 2.0 and estado == ATRACAO and not menu.aberto:
+		_t_ok = -1.0
+		menu.abrir()
 	for n in [c_fundo, c_ui, c_mesa, c_luz, c_frente, c_transicao, c_virtual]:
 		n.update()
+
+
+func _atualizar_fundo(delta: float) -> void:
+	var energia = 1.0
+	var tinta = Color(1, 1, 1)
+	match estado:
+		ATRACAO:
+			energia = 1.2 + (0.4 if t - _t_chamariz < 6.5 else 0.0)
+		ENTRADA, ESCOLHA:
+			energia = 1.0
+		JOGO:
+			energia = 0.75
+			if partida != null and partida.ativos.size() > 1:
+				var l = partida.lider()
+				if partida.pontos[l] > 0:
+					tinta = Jogos.CORES_JOG[l]
+		FIM:
+			energia = 1.3
+			if not ranking.empty() and not empate:
+				tinta = Jogos.CORES_JOG[ranking[0]]
+	fundo.energia = lerp(fundo.energia, energia, 1.0 - exp(-delta * 2.0))
+	fundo.tinta = fundo.tinta.linear_interpolate(tinta, 1.0 - exp(-delta * 1.5))
+	fundo.batida = som.batida()
+	fundo.atualizar(delta)
 
 
 func _mudar(e: int) -> void:
@@ -186,19 +284,32 @@ func _mudar(e: int) -> void:
 	match e:
 		ATRACAO:
 			partida = null
+			cadastro.fechar()
+			_fila_cadastro = []
 			som.musica("vitrine")
 		ENTRADA:
 			partida = null
 			entrou = [false, false, false, false]
 			t_entrou = [-9.0, -9.0, -9.0, -9.0]
+			nomes = ["", "", "", ""]
+			cadastro_id = [-1, -1, -1, -1]
+			_fila_cadastro = []
 			espera = 0.0
+			som.musica("vitrine")
+		ESCOLHA:
+			votos = [-1, -1, -1, -1]
+			jogo_escolhido = -1
+			espera = TEMPO_ESCOLHA
+			_ultimo_bip = -1
 			som.musica("vitrine")
 		JOGO:
 			var lista = []
 			for p in 4:
 				if entrou[p]:
 					lista.append(p)
-			partida = Jogos.Partida.new(lista)
+			if jogo_escolhido < 0:
+				jogo_escolhido = randi() % Jogos.JOGOS.size()
+			partida = Jogos.Partida.new(lista, jogo_escolhido, float(config.tempo_nivel))
 			partida.pressionados = mesa.tocados
 			_ultimo_bip = -1
 			_preparar_partida()
@@ -221,34 +332,84 @@ func _preparar_partida() -> void:
 	_anuncio = {}
 
 
+## alguem bateu na mesa
 func _tocar(c: int) -> void:
-	if estado != JOGO and estado != ENTRADA and t_estado < 0.35:
+	if estado != JOGO and estado != ENTRADA and estado != ESCOLHA and t_estado < 0.35:
 		return  # evita que o mesmo tapa conte duas vezes ao trocar de tela
 	if estado != JOGO:
 		_ondas_menu.append({"c": c, "t0": t, "cor": Color(1, 1, 1)})
 	match estado:
 		ATRACAO:
+			if _toque_secreto(c):
+				return
+			if not config.pode_entrar():
+				_sem_ficha()
+				return
 			_mudar(ENTRADA)
 			_entrar(Jogos.entrada_em(c))
 		ENTRADA:
 			_entrar(Jogos.entrada_em(c))
+		ESCOLHA:
+			_votar(c)
 		JOGO:
 			_calor[c] += 1
 			partida.tocar(c)
 			_faiscas(espelho.tela_da_celula(c), Color(1, 1, 1), 5, 240.0, 24.0)
 		FIM:
 			if t_estado > 3.0:
+				if not config.pode_entrar():
+					_sem_ficha()
+					return
 				_mudar(ENTRADA)
 				_entrar(Jogos.entrada_em(c))
+
+
+## tocar os 4 cantos em sequencia na vitrine abre o menu do operador
+func _toque_secreto(c: int) -> bool:
+	if not CANTOS.has(c):
+		_cantos = []
+		return false
+	if _cantos.empty() or t - float(_cantos.back()[1]) > 3.0:
+		_cantos = []
+	var esperado: int = CANTOS[_cantos.size()]
+	if c == esperado:
+		_cantos.append([c, t])
+		if _cantos.size() == CANTOS.size():
+			_cantos = []
+			menu.abrir()
+		return true
+	_cantos = [] if c != CANTOS[0] else [[c, t]]
+	return c == CANTOS[0]
+
+
+func _sem_ficha() -> void:
+	som.tocar("sem_ficha")
+	avisar("INSIRA SUA FICHA PARA JOGAR", Arte.OURO)
+
+
+func _ficha_entrou(n: int) -> void:
+	som.tocar("ficha")
+	avisar("+%d FICHA%s  ·  %d GUARDADA%s" % [n, "S" if n > 1 else "", config.fichas, "S" if config.fichas != 1 else ""],
+		Arte.OURO)
+	for i in 30:
+		_faiscas(Vector2(rand_range(300, W - 300), rand_range(250, 700)), Arte.OURO, 1, 420.0, 30.0)
+	if estado == ATRACAO or (estado == FIM and t_estado > 3.0):
+		if config.pode_entrar():
+			_mudar(ENTRADA)   # a ficha libera os pontos de entrada na mesa
+	elif estado == ENTRADA:
+		espera = max(espera, 6.0)
 
 
 ## um jogador bateu no ponto de entrada dele
 func _entrar(p: int) -> void:
 	if p < 0 or entrou[p]:
 		return
+	if not config.gastar_ficha():
+		_sem_ficha()
+		return
 	entrou[p] = true
 	t_entrou[p] = t
-	som.tocar("selecionar", 1.0 + 0.08 * p)
+	som.tocar("entrou", 1.0 + 0.06 * p)
 	var n = 0
 	for q in 4:
 		if entrou[q]:
@@ -260,30 +421,139 @@ func _entrar(p: int) -> void:
 	if n == 4:
 		espera = min(espera, 2.0)
 	_faiscas(espelho.tela_da_celula(Jogos.celulas_entrada(p)[0]), Jogos.CORES_JOG[p], 24, 520.0, 40.0)
+	if config.modo_evento():
+		_fila_cadastro.append(p)
+		_abrir_proximo_cadastro()
+
+
+func _abrir_proximo_cadastro() -> void:
+	if cadastro.aberto or _fila_cadastro.empty():
+		return
+	var p: int = _fila_cadastro.pop_front()
+	cadastro.abrir(p, Jogos.CORES_JOG[p])
+
+
+func _cadastro_ok(p: int, dados: Dictionary) -> void:
+	var c = config.novo_cadastro(dados["nome"], dados["idade"], dados["telefone"], dados["cidade"])
+	cadastro_id[p] = int(c["id"])
+	nomes[p] = str(dados["nome"]).split(" ")[0].to_upper()
+	som.tocar("selecionar")
+	avisar("BEM-VINDO, %s!" % nomes[p], Jogos.CORES_JOG[p])
+	espera = max(espera, 5.0)
+	_abrir_proximo_cadastro()
+
+
+func _cadastro_cancelado(p: int) -> void:
+	entrou[p] = false
+	espera = max(espera, 5.0)
+	_abrir_proximo_cadastro()
+
+
+func _cadastros_pendentes() -> bool:
+	if not config.modo_evento():
+		return false
+	if cadastro.aberto or not _fila_cadastro.empty():
+		return true
+	return false
+
+
+func _votar(c: int) -> void:
+	if partida_ativos().empty():
+		return
+	var painel = Jogos.painel_em(c)
+	# quem vota: o dono do quadrante tocado; se nao estiver jogando, o primeiro sem voto
+	var p = Jogos.quadrante(c)
+	if not entrou[p]:
+		p = -1
+		for q in 4:
+			if entrou[q] and votos[q] < 0:
+				p = q
+				break
+		if p < 0:
+			for q in 4:
+				if entrou[q]:
+					p = q
+					break
+	if p < 0:
+		return
+	votos[p] = painel
+	_cursor_escolha = painel
+	som.tocar("voto", 1.0 + 0.08 * painel)
+	var todos = true
+	for q in partida_ativos():
+		todos = todos and votos[q] >= 0
+	if todos:
+		espera = min(espera, 1.4)
+
+
+func partida_ativos() -> Array:
+	var r = []
+	for p in 4:
+		if entrou[p]:
+			r.append(p)
+	return r
+
+
+## o jogo mais votado (empate: sorteio entre os empatados)
+func _apurar() -> int:
+	var conta = []
+	for i in Jogos.JOGOS.size():
+		conta.append(0)
+	for p in 4:
+		if entrou[p] and votos[p] >= 0:
+			conta[votos[p]] += 1
+	var maior = 0
+	for v in conta:
+		maior = int(max(maior, v))
+	var lista = []
+	for i in conta.size():
+		if conta[i] == maior:
+			lista.append(i)
+	return lista[randi() % lista.size()]
 
 
 func _atualizar_estado(delta: float) -> void:
 	match estado:
+		ATRACAO:
+			if config.chamariz and not menu.aberto:
+				_prox_chamariz -= delta
+				if _prox_chamariz <= 0.0:
+					_prox_chamariz = float(config.chamariz_intervalo)
+					_t_chamariz = t
+					som.tocar("chamariz")
 		ENTRADA:
 			var algum = false
 			for p in 4:
 				algum = algum or entrou[p]
+			if _cadastros_pendentes():
+				t_estado = min(t_estado, 5.0)
+				return
 			if algum:
 				var antes = espera
 				espera -= delta
 				if int(ceil(espera)) != int(ceil(antes)) and espera > 0.0 and espera <= 3.0:
-					som.tocar("bip")
+					som.tocar("conta")
 				if espera <= 0.0:
-					_mudar(JOGO)
+					_mudar(ESCOLHA)
 			elif t_estado > 25.0:
 				_mudar(ATRACAO)
+		ESCOLHA:
+			var antes = espera
+			espera -= delta
+			if int(ceil(espera)) != int(ceil(antes)) and espera > 0.0 and espera <= 3.0:
+				som.tocar("tique")
+			if espera <= 0.0:
+				jogo_escolhido = _apurar()
+				som.tocar("escolha")
+				avisar(Jogos.JOGOS[jogo_escolhido]["nome"], Jogos.JOGOS[jogo_escolhido]["cor"])
+				_mudar(JOGO)
 		JOGO:
 			partida.atualizar(delta)
 			if partida.intervalo <= 0.0 and partida.fase == partida.total_fases() - 1:
 				var resta = int(ceil(partida.resta_fase()))
 				if resta <= 5 and resta != _ultimo_bip and resta > 0:
 					_ultimo_bip = resta
-					som.tocar("bip_alto" if resta <= 3 else "tique")
+					som.tocar("tique" if resta > 3 else "conta")
 				som.ritmo(1.04 if resta <= 10 else 1.0)
 			if partida.terminou:
 				_mudar(FIM)
@@ -301,7 +571,10 @@ func _fechar_partida() -> void:
 	var melhor: int = partida.pontos[ranking[0]]
 	novo_recorde = recordes.empty() or melhor > int(recordes[0]["pontos"])
 	for p in partida.ativos:
-		recordes.append({"pontos": partida.pontos[p], "p": p, "data": _data_hoje()})
+		recordes.append({"pontos": partida.pontos[p], "p": p, "data": _data_hoje(), "nome": nomes[p],
+			"jogo": partida.nome_jogo()})
+		if cadastro_id[p] >= 0:
+			config.registrar_pontos(cadastro_id[p], partida.nome_jogo(), partida.pontos[p])
 	recordes.sort_custom(self, "_maior_recorde")
 	while recordes.size() > 5:
 		recordes.pop_back()
@@ -316,7 +589,7 @@ func _fechar_partida() -> void:
 			"vy": rand_range(160, 340), "giro": randf() * TAU, "vg": rand_range(-6, 6),
 			"tam": rand_range(10, 22), "cor": cores[randi() % cores.size()], "fase": randf() * TAU})
 	_tex_calor = _textura_calor()
-	print("FIM pontos=%s ranking=%s" % [str(partida.pontos), str(ranking)])
+	print("FIM jogo=%s pontos=%s ranking=%s" % [partida.nome_jogo(), str(partida.pontos), str(ranking)])
 
 
 func _maior_pontos(a: int, b: int) -> bool:
@@ -333,7 +606,12 @@ func _data_hoje() -> String:
 
 
 func tickets(pontos: int) -> int:
-	return int(round(float(pontos) / PONTOS_POR_TICKET))
+	return int(round(float(pontos) / max(1, config.pontos_ticket)))
+
+
+## nome do jogador para mostrar (modo evento) ou "P1"
+func rotulo_jogador(p: int) -> String:
+	return nomes[p] if nomes[p] != "" else "P%d" % (p + 1)
 
 
 ## eventos da partida -> animacoes da TV
@@ -383,10 +661,14 @@ func _pintar_mesa(delta: float) -> void:
 			_pintar_vitrine(cores)
 		ENTRADA:
 			_pintar_entrada(cores)
+		ESCOLHA:
+			_pintar_escolha(cores)
 		JOGO:
 			partida.pintar(cores)
 		FIM:
 			_pintar_fim(cores, delta)
+	if estado == ATRACAO and t - _t_chamariz < 6.5:
+		_pintar_chamariz(cores, t - _t_chamariz)
 	if estado != JOGO:
 		_pintar_ondas_menu(cores)
 	# rastro de luz: o que apaga, apaga suave (movimento mais bonito nos LEDs)
@@ -497,8 +779,9 @@ func _pintar_entrada(cores: Array) -> void:
 	for p in 4:
 		var k: Color = Jogos.CORES_JOG[p]
 		var o: Vector2 = Jogos.PONTOS_ENTRADA[p]
+		var livre: bool = config.pode_entrar()
 		# moldura de luz em volta do ponto (convida a bater)
-		if not entrou[p]:
+		if not entrou[p] and livre:
 			var giro = int(t * 10.0) % 12
 			var borda = []
 			for i in 4:
@@ -521,8 +804,10 @@ func _pintar_entrada(cores: Array) -> void:
 			if entrou[p]:
 				var e: float = t - t_entrou[p]
 				cores[cel] = Color(1, 1, 1) if e < 0.25 else k
-			else:
+			elif livre:
 				cores[cel] = Jogos.escala(k, 0.35 + 0.65 * (0.5 + 0.5 * sin(t * 5.0 + p)))
+			else:
+				cores[cel] = Jogos.escala(k, 0.08)   # sem ficha: ponto apagado
 
 
 ## fim: a cor de quem venceu toma a mesa inteira, com fogos
@@ -556,21 +841,135 @@ func _pintar_fim(cores: Array, delta: float) -> void:
 	_fogos = vivos
 
 
+## escolha do jogo: 6 paineis na mesa, cada um com uma previa animada do
+## jogo; a borda acende na cor de quem votou nele
+func _pintar_escolha(cores: Array) -> void:
+	for i in Jogos.JOGOS.size():
+		var k: Color = Jogos.JOGOS[i]["cor"]
+		var cels: Array = Jogos.celulas_painel(i)
+		var x0 = (i % 3) * 4
+		var y0 = (i / 3) * 6
+		var quem = []
+		for p in 4:
+			if entrou[p] and votos[p] == i:
+				quem.append(p)
+		var destaque = 1.0 if (not quem.empty() or i == _cursor_escolha) else 0.6
+		for c in cels:
+			var lx = c % LADO - x0
+			var ly = c / LADO - y0
+			var borda = lx == 0 or lx == 3 or ly == 0 or ly == 5
+			var v = 0.05 * destaque
+			var cor = k
+			if borda:
+				v = 0.16 * destaque
+				if not quem.empty():
+					var idx = (lx + ly + int(t * 6.0)) % quem.size()
+					cor = Jogos.CORES_JOG[quem[idx]]
+					v = 0.55 + 0.25 * sin(t * 8.0 + lx + ly)
+			cores[c] = Jogos.escala(cor, v)
+		_previa_jogo(cores, i, x0, y0, k * destaque)
+
+
+## animacao pequena dentro do painel, mostrando como e o jogo
+func _previa_jogo(cores: Array, i: int, x0: int, y0: int, k: Color) -> void:
+	var id: String = Jogos.JOGOS[i]["id"]
+	var dentro = []   # celulas internas 2x4 do painel
+	for ly in range(1, 5):
+		for lx in range(1, 3):
+			dentro.append((y0 + ly) * LADO + x0 + lx)
+	match id:
+		"caca":
+			var a = int(t * 3.0)
+			cores[dentro[(a * 5) % 8]] = k
+			cores[dentro[(a * 3 + 4) % 8]] = Jogos.escala(k, 0.6)
+		"faixa":
+			var ly = 1 + int(t * 4.0) % 4
+			for lx in range(1, 3):
+				cores[(y0 + ly) * LADO + x0 + lx] = Jogos.COR_BOMBA
+		"girando":
+			var cam = [0, 1, 3, 5, 7, 6, 4, 2]
+			var a = int(t * 5.0) % cam.size()
+			cores[dentro[cam[a]]] = Jogos.COR_BOMBA
+			cores[dentro[cam[(a + 4) % cam.size()]]] = Jogos.escala(k, 0.8)
+		"memoria":
+			var seq = [0, 5, 2, 7, 3, 6]
+			var a = int(t * 2.5) % (seq.size() + 2)
+			if a < seq.size():
+				cores[dentro[seq[a]]] = Color(1, 1, 1).linear_interpolate(k, 0.4)
+		"pinta":
+			var n = int(fmod(t * 3.0, 11.0))
+			for j in int(min(n, 8)):
+				cores[dentro[j]] = Jogos.escala(k, 0.85)
+		_:
+			for j in dentro.size():
+				cores[dentro[j]] = Jogos.escala(_paleta(t * 0.4 + j * 0.12), 0.7)
+
+
+## chamariz da vitrine: ondas de cor varrendo a mesa no ritmo da vinheta
+func _pintar_chamariz(cores: Array, e: float) -> void:
+	var forca = Arte.sai(e / 0.3) * (1.0 - Arte.sai((e - 5.8) / 0.7))
+	var s16 = 60.0 / 124.0 / 4.0
+	var passo = int(e / s16)
+	var pulso = exp(-fmod(e, s16 * 4.0) / 0.18)
+	for c in N:
+		var x = c % LADO
+		var y = c / LADO
+		var d = Vector2(x - 5.5, y - 5.5).length()
+		var anel = exp(-pow(fmod(d - e * 7.0, 8.0) - 1.0, 2.0) / 1.5)
+		var k = _paleta(d * 0.05 + e * 0.3)
+		var v = (0.55 * anel + 0.25 * pulso) * forca
+		if (x + y + passo) % 8 == 0:
+			v += 0.35 * forca
+		cores[c] = Jogos.somar(cores[c], Jogos.escala(k, v))
+
+
+func _frente_chamariz(e: float) -> void:
+	var ci = c_frente
+	var a = Arte.sai(e / 0.25) * (1.0 - Arte.sai((e - 5.8) / 0.7))
+	var esc = 1.0 + 0.5 * (1.0 - Arte.elastico(e / 0.8)) + 0.04 * exp(-fmod(e, 60.0 / 124.0) / 0.12)
+	var txt = "VEM JOGAR!"
+	if config.modo_ficha():
+		txt = "INSIRA A FICHA!" if not config.pode_entrar() else "VEM JOGAR!"
+	elif config.modo_evento():
+		txt = "PARTICIPE!"
+	var tam = arte.tam_que_cabe("titulo", txt, 120, 1200)
+	var larg = arte.larg("titulo", txt, tam) + 160
+	ci.draw_set_transform(Vector2(W * 0.5, 560), -0.04, Vector2(esc, esc))
+	arte.caixa(ci, Rect2(-larg * 0.5, -tam * 0.85, larg, tam * 1.7), Color(0.02, 0.03, 0.07, 0.78 * a), tam * 0.85, 3,
+		Arte.com_alfa(_paleta(e * 0.3), a), 40, Arte.com_alfa(_paleta(e * 0.3), 0.4 * a))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	arte.txt_escala(ci, "titulo", Vector2(W * 0.5, 560), txt, tam, Arte.com_alfa(Color(1, 1, 1), a), esc,
+		Arte.com_alfa(_paleta(e * 0.3), a))
+
+
+## faixa de aviso por cima de tudo (ficha inserida, sem ficha, boas-vindas...)
+func _faixa_aviso() -> void:
+	if _aviso.empty():
+		return
+	var e: float = t - float(_aviso["t0"])
+	if e > 2.6:
+		_aviso = {}
+		return
+	var ci = c_frente
+	var a = Arte.sai(e / 0.2) * (1.0 - Arte.sai((e - 2.2) / 0.4))
+	var k: Color = _aviso["cor"]
+	var txt: String = _aviso["txt"]
+	var tam = arte.tam_que_cabe("titulo", txt, 54, 1300)
+	var w = arte.larg("titulo", txt, tam) + 140
+	var esc = 1.0 + 0.25 * (1.0 - Arte.sai_volta(e / 0.35))
+	ci.draw_set_transform(Vector2(W * 0.5, 540), 0.0, Vector2(esc, esc))
+	arte.caixa(ci, Rect2(-w * 0.5, -60, w, 120), Color(0.03, 0.04, 0.09, 0.94 * a), 60, 3, Arte.com_alfa(k, a), 30,
+		Arte.com_alfa(k, 0.35 * a))
+	arte.txt_meio(ci, "titulo", Vector2(0, 0), txt, tam, Arte.com_alfa(Arte.clarear(k, 0.3), a), 0)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 # =============================================================================
 #  ANIMACOES DA TV
 # =============================================================================
 
 func _atualizar_visual(delta: float) -> void:
-	var alvo: Array
-	match estado:
-		ATRACAO:
-			alvo = [Vector2(1340, 600 + 8.0 * sin(t * 0.9)), 820.0, 600.0, 520.0, 1.0]
-		ENTRADA:
-			alvo = [Vector2(960, 770), 760.0, 560.0, 400.0, 1.0]
-		JOGO:
-			alvo = [Vector2(960, 770), 760.0, 560.0, 400.0, 1.0]
-		_:
-			alvo = [Vector2(960, 1500), 700.0, 520.0, 420.0, 0.0]
+	var alvo: Array = _alvo_espelho()
 	var k = 1.0 - exp(-delta * 5.0)
 	_esp_atual[0] = (_esp_atual[0] as Vector2).linear_interpolate(alvo[0], k)
 	for i in range(1, 5):
@@ -600,6 +999,29 @@ func _atualizar_visual(delta: float) -> void:
 			30, 700.0, 30.0)
 
 
+## onde a mesa aparece na TV: [centro, largura da frente, do fundo, altura, opacidade]
+func _alvo_espelho() -> Array:
+	var plana: bool = config.mesa_tv == "plana"
+	match estado:
+		ATRACAO:
+			if plana:
+				return [Vector2(1360, 575 + 6.0 * sin(t * 0.9)), 620.0, 620.0, 620.0, 1.0]
+			return [Vector2(1340, 600 + 8.0 * sin(t * 0.9)), 820.0, 600.0, 520.0, 1.0]
+		ENTRADA:
+			if plana:
+				return [Vector2(960, 778), 400.0, 400.0, 400.0, 1.0]
+			return [Vector2(960, 770), 760.0, 560.0, 400.0, 1.0]
+		JOGO:
+			if plana:
+				return [Vector2(960, 770), 500.0, 500.0, 500.0, 1.0]
+			return [Vector2(960, 770), 760.0, 560.0, 400.0, 1.0]
+		ESCOLHA:
+			if plana:
+				return [Vector2(960, 600), 720.0, 720.0, 720.0, 1.0]
+			return [Vector2(960, 640), 1000.0, 760.0, 600.0, 1.0]
+	return [Vector2(960, 1500), 700.0, 520.0, 420.0, 0.0]
+
+
 func _faiscas(pos: Vector2, k: Color, n: int, vel: float, tam: float) -> void:
 	for i in n:
 		if _part.size() >= MAX_PART:
@@ -624,6 +1046,8 @@ func _d_ui() -> void:
 			_ui_atracao()
 		ENTRADA:
 			_ui_entrada()
+		ESCOLHA:
+			_ui_escolha()
 		JOGO:
 			_ui_jogo()
 		FIM:
@@ -670,10 +1094,15 @@ func _d_frente() -> void:
 	match estado:
 		ENTRADA:
 			_frente_entrada()
+		ESCOLHA:
+			_frente_escolha()
 		JOGO:
 			_frente_jogo()
 		FIM:
 			_frente_fim()
+	if estado == ATRACAO and t - _t_chamariz < 6.5:
+		_frente_chamariz(t - _t_chamariz)
+	_faixa_aviso()
 	var vivos = []
 	for pp in _popups:
 		var e: float = t - float(pp["t0"])
@@ -736,46 +1165,69 @@ func _ui_atracao() -> void:
 			arte.logo_grande(ci, Vector2(40 + dx, 220), 820, a)
 			arte.txt(ci, "texto", Vector2(96 + dx, 700), "A mesa de luz que reage ao seu toque.", 34, Arte.com_alfa(Arte.TEXTO2, a))
 			var x = 96.0 + dx
-			for s in ["ATÉ 4 JOGADORES", "4 FASES", "GANHE TICKETS"]:
+			for s in ["ATÉ 4 JOGADORES", "6 JOGOS", "3 NÍVEIS", "GANHE TICKETS"]:
 				var r: Rect2 = arte.chip(ci, Vector2(x, 738), s, 17, Color(1, 1, 1, 0.08 * a), Arte.com_alfa(Arte.TEXTO, a))
 				x = r.end.x + 14.0
 		1:
-			arte.txt(ci, "rotulo", Vector2(96 + dx, 228), "COMO É A PARTIDA", 22, Arte.com_alfa(Arte.CIANO, a))
-			for j in Jogos.FASES.size():
-				var aj = Arte.sai((fmod(t_estado, 9.0) - 0.15 * j) / 0.6) * a
-				var r = Rect2(88 + dx - 30.0 * (1.0 - aj), 256 + j * 140, 820, 124)
-				var k: Color = PALETA[j % PALETA.size()]
-				arte.painel(ci, r, k, 0.15, 24, aj)
-				arte.txt_meio(ci, "titulo", Vector2(r.position.x + 56, r.position.y + 62), str(j + 1), 56, Arte.com_alfa(k, aj))
-				arte.txt(ci, "titulo", Vector2(r.position.x + 120, r.position.y + 56), Jogos.FASES[j]["nome"], 30,
+			arte.txt(ci, "rotulo", Vector2(96 + dx, 214), "ESCOLHA O SEU JOGO NA MESA", 22, Arte.com_alfa(Arte.CIANO, a))
+			for j in Jogos.JOGOS.size():
+				var aj = Arte.sai((fmod(t_estado, 9.0) - 0.12 * j) / 0.6) * a
+				var r = Rect2(88 + dx - 30.0 * (1.0 - aj), 240 + j * 98, 820, 88)
+				var k: Color = Jogos.JOGOS[j]["cor"]
+				arte.painel(ci, r, k, 0.15, 22, aj)
+				arte.txt_meio(ci, "titulo", Vector2(r.position.x + 50, r.position.y + 44), str(j + 1), 40, Arte.com_alfa(k, aj))
+				arte.txt(ci, "titulo", Vector2(r.position.x + 104, r.position.y + 40), Jogos.JOGOS[j]["nome"], 26,
 					Arte.com_alfa(Arte.TEXTO, aj))
-				arte.txt(ci, "leve", Vector2(r.position.x + 120, r.position.y + 96), Jogos.FASES[j]["dica"], 20,
+				arte.txt(ci, "leve", Vector2(r.position.x + 104, r.position.y + 72), Jogos.JOGOS[j]["desc"], 19,
 					Arte.com_alfa(Arte.TEXTO2, aj))
 		2:
-			arte.txt(ci, "rotulo", Vector2(96 + dx, 228), "HALL DA FAMA", 22, Arte.com_alfa(Arte.OURO, a))
+			var evento: bool = config.modo_evento()
+			arte.txt(ci, "rotulo", Vector2(96 + dx, 228), "RANKING DO EVENTO" if evento else "HALL DA FAMA", 22,
+				Arte.com_alfa(Arte.OURO, a))
 			arte.icone_trofeu(ci, Vector2(130 + dx, 300), 70, Arte.com_alfa(Arte.OURO, a))
 			arte.txt(ci, "titulo", Vector2(184 + dx, 322), "RECORDES", 64, Arte.com_alfa(Arte.TEXTO, a))
-			if recordes.empty():
+			var lista = []
+			if evento:
+				for c in config.ranking_evento(5):
+					if int(c["pontos"]) > 0:
+						lista.append({"pontos": c["pontos"], "p": -1, "nome": str(c["nome"]).split(" ")[0].to_upper(),
+							"data": c["cidade"]})
+			else:
+				lista = recordes
+			if lista.empty():
 				arte.txt(ci, "texto", Vector2(96 + dx, 420), "Seja o primeiro recorde da mesa!", 30, Arte.com_alfa(Arte.TEXTO2, a))
-			for j in recordes.size():
+			for j in lista.size():
 				var aj = Arte.sai((fmod(t_estado, 9.0) - 0.12 * j) / 0.6) * a
 				var r = Rect2(88 + dx - 30.0 * (1.0 - aj), 370 + j * 92, 820, 78)
-				var rec: Dictionary = recordes[j]
-				var k: Color = Jogos.CORES_JOG[int(rec["p"])]
+				var rec: Dictionary = lista[j]
+				var pj = int(rec.get("p", -1))
+				var k: Color = Jogos.CORES_JOG[pj] if pj >= 0 else Arte.CIANO
 				arte.painel(ci, r, Arte.OURO if j == 0 else k, 0.1, 20, aj)
 				arte.txt_meio(ci, "titulo", Vector2(r.position.x + 50, r.position.y + 39), "%dº" % (j + 1), 30,
 					Arte.com_alfa(Arte.OURO if j == 0 else Arte.TEXTO2, aj))
-				arte.chip(ci, Vector2(r.position.x + 100, r.position.y + 21), "P%d" % (int(rec["p"]) + 1), 18,
+				var rot = str(rec.get("nome", ""))
+				if rot == "":
+					rot = "P%d" % (pj + 1)
+				var chip: Rect2 = arte.chip(ci, Vector2(r.position.x + 100, r.position.y + 21), rot.substr(0, 12), 18,
 					Arte.com_alfa(k, aj), Arte.com_alfa(Arte.FUNDO, aj), "titulo")
-				arte.txt_meio(ci, "numero", Vector2(r.position.x + 200, r.position.y + 39), Arte.milhar(int(rec["pontos"])), 44,
-					Arte.com_alfa(Arte.TEXTO, aj), -1)
-				arte.txt_meio(ci, "texto", Vector2(r.end.x - 30, r.position.y + 39), str(rec["data"]), 22,
+				arte.txt_meio(ci, "numero", Vector2(max(r.position.x + 200, chip.end.x + 24), r.position.y + 39),
+					Arte.milhar(int(rec["pontos"])), 44, Arte.com_alfa(Arte.TEXTO, aj), -1)
+				arte.txt_meio(ci, "texto", Vector2(r.end.x - 30, r.position.y + 39), str(rec.get("data", "")), 22,
 					Arte.com_alfa(Arte.TEXTO3, aj), 1)
 	var r = _rect_cta()
 	var p = 0.5 + 0.5 * sin(t * 3.2)
 	arte.caixa(ci, r, Color(0.06, 0.09, 0.17, 0.92), 52, 2, Arte.com_alfa(Arte.CIANO, 0.45 + 0.4 * p))
 	arte.icone_toque(ci, r.position + Vector2(58, 52), 64, Arte.CIANO, t)
-	arte.txt_meio(ci, "forte", Vector2(r.position.x + 112, r.position.y + 52), "TOQUE NA MESA PARA JOGAR", 30, Arte.TEXTO, -1)
+	var cta = "TOQUE NA MESA PARA JOGAR"
+	if config.modo_ficha():
+		cta = "BATA NO SEU PONTO PARA JOGAR" if config.pode_entrar() else "INSIRA A FICHA PARA JOGAR"
+	elif config.modo_evento():
+		cta = "TOQUE NA MESA E CADASTRE-SE"
+	arte.txt_meio(ci, "forte", Vector2(r.position.x + 112, r.position.y + 52), cta,
+		arte.tam_que_cabe("forte", cta, 30, r.size.x - 140), Arte.TEXTO, -1)
+	if config.modo_ficha():
+		var tf = "FICHAS GUARDADAS: %d" % config.fichas
+		arte.chip(ci, Vector2(r.position.x + 24, r.position.y - 46), tf, 18, Arte.com_alfa(Arte.OURO, 0.18), Arte.OURO, "forte")
 
 
 # ---- placar: os 4 jogadores lado a lado -------------------------------------------
@@ -816,7 +1268,7 @@ func _cartao_jogador(r: Rect2, p: int, posicao: int) -> void:
 	var lider: bool = posicao == 0 and partida.ativos.size() > 1 and partida.pontos[p] > 0
 	arte.painel(ci, r, k, 0.25 + 0.75 * _pulso[p] + (0.35 if lider else 0.0), 26)
 	var pad = 28.0
-	var selo: Rect2 = arte.chip(ci, r.position + Vector2(pad, 24), "P%d" % (p + 1), 22, k, Arte.FUNDO, "titulo")
+	var selo: Rect2 = arte.chip(ci, r.position + Vector2(pad, 24), rotulo_jogador(p).substr(0, 9), 22, k, Arte.FUNDO, "titulo")
 	# sequencia de acertos ou o extra da fase (combo...)
 	var extra = ""
 	if partida.fase_atual != null and partida.intervalo <= 0.0:
@@ -880,11 +1332,15 @@ func _ui_entrada() -> void:
 			var e: float = t - t_entrou[p]
 			var esc = 1.0 + 0.12 * (1.0 - Arte.sai(e / 0.4))
 			ci.draw_set_transform(r.position + r.size * 0.5, 0.0, Vector2(esc, esc))
-			_cartao_livre(Rect2(-r.size * 0.5, r.size), p, "PRONTO!", k, true)
+			var txt_pronto = "PRONTO!"
+			if config.modo_evento():
+				txt_pronto = nomes[p] if nomes[p] != "" else "CADASTRO..."
+			_cartao_livre(Rect2(-r.size * 0.5, r.size), p, txt_pronto, k, true)
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
 			var pulso = 0.5 + 0.5 * sin(t * 4.0 + p)
-			_cartao_livre(r, p, "BATA NO SEU PONTO", k, false)
+			var txt_livre = "BATA NO SEU PONTO" if config.pode_entrar() else "INSIRA A FICHA"
+			_cartao_livre(r, p, txt_livre, k, false)
 			arte.caixa(ci, r, Color(0, 0, 0, 0), 26, 3, Arte.com_alfa(k, 0.25 + 0.5 * pulso))
 
 
@@ -894,13 +1350,13 @@ func _frente_entrada() -> void:
 	for p in 4:
 		algum = algum or entrou[p]
 	if algum:
-		var centro = Vector2(W * 0.5, 550)
+		var centro = Vector2(400, 778)
 		var seg = int(ceil(espera))
 		arte.caixa(ci, Rect2(centro - Vector2(330, 34), Vector2(660, 68)), Color(0.05, 0.07, 0.13, 0.92), 34, 2,
 			Arte.com_alfa(Arte.ROSA, 0.6))
 		arte.txt_meio(ci, "forte", centro, "COMEÇA EM %d s · MAIS ALGUÉM?" % seg, 26, Arte.TEXTO)
 	else:
-		arte.txt_meio(ci, "texto", Vector2(W * 0.5, 550), "Cada jogador bate no ponto aceso da sua posição na mesa", 26,
+		arte.txt_meio(ci, "texto", Vector2(W * 0.5, 545), "Cada jogador bate no ponto aceso da sua posição na mesa", 26,
 			Arte.TEXTO2)
 	# rotulo P1..P4 em cima de cada ponto da mesa 3D
 	for p in 4:
@@ -913,10 +1369,15 @@ func _frente_entrada() -> void:
 
 ## quadrante sem jogador: selo "DESATIVADO" em cima dele na mesa 3D
 func _selos_desativados() -> void:
-	if partida == null or partida.ativos.size() >= 4:
+	if partida == null:
 		return
 	for q in 4:
-		if partida.ativos.has(q):
+		var vazio = true
+		for c in N:
+			if Jogos.quadrante(c) == q and partida.mapa[c] >= 0:
+				vazio = false
+				break
+		if not vazio:
 			continue
 		var centro = Vector2((q % 2) * 6 + 3.0, (q / 2) * 6 + 3.0) / LADO
 		var pos: Vector2 = espelho.tela_de_mesa(centro)
@@ -931,6 +1392,110 @@ func _centro_zona_tela(p: int) -> Vector2:
 			soma += Vector2((c % LADO + 0.5) / LADO, (c / LADO + 0.5) / LADO)
 			n += 1
 	return espelho.tela_de_mesa(soma / max(1.0, n))
+
+
+# ---- escolha do jogo ------------------------------------------------------------------
+
+func _jogo_em_foco() -> int:
+	var conta = []
+	for i in Jogos.JOGOS.size():
+		conta.append(0)
+	var algum = false
+	for p in 4:
+		if entrou[p] and votos[p] >= 0:
+			conta[votos[p]] += 1
+			algum = true
+	if not algum:
+		return _cursor_escolha
+	var melhor = 0
+	for i in conta.size():
+		if conta[i] > conta[melhor]:
+			melhor = i
+	return melhor
+
+
+func _ui_escolha() -> void:
+	var ci = c_ui
+	var a = Arte.sai(t_estado / 0.4)
+	arte.neon(ci, "titulo", Vector2(W * 0.5, 150), "ESCOLHAM O JOGO!", 60, Arte.com_alfa(Arte.TEXTO, a),
+		Arte.com_alfa(Arte.OURO, a), 0, 0.6)
+	arte.txt(ci, "texto", Vector2(W * 0.5, 200), "Cada jogador toca no painel do jogo, na mesa. O mais votado começa.", 24,
+		Arte.com_alfa(Arte.TEXTO2, a), 0)
+	# tempo
+	var centro = Vector2(W - 190, 170)
+	arte.caixa(ci, Rect2(centro - Vector2(66, 66), Vector2(132, 132)), Color(0.05, 0.07, 0.13, 0.95), 66, 2, Color(1, 1, 1, 0.08))
+	arte.anel(ci, centro, 54, 7, espera / TEMPO_ESCOLHA, Arte.OURO)
+	arte.txt_meio(ci, "numero", centro + Vector2(0, -4), str(int(ceil(espera))), 50, Color(1, 1, 1), 0)
+	# votos (esquerda)
+	var y = 300.0
+	arte.txt(ci, "rotulo", Vector2(80, y), "VOTOS", 20, Arte.OURO)
+	for p in 4:
+		if not entrou[p]:
+			continue
+		y += 74.0
+		var k: Color = Jogos.CORES_JOG[p]
+		var r = Rect2(64, y - 30, 470, 62)
+		arte.caixa(ci, r, Color(0.05, 0.07, 0.13, 0.9), 18, 2, Arte.com_alfa(k, 0.6))
+		var chip: Rect2 = arte.chip(ci, Vector2(84, y - 15), rotulo_jogador(p), 18, k, Arte.FUNDO, "titulo")
+		var voto = "tocando..." if votos[p] < 0 else Jogos.JOGOS[votos[p]]["nome"]
+		arte.txt_meio(ci, "forte", Vector2(chip.end.x + 18, y), voto, 22, Arte.TEXTO if votos[p] >= 0 else Arte.TEXTO3, -1)
+	# o jogo em destaque (direita): descricao e os 3 niveis
+	var j = _jogo_em_foco()
+	var jg: Dictionary = Jogos.JOGOS[j]
+	var k2: Color = jg["cor"]
+	var r2 = Rect2(W - 560, 300, 500, 600)
+	arte.painel(ci, r2, k2, 0.4, 26)
+	arte.txt(ci, "rotulo", r2.position + Vector2(32, 52), "EM DESTAQUE", 16, k2)
+	var tam = arte.tam_que_cabe("titulo", jg["nome"], 40, r2.size.x - 64)
+	arte.txt(ci, "titulo", r2.position + Vector2(32, 112), jg["nome"], tam, Arte.TEXTO)
+	arte.txt(ci, "texto", r2.position + Vector2(32, 160), jg["desc"], 19, Arte.TEXTO2)
+	for n in Jogos.NIVEIS:
+		var yy = r2.position.y + 230 + n * 116
+		var rr = Rect2(r2.position.x + 24, yy, r2.size.x - 48, 100)
+		arte.caixa(ci, rr, Color(1, 1, 1, 0.05), 16)
+		arte.txt_meio(ci, "titulo", Vector2(rr.position.x + 42, rr.position.y + 50), str(n + 1), 40,
+			k2.linear_interpolate(Arte.PERIGO, n * 0.35), 0)
+		arte.txt(ci, "forte", Vector2(rr.position.x + 86, rr.position.y + 42), jg["niveis"][n]["nome"], 22, Arte.TEXTO)
+		var dica: String = jg["niveis"][n]["dica"]
+		arte.txt(ci, "leve", Vector2(rr.position.x + 86, rr.position.y + 76), dica, arte.tam_que_cabe("leve", dica, 16,
+			rr.size.x - 100), Arte.TEXTO3)
+	arte.txt(ci, "rotulo", Vector2(r2.position.x + 32, r2.end.y - 22), "CADA NÍVEL MAIS RÁPIDO E MAIS DIFÍCIL", 14, Arte.TEXTO3)
+
+
+func _frente_escolha() -> void:
+	var ci = c_frente
+	for i in Jogos.JOGOS.size():
+		var jg: Dictionary = Jogos.JOGOS[i]
+		var x0 = (i % 3) * 4
+		var y0 = (i / 3) * 6
+		var pos: Vector2 = espelho.tela_de_mesa(Vector2((x0 + 2.0) / LADO, (y0 + 3.0) / LADO))
+		var larg = abs((espelho.tela_de_mesa(Vector2((x0 + 3.6) / LADO, (y0 + 3.0) / LADO)) - espelho.tela_de_mesa(
+			Vector2((x0 + 0.4) / LADO, (y0 + 3.0) / LADO))).length())
+		var nome: String = jg["nome"]
+		var linhas = [nome]
+		var tam = arte.tam_que_cabe("titulo", nome, 24, max(80.0, larg))
+		if tam < 20 and nome.find(" ") > 0:
+			linhas = [nome.substr(0, nome.find(" ")), nome.substr(nome.find(" ") + 1)]
+			tam = int(min(arte.tam_que_cabe("titulo", linhas[0], 22, larg), arte.tam_que_cabe("titulo", linhas[1], 22, larg)))
+		var foco = i == _jogo_em_foco()
+		var alt_caixa = 52.0 if linhas.size() == 1 else 76.0
+		arte.caixa(ci, Rect2(pos - Vector2(larg * 0.5 + 10, alt_caixa * 0.5), Vector2(larg + 20, alt_caixa)),
+			Color(0.02, 0.03, 0.07, 0.82), 14, 2 if foco else 0, Arte.com_alfa(jg["cor"], 0.9))
+		for li in linhas.size():
+			var dy = 0.0 if linhas.size() == 1 else (li - 0.5) * 26.0
+			arte.txt_meio(ci, "titulo", pos + Vector2(0, dy), linhas[li], tam, Arte.TEXTO if foco else Arte.TEXTO2, 0)
+		var x = pos.x - 18.0 * (_votos_em(i).size() - 1)
+		for p in _votos_em(i):
+			arte.chip(ci, Vector2(x, pos.y + alt_caixa * 0.5 + 8), "P%d" % (p + 1), 13, Jogos.CORES_JOG[p], Arte.FUNDO, "titulo", 0)
+			x += 36.0
+
+
+func _votos_em(i: int) -> Array:
+	var r = []
+	for p in 4:
+		if entrou[p] and votos[p] == i:
+			r.append(p)
+	return r
 
 
 # ---- partida ----------------------------------------------------------------------------
@@ -958,7 +1523,7 @@ func _ui_jogo() -> void:
 		var atual: bool = i == partida.fase
 		ci.draw_circle(pos, 9 if atual else 6, Arte.CIANO if (feita or atual) else Color(1, 1, 1, 0.18))
 	_placar()
-	arte.chip(ci, Vector2(W * 0.5, 492), "FASE %d · %s" % [partida.fase + 1, partida.nome_fase()], 16,
+	arte.chip(ci, Vector2(W * 0.5, 492), "%s · NÍVEL %d · %s" % [partida.nome_jogo(), partida.fase + 1, partida.nome_fase()], 16,
 		Color(0.05, 0.07, 0.13, 0.9), Arte.TEXTO2, "rotulo", 0)
 
 
@@ -972,7 +1537,7 @@ func _frente_jogo() -> void:
 		var esc = 1.3 - 0.3 * Arte.sai_volta(e / 0.4)
 		var r = Rect2(260, 520, 1400, 420)
 		arte.caixa(ci, r, Color(0.04, 0.06, 0.12, 0.94 * a), 34, 2, Arte.com_alfa(Arte.CIANO, 0.5 * a), 30, Arte.com_alfa(Arte.CIANO, 0.25 * a))
-		arte.txt(ci, "rotulo", Vector2(960, 576), "FASE %d DE %d" % [partida.fase + 1, partida.total_fases()], 22,
+		arte.txt(ci, "rotulo", Vector2(960, 576), "%s  ·  NÍVEL %d DE %d" % [partida.nome_jogo(), partida.fase + 1, partida.total_fases()], 22,
 			Arte.com_alfa(Arte.CIANO, a), 0)
 		arte.txt_escala(ci, "titulo", Vector2(960, 656), partida.nome_fase(), 72, Arte.com_alfa(Arte.TEXTO, a), esc,
 			Arte.com_alfa(Arte.CIANO, a))
@@ -1011,9 +1576,9 @@ func _ui_fim() -> void:
 	var ci = c_ui
 	var k: Color = Color(1, 1, 1) if empate else Jogos.CORES_JOG[ranking[0]]
 	var a = Arte.sai(t_estado / 0.5)
-	var titulo = "FIM DE JOGO!" if ranking.size() == 1 else ("EMPATE!" if empate else "P%d VENCEU!" % (ranking[0] + 1))
+	var titulo = "FIM DE JOGO!" if ranking.size() == 1 else ("EMPATE!" if empate else "%s VENCEU!" % rotulo_jogador(ranking[0]))
 	var esc = 1.6 - 0.6 * Arte.sai_volta(t_estado / 0.6)
-	arte.chip(ci, Vector2(W * 0.5, 112), "RESULTADO · %d FASES" % partida.total_fases(), 16, Color(1, 1, 1, 0.08 * a),
+	arte.chip(ci, Vector2(W * 0.5, 112), "%s · RESULTADO" % partida.nome_jogo(), 16, Color(1, 1, 1, 0.08 * a),
 		Arte.com_alfa(Arte.TEXTO2, a), "rotulo", 0)
 	arte.txt_escala(ci, "titulo", Vector2(W * 0.5, 214), titulo, 100, Arte.com_alfa(Arte.clarear(k, 0.25), a), esc, Arte.com_alfa(k, a))
 	var area = Rect2(80, 340, 1080, 600)
@@ -1049,7 +1614,8 @@ func _linha_ranking(r: Rect2, p: int, posicao: int, a: float) -> void:
 	arte.txt_meio(ci, "titulo", Vector2(r.position.x + 70, cy), "%dº" % (posicao + 1), 62 if grande else 50, Arte.com_alfa(cor_pos, a))
 	if primeiro:
 		arte.icone_coroa(ci, Vector2(r.position.x + 70, cy - (78 if grande else 62)), 44, Arte.com_alfa(Arte.OURO, a))
-	arte.chip(ci, Vector2(r.position.x + 150, cy - 22), "P%d" % (p + 1), 20, Arte.com_alfa(k, a), Arte.com_alfa(Arte.FUNDO, a), "titulo")
+	arte.chip(ci, Vector2(r.position.x + 150, cy - 22), rotulo_jogador(p).substr(0, 9), 20, Arte.com_alfa(k, a),
+		Arte.com_alfa(Arte.FUNDO, a), "titulo")
 	var pontos = int(round(_pontos_vis[p]))
 	var tam = 96 if grande else 70
 	arte.neon(ci, "numero", Vector2(r.position.x + 270, cy + arte.cap("titulo", tam) * 0.5 - (14 if grande else 8)),
@@ -1158,6 +1724,11 @@ func _rodape() -> void:
 			dica = partida.dica()
 	if dica != "":
 		arte.txt_meio(ci, "texto", Vector2(80, y), dica, 22, Arte.TEXTO3, -1)
+	var modo = ""
+	if config.modo_ficha():
+		modo = "MODO FICHA · %d FICHA%s" % [config.fichas, "S" if config.fichas != 1 else ""]
+	elif config.modo_evento():
+		modo = "MODO EVENTO · %d CADASTROS" % config.cadastros.size()
 	var ok: bool = mesa.conectada()
 	var status = ("MESA CONECTADA · %d/12 SENSORES" % mesa.numero_sensores()) if ok else "MESA DESCONECTADA · WI-FI GRIDBLAST"
 	var k = Arte.VERDE if ok else Arte.PERIGO
@@ -1166,6 +1737,11 @@ func _rodape() -> void:
 	arte.caixa(ci, r, Color(0.05, 0.07, 0.13, 0.85), 20, 1, Arte.com_alfa(k, 0.35))
 	ci.draw_circle(r.position + Vector2(24, 20), 6, Arte.com_alfa(k, 0.6 + 0.4 * sin(t * (2.0 if ok else 6.0))))
 	arte.txt_meio(ci, "rotulo", r.position + Vector2(42, 20), status, 14, Arte.TEXTO2 if ok else k, -1)
+	if modo != "":
+		var wm: float = arte.larg("rotulo", modo, 14) + 40.0
+		var rm = Rect2(r.position.x - 16 - wm, y - 20, wm, 40)
+		arte.caixa(ci, rm, Color(0.05, 0.07, 0.13, 0.85), 20, 1, Arte.com_alfa(Arte.OURO, 0.45))
+		arte.txt_meio(ci, "rotulo", rm.position + Vector2(20, 20), modo, 14, Arte.OURO, -1)
 
 
 func _d_virtual() -> void:
@@ -1190,24 +1766,114 @@ func _d_virtual() -> void:
 	arte.txt(ci, "leve", o + Vector2(lado * 0.5, lado + 30), "vista de cima · linha 0 em cima", 14, Arte.TEXTO3, 0)
 
 
+## tecla -> acao dos menus ("" = nenhuma)
+func _acao_tecla(ev: InputEventKey) -> String:
+	match ev.scancode:
+		KEY_UP:
+			return "cima"
+		KEY_DOWN:
+			return "baixo"
+		KEY_LEFT:
+			return "esq"
+		KEY_RIGHT:
+			return "dir"
+		KEY_ENTER, KEY_KP_ENTER:
+			return "ok"
+		KEY_BACK, KEY_ESCAPE:
+			return "voltar"
+	return ""
+
+
+var _t_voltar = -10.0
+
+
+func _notification(what: int) -> void:
+	# botao VOLTAR do Android (se nao chegou como tecla)
+	if what == MainLoop.NOTIFICATION_WM_GO_BACK_REQUEST and t - _t_voltar > 0.2:
+		_t_voltar = t
+		if menu.aberto:
+			menu.tecla("voltar")
+		elif cadastro.aberto:
+			cadastro.tecla("voltar")
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventKey:
+		var acao = _acao_tecla(event)
+		if not event.pressed:
+			if acao == "ok":
+				_t_ok = -1.0
+			return
+		if event.echo:
+			return
+		if acao == "voltar":
+			_t_voltar = t
+		# menu do operador por cima de tudo
+		if menu.aberto:
+			if acao != "":
+				menu.tecla(acao)
+			elif event.scancode in [KEY_MENU, KEY_F1, KEY_M]:
+				menu.fechar()
+			return
+		if cadastro.aberto:
+			if acao != "":
+				cadastro.tecla(acao)
+				if acao != "voltar":
+					som.tocar("tecla")
+			else:
+				cadastro.texto(event)
+				som.tocar("tecla")
+			return
 		match event.scancode:
+			KEY_MENU, KEY_F1, KEY_M:
+				menu.abrir()
+				return
+			KEY_F:
+				config.adicionar_fichas(1)
+				_ficha_entrou(1)
+				return
 			KEY_V:
 				mesa_virtual = not mesa_virtual
+				return
 			KEY_ESCAPE:
 				_mudar(ATRACAO)
+				return
 			KEY_1, KEY_2, KEY_3, KEY_4:
 				var p: int = event.scancode - KEY_1
 				mesa.injetar_toque(Jogos.celulas_entrada(p)[0])
+				return
 			KEY_SPACE:
 				mesa.injetar_toque(randi() % N)
+				return
+		if estado == ESCOLHA:
+			# o operador tambem pode escolher pelo controle
+			if acao == "esq" or acao == "cima":
+				_cursor_escolha = posmod(_cursor_escolha - 1, Jogos.JOGOS.size())
+				som.tocar("voto")
+			elif acao == "dir" or acao == "baixo":
+				_cursor_escolha = posmod(_cursor_escolha + 1, Jogos.JOGOS.size())
+				som.tocar("voto")
+			elif acao == "ok":
+				for q in 4:
+					if entrou[q]:
+						votos[q] = _cursor_escolha
+				espera = min(espera, 0.8)
+			return
+		if acao == "ok":
+			_t_ok = t   # segurar OK 2 s na vitrine abre o menu
 		return
 	var apertou: bool = (event is InputEventMouseButton and event.pressed and event.button_index == BUTTON_LEFT) \
 		or (event is InputEventScreenTouch and event.pressed)
 	if not apertou:
 		return
 	var pos: Vector2 = make_input_local(event).position
+	if menu.aberto:
+		menu.clique(pos)
+		return
+	if cadastro.aberto:
+		cadastro.clique(pos)
+		som.tocar("tecla")
+		return
 	if mesa_virtual and _rect_tabuleiro.has_point(pos):
 		var rel = (pos - _rect_tabuleiro.position) / _rect_tabuleiro.size * LADO
 		mesa.injetar_toque(int(clamp(int(rel.y), 0, LADO - 1)) * LADO + int(clamp(int(rel.x), 0, LADO - 1)))

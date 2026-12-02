@@ -1,0 +1,15 @@
+[remap]
+
+importer="ogg_vorbis"
+type="AudioStreamOGGVorbis"
+path="res://.import/fx_vez.ogg-9f3dab7746f93781ef7bb11ebab7064b.oggstr"
+
+[deps]
+
+source_file="res://sons/fx_vez.ogg"
+dest_files=[ "res://.import/fx_vez.ogg-9f3dab7746f93781ef7bb11ebab7064b.oggstr" ]
+
+[params]
+
+loop=true
+loop_offset=0

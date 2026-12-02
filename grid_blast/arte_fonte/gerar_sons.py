@@ -328,57 +328,103 @@ def sino(midi, dur, tau=0.35, brilho=0.12):
     return s * env(n, 0.004, 0.0, 1.0, 0.02) * decai(n, tau)
 
 
-def flauta(midi, dur):
-    """lead suave (no lugar da onda quadrada)"""
-    n = amostras(dur + 0.25)
-    f = hz(midi)
+def fm(freq, dur, razao=2.0, indice=2.5, tau=0.3, tau_ind=0.08):
+    """sino FM moderno: o brilho (indice) cai rapido, o corpo fica"""
+    n = amostras(dur)
     t = tempo(n)
-    vib = 1.0 + 0.003 * np.sin(2 * np.pi * 5.0 * t) * np.clip((t - 0.2) * 3.0, 0, 1)
-    s = seno(f * vib, n) * 0.8 + seno(f * 2.0 * vib, n) * 0.12 + triangulo(f * vib, n) * 0.15
-    return suave_borda(s * env(n, 0.03, 0.2, 0.7, 0.2, solta=dur))
+    ind = indice * np.exp(-t / tau_ind)
+    mod = np.sin(2 * np.pi * freq * razao * t) * ind
+    s = np.sin(2 * np.pi * freq * t + mod)
+    return s * env(n, 0.002, 0.0, 1.0, 0.03) * decai(n, tau)
 
 
-def baixo_macio(midi, dur):
-    n = amostras(dur + 0.05)
+def supersaw(freq, n, vozes=5, detune=0.18):
+    s = np.zeros(n)
+    for v in range(vozes):
+        d = (v - (vozes - 1) / 2) / max(1, (vozes - 1) / 2) * detune
+        s += serra(freq * 2.0 ** (d / 12.0), n, rng.uniform())
+    return s / vozes
+
+
+def varrer(x, c0, c1, partes=16):
+    """filtro passa-baixa que abre (ou fecha) ao longo do som"""
+    n = len(x)
+    out = np.zeros_like(x)
+    for k in range(partes):
+        a, b = k * n // partes, (k + 1) * n // partes
+        u = (k + 0.5) / partes
+        corte = c0 * (c1 / c0) ** u
+        out[a:b] = filtro(x, corte, "lp", 2)[a:b]
+    return out
+
+
+def estereo(x, rt=0.9, mistura=0.25, largura=0.012):
+    """mono -> estereo com um pouco de espaco (cauda curta)"""
+    d = amostras(largura)
+    l = x
+    r = np.concatenate([np.zeros(d), x[:-d]]) if d > 0 else x
+    st = np.stack([l, r * 0.92 + l * 0.08], axis=1)
+    return reverb(st, rt, mistura, 0.01, 5200.0, laco=False)
+
+
+def pluck_fm(midi, dur, brilho=1.0):
     f = hz(midi)
-    s = seno(f, n) * 0.9 + filtro(serra(f, n), 300.0, "lp", 2) * 0.25
-    return suave_borda(s * env(n, 0.008, 0.2, 0.6, 0.08, solta=dur))
+    n = amostras(dur)
+    corpo = fm(f, dur, 1.0, 1.6 * brilho, dur * 0.5, 0.05) * 0.7
+    ataque = fm(f, dur, 3.0, 2.0 * brilho, 0.06, 0.02) * 0.3
+    sub = seno(f * 0.5, n) * decai(n, dur * 0.3) * 0.2
+    return (corpo + ataque + sub) * env(n, 0.003, 0.0, 1.0, 0.05)
 
 
-def trilha_vitrine():
-    """vitrine e menus: 84 BPM, calma, sem bateria aguda"""
-    bpm = 84.0
-    batida = 60.0 / bpm
-    compasso = batida * 4
-    prog = ["Am", "F", "C", "G", "Am", "F", "Dm", "E"]
-    total = amostras(compasso * len(prog))
-    bat = np.zeros((total, 2))
-    harm = np.zeros((total, 2))
-    arp = np.zeros((total, 2))
-    for b, nome in enumerate(prog):
-        notas, raiz = ACORDES[nome]
-        t0 = b * compasso
-        mixar(harm, pad(notas, compasso * 0.98, 900.0, 1.0), amostras(t0), 0.5)
-        mixar(harm, baixo_macio(raiz + 12, compasso * 0.9), amostras(t0), 0.45)
-        sobe = notas + [m + 12 for m in notas]
-        padrao = [0, 2, 4, 6]
-        for k in range(4):
-            m = sobe[padrao[k] % len(sobe)] + 12
-            mixar(arp, sino(m, batida * 1.8, 0.5), amostras(t0 + k * batida), 0.12, -0.35 if k % 2 == 0 else 0.35)
-        mixar(bat, bumbo(0.6), amostras(t0), 0.25)
-    arp = eco(arp, batida * 0.75, 0.3, 3)
-    mix = bat + harm + arp
-    mix = reverb(mix, 2.8, 0.32, 0.03, 3000.0)
-    return limitar(mix, 0.6)
+def pad_moderno(notas, dur, corte=1600.0, ataque=0.4):
+    n = amostras(dur + 0.8)
+    st = np.zeros((n, 2))
+    for m in notas:
+        for pan in (-0.6, 0.6):
+            sw = supersaw(hz(m), n, 5, 0.16) * 0.25
+            mixar(st, sw, 0, 1.0, pan)
+    st = filtro_st(st, corte)
+    e = env(n, ataque, 1.5, 0.8, 0.8, solta=dur)
+    return st * e[:, None] / max(1, len(notas))
 
 
-def trilha_jogo():
-    """partida: 116 BPM, animada mas sem agudos que cansam"""
-    bpm = 116.0
+def sub_baixo(midi, dur, brilho=420.0):
+    n = amostras(dur + 0.04)
+    f = hz(midi)
+    s = seno(f, n) * 0.85 + filtro(serra(f, n), brilho, "lp", 2) * 0.35
+    return suave_borda(s * env(n, 0.004, 0.12, 0.7, 0.05, solta=dur))
+
+
+def bumbo_moderno(forte=1.0):
+    n = amostras(0.45)
+    t = tempo(n)
+    f = 48.0 + 110.0 * np.exp(-t / 0.03)
+    corpo = seno(f, n) * decai(n, 0.22) * forte
+    clique = filtro(ruido(n), 2500.0, "hp") * decai(n, 0.003) * 0.25
+    return suave_borda(np.tanh((corpo + clique) * 1.4) * 0.9)
+
+
+def palma_macia():
+    return filtro(palma(), 3800.0, "lp", 2) * 0.9
+
+
+def chimbal_macio(aberto=False):
+    return filtro(chimbal(aberto), 9000.0, "lp", 1)
+
+
+ACORDES_MOD = {
+    "Am": ([57, 60, 64, 67, 71], 33), "F": ([53, 57, 60, 64, 67], 29), "C": ([55, 60, 64, 67, 71], 36),
+    "G": ([55, 59, 62, 66, 69], 31), "Dm": ([53, 57, 60, 62, 65], 38), "E": ([56, 59, 64, 68, 71], 28),
+    "Em": ([55, 59, 62, 64, 67], 28),
+}
+
+
+def trilha(bpm, prog, energia, lead=None):
+    """trilha synthwave em laco: bumbo, palma, chimbal macio, baixo com respiro,
+    pad largo, arpejo FM com eco e (opcional) um tema"""
     batida = 60.0 / bpm
     s16 = batida / 4
     compasso = batida * 4
-    prog = ["Am", "F", "C", "G", "Am", "F", "G", "E"]
     total = amostras(compasso * len(prog))
     bat = np.zeros((total, 2))
     bx = np.zeros((total, 2))
@@ -387,179 +433,283 @@ def trilha_jogo():
     tema = np.zeros((total, 2))
     bumbos = []
     for b, nome in enumerate(prog):
-        notas, raiz = ACORDES[nome]
+        notas, raiz = ACORDES_MOD[nome]
         t0 = b * compasso
-        mixar(harm, pad(notas, compasso * 0.98, 1200.0, 0.3), amostras(t0), 0.28)
+        mixar(harm, pad_moderno(notas[:4], compasso * 0.98, 1300.0 + 700.0 * energia, 0.3), amostras(t0), 0.5)
         for k in range(16):
             p = amostras(t0 + k * s16)
-            if k % 4 == 0:
-                mixar(bat, bumbo(0.9), p, 0.6)
-                bumbos.append(p)
-            if k in (4, 12):
-                mixar(bat, filtro(palma(), 2500.0, "lp", 2), p, 0.16, 0.05)
-            if k % 4 == 2:
-                mixar(bat, filtro(chimbal(), 6000.0, "lp", 1), p, 0.05, 0.25)
-            if k % 4 == 2:
-                mixar(bx, baixo_macio(raiz + 12, s16 * 1.6), p, 0.5)
+            if energia >= 1.0:
+                if k % 4 == 0:
+                    mixar(bat, bumbo_moderno(1.0), p, 0.75)
+                    bumbos.append(p)
+                if k in (4, 12):
+                    mixar(bat, palma_macia(), p, 0.22, 0.05)
+                if k % 4 == 2:
+                    mixar(bat, chimbal_macio(True), p, 0.07, 0.3)
+                elif k % 2 == 1:
+                    mixar(bat, chimbal_macio(), p, 0.035, -0.3)
+                if k % 4 != 0:
+                    mixar(bx, sub_baixo(raiz + 12, s16 * 0.85), p, 0.55)
+            else:
+                if k in (0, 10):
+                    mixar(bat, bumbo_moderno(0.8), p, 0.55)
+                    bumbos.append(p)
+                if k in (4, 12):
+                    mixar(bat, palma_macia(), p, 0.14, 0.05)
+                if k % 2 == 1:
+                    mixar(bat, chimbal_macio(), p, 0.025, -0.3)
+                if k in (0, 3, 6, 10, 14):
+                    mixar(bx, sub_baixo(raiz + 12, s16 * 2.4), p, 0.5)
         sobe = notas + [m + 12 for m in notas]
-        for k in range(8):
-            idx = [0, 2, 4, 2, 5, 4, 6, 4][k]
-            mixar(arp, sino(sobe[idx] + 12, s16 * 3.0, 0.22), amostras(t0 + k * 2 * s16), 0.09,
-                  -0.4 if k % 2 == 0 else 0.4)
-    melodia = [
-        (4, 0, 76, 1), (4, 1, 74, 1), (4, 2, 72, 2), (4, 4, 69, 2), (4, 6, 72, 2),
-        (5, 0, 72, 1), (5, 1, 74, 1), (5, 2, 77, 3), (5, 5, 76, 1), (5, 6, 74, 2),
-        (6, 0, 79, 2), (6, 2, 76, 1), (6, 3, 74, 1), (6, 4, 72, 2), (6, 6, 74, 2),
-        (7, 0, 71, 3), (7, 3, 74, 1), (7, 4, 76, 4),
-    ]
-    oit = batida / 2
-    for comp, pos, nota, dur in melodia:
-        mixar(tema, flauta(nota - 12, dur * oit * 0.92), amostras(comp * compasso + pos * oit), 0.14, 0.0)
-    g = bomba_cauda(total, bumbos, 0.35, 0.12)
+        padrao = [0, 2, 4, 2, 5, 4, 6, 4, 0, 2, 4, 7, 5, 4, 2, 4]
+        passo = 1 if energia >= 1.0 else 2
+        for k in range(0, 16, passo):
+            m = sobe[padrao[k] % len(sobe)] + 12
+            mixar(arp, pluck_fm(m, s16 * 2.2, 0.8), amostras(t0 + k * s16), 0.11 if energia >= 1.0 else 0.13,
+                  -0.45 if (k // passo) % 2 == 0 else 0.45)
+    if lead:
+        oit = batida / 2
+        for comp, pos, nota, dur in lead:
+            mixar(tema, fm(hz(nota), dur * oit + 0.4, 1.0, 1.2, dur * oit * 0.9 + 0.2, 0.15) * 0.8,
+                  amostras(comp * compasso + pos * oit), 0.16, 0.0)
+    g = bomba_cauda(total, bumbos, 0.5, 0.14)
     bx *= g[:, None]
     harm *= g[:, None]
-    arp = eco(arp, batida * 0.75, 0.25, 3)
-    tema = eco(tema, batida * 0.75, 0.22, 2)
+    arp *= (0.5 + 0.5 * g)[:, None]
+    arp = eco(arp, batida * 0.75, 0.3, 3)
+    tema = eco(tema, batida * 0.75, 0.25, 2)
     mix = bat + bx + harm + arp + tema
-    mix = reverb(mix, 1.8, 0.2, 0.02, 3500.0)
-    return limitar(mix, 0.62)
+    mix = reverb(mix, 2.0, 0.22, 0.02, 4500.0)
+    mix = filtro_st(mix, 12000.0)
+    return limitar(mix, 0.6)
+
+
+TEMA_JOGO = [
+    (4, 0, 76, 1), (4, 1, 79, 1), (4, 2, 81, 2), (4, 4, 79, 1), (4, 5, 76, 1), (4, 6, 74, 2),
+    (5, 0, 72, 2), (5, 2, 74, 1), (5, 3, 76, 1), (5, 4, 77, 2), (5, 6, 76, 2),
+    (6, 0, 79, 1), (6, 1, 81, 1), (6, 2, 83, 2), (6, 4, 81, 1), (6, 5, 79, 1), (6, 6, 76, 2),
+    (7, 0, 76, 3), (7, 3, 74, 1), (7, 4, 76, 4),
+]
+
+
+def trilha_vitrine():
+    """vitrine e escolha do jogo: 100 BPM, synthwave calma"""
+    return trilha(100.0, ["Am", "F", "C", "G", "Am", "F", "Dm", "E"], 0.6)
+
+
+def trilha_jogo():
+    """partida: 120 BPM, animada, com tema"""
+    return trilha(120.0, ["Am", "F", "C", "G", "Am", "F", "G", "E"], 1.0, TEMA_JOGO)
 
 
 # ---------------------------------------------------------------------------
-#  efeitos: tudo macio (seno, sino, marimba). O volume de cada um fica em
-#  VOLUME_FX, para os sons que repetem muito ficarem baixinhos.
+#  efeitos: modernos e macios (sinos FM, plucks, impactos com cauda curta).
+#  VOLUME_FX = volume de cada um: os que repetem muito ficam baixinhos.
 # ---------------------------------------------------------------------------
 
 VOLUME_FX = {
-    "toque": 0.22, "selecionar": 0.45, "whoosh": 0.18, "bip": 0.38, "bip_alto": 0.45, "vai": 0.5,
-    "pinta": 0.3, "salva": 0.3, "bomba": 0.45, "ouro": 0.42, "gota": 0.28, "erro": 0.22, "rebate": 0.25,
-    "gol": 0.35, "tique": 0.16, "combo": 0.36, "fim": 0.4,
+    "acerto": 0.34, "nota": 0.34, "pinta": 0.3, "ouro": 0.42, "combo": 0.38, "vermelho": 0.42, "erro": 0.3,
+    "salva": 0.3, "conta": 0.42, "vai": 0.55, "nivel": 0.45, "faixa": 0.2, "vez": 0.3, "ficha": 0.5,
+    "sem_ficha": 0.3, "entrou": 0.45, "voto": 0.32, "tecla": 0.22, "selecionar": 0.4, "escolha": 0.5,
+    "tique": 0.18, "fim": 0.42, "whoosh": 0.16,
 }
 
 
 def _junta(partes, dur):
     out = np.zeros(amostras(dur))
-    for ini, s in partes:
+    for ini, x in partes:
         p = amostras(ini)
-        k = min(len(s), len(out) - p)
-        out[p:p + k] += s[:k]
+        k = min(len(x), len(out) - p)
+        out[p:p + k] += x[:k]
     return out
 
 
-def fx_toque():
-    return sino(84, 0.12, 0.03, 0.05)
+def fx_acerto():      # tocado com o tom subindo pela escala pentatonica
+    return estereo(_junta([(0.0, pluck_fm(72, 0.35, 1.0)), (0.0, 0.25 * fm(hz(84), 0.2, 2.0, 1.0, 0.06, 0.02))], 0.36), 0.7, 0.18)
+
+
+def fx_nota():
+    return estereo(fm(hz(72), 0.45, 1.0, 0.8, 0.22, 0.05) + 0.15 * seno(hz(72) * 4, amostras(0.45)) * decai(amostras(0.45), 0.03), 0.9, 0.2)
+
+
+def fx_pinta():
+    return estereo(pluck_fm(67, 0.3, 0.7), 0.6, 0.15)
+
+
+def fx_ouro():
+    partes = [(i * 0.045, fm(hz(m), 0.5, 3.5, 1.2, 0.18, 0.04)) for i, m in enumerate([84, 88, 91, 96, 100])]
+    x = _junta(partes, 0.8)
+    n = len(x)
+    brilho = filtro(ruido(n), 7000.0, "hp") * env(n, 0.05, 0.25, 0.0, 0.1) * 0.08
+    return estereo(x + brilho, 1.2, 0.3)
+
+
+def fx_combo():
+    partes = [(i * 0.06, pluck_fm(m, 0.35, 0.9)) for i, m in enumerate([72, 76, 79, 84])]
+    return estereo(_junta(partes, 0.7), 1.0, 0.25)
+
+
+def fx_vermelho():
+    n = amostras(0.45)
+    t = tempo(n)
+    corpo = seno(170.0 * 2.0 ** (-t * 2.5), n) * decai(n, 0.14)
+    sopro = filtro(ruido(n), 600.0, "lp", 2) * decai(n, 0.04) * 0.4
+    tom = (fm(hz(64), 0.45, 1.41, 1.5, 0.12, 0.05) + fm(hz(65), 0.45, 1.41, 1.5, 0.12, 0.05)) * 0.18
+    return estereo((corpo + sopro) * env(n, 0.003, 0.0, 1.0, 0.04) + tom, 0.6, 0.12)
+
+
+def fx_erro():
+    return estereo(_junta([(0.0, fm(hz(67), 0.3, 1.0, 0.8, 0.1, 0.04)), (0.12, fm(hz(63), 0.4, 1.0, 0.8, 0.14, 0.04))], 0.6), 0.6, 0.15)
+
+
+def fx_salva():
+    return estereo(_junta([(0.0, fm(hz(84), 0.3, 2.0, 1.0, 0.08)), (0.06, fm(hz(91), 0.35, 2.0, 1.0, 0.1))], 0.5), 0.8, 0.2)
+
+
+def fx_conta():
+    return estereo(fm(hz(81), 0.35, 2.0, 1.4, 0.12, 0.03) + 0.4 * seno(hz(69), amostras(0.35)) * decai(amostras(0.35), 0.08), 0.8, 0.2)
+
+
+def fx_vai():
+    n = amostras(1.4)
+    t = tempo(n)
+    boom = seno(55.0 + 90.0 * np.exp(-t / 0.04), n) * decai(n, 0.3) * 0.9
+    acorde = np.zeros(n)
+    for m in [57, 64, 69, 73, 76]:
+        acorde += supersaw(hz(m), n, 5, 0.2) * 0.22
+    acorde = varrer(acorde, 6000.0, 900.0) * env(n, 0.005, 0.35, 0.25, 0.4)
+    brilho = filtro(ruido(n), 5000.0, "hp") * decai(n, 0.12) * 0.15
+    return estereo(np.tanh(boom * 1.3) + acorde + brilho, 1.6, 0.3)
+
+
+def fx_nivel():
+    partes = [(i * 0.07, pluck_fm(m, 0.4, 1.0)) for i, m in enumerate([72, 76, 79, 84, 88])]
+    x = _junta(partes, 1.0)
+    n = len(x)
+    x += filtro(ruido(n), 6000.0, "hp") * env(n, 0.3, 0.3, 0.0, 0.1) * 0.05
+    return estereo(x, 1.3, 0.3)
+
+
+def fx_faixa():
+    n = amostras(0.6)
+    x = varrer(ruido(n), 300.0, 4000.0) * np.sin(np.pi * np.linspace(0, 1, n)) ** 2
+    return estereo(filtro(x, 200.0, "hp", 1), 0.5, 0.15)
+
+
+def fx_vez():
+    return estereo(_junta([(0.0, fm(hz(76), 0.25, 1.0, 0.8, 0.08)), (0.09, fm(hz(83), 0.35, 1.0, 0.8, 0.12))], 0.5), 0.8, 0.2)
+
+
+def fx_ficha():
+    """a ficha caiu: o 'plim plim' classico, macio"""
+    a = filtro(quadrada(hz(83), amostras(0.09), 0.5) * 0.5 + seno(hz(83), amostras(0.09)), 5000.0)
+    b = filtro(quadrada(hz(88), amostras(0.5), 0.5) * 0.4 + seno(hz(88), amostras(0.5)), 5000.0) * decai(amostras(0.5), 0.18)
+    return estereo(_junta([(0.0, a), (0.085, b)], 0.65), 0.9, 0.2)
+
+
+def fx_sem_ficha():
+    return estereo(_junta([(0.0, fm(hz(60), 0.18, 1.0, 0.6, 0.06)), (0.16, fm(hz(60), 0.22, 1.0, 0.6, 0.07))], 0.45), 0.5, 0.1)
+
+
+def fx_entrou():
+    partes = [(i * 0.04, pluck_fm(m, 0.5, 1.1)) for i, m in enumerate([67, 72, 76, 79])]
+    return estereo(_junta(partes, 0.8), 1.1, 0.25)
+
+
+def fx_voto():
+    n = amostras(0.16)
+    t = tempo(n)
+    return estereo(seno(700.0 + 500.0 * (1 - np.exp(-t / 0.02)), n) * env(n, 0.002, 0.0, 1.0, 0.02) * decai(n, 0.05), 0.4, 0.1)
+
+
+def fx_tecla():
+    n = amostras(0.05)
+    return estereo(seno(1800.0, n) * decai(n, 0.006) + filtro(ruido(n), 4000.0, "hp") * decai(n, 0.002) * 0.3, 0.2, 0.05)
 
 
 def fx_selecionar():
-    return _junta([(0.0, sino(76, 0.5, 0.18)), (0.08, sino(83, 0.5, 0.2))], 0.6)
+    return estereo(_junta([(0.0, fm(hz(79), 0.3, 2.0, 0.9, 0.1)), (0.05, fm(hz(86), 0.35, 2.0, 0.9, 0.12))], 0.5), 0.8, 0.2)
+
+
+def fx_escolha():
+    n = amostras(1.2)
+    sobe = varrer(ruido(n), 400.0, 6000.0) * env(n, 0.3, 0.3, 0.0, 0.2) * 0.25
+    partes = [(0.25 + i * 0.05, pluck_fm(m, 0.7, 1.0)) for i, m in enumerate([60, 67, 72, 76, 79])]
+    return estereo(sobe + _junta(partes, 1.2), 1.4, 0.3)
+
+
+def fx_tique():
+    n = amostras(0.06)
+    return estereo(seno(1300.0, n) * decai(n, 0.012), 0.2, 0.05)
 
 
 def fx_whoosh():
     n = amostras(0.5)
-    t = tempo(n)
-    s = filtro(ruido(n), 1500.0, "lp", 2)
-    e = np.sin(np.pi * np.clip(t / (n / SR), 0, 1)) ** 2
-    return filtro(s, 200.0, "hp", 1) * e
-
-
-def fx_bip(alto=False):
-    return sino(81 if alto else 76, 0.22, 0.08, 0.05)
-
-
-def fx_vai():
-    return _junta([(0.0, sino(69, 0.9, 0.35)), (0.05, sino(73, 0.85, 0.35)), (0.1, sino(76, 0.8, 0.35)),
-                   (0.15, sino(81, 0.8, 0.4))], 1.0)
-
-
-def fx_pinta():
-    return sino(79, 0.18, 0.05, 0.25)
-
-
-def fx_salva():
-    return _junta([(0.0, sino(84, 0.25, 0.07)), (0.05, sino(88, 0.25, 0.07)), (0.1, sino(91, 0.3, 0.09))], 0.45)
-
-
-def fx_bomba():
-    n = amostras(0.4)
-    t = tempo(n)
-    corpo = seno(150.0 * 2.0 ** (-t * 3.0), n) * decai(n, 0.12)
-    sopro = filtro(ruido(n), 700.0, "lp", 2) * decai(n, 0.05) * 0.35
-    return (corpo + sopro) * env(n, 0.004, 0.0, 1.0, 0.03)
-
-
-def fx_ouro():
-    return _junta([(0.0, sino(88, 0.5, 0.15)), (0.06, sino(91, 0.5, 0.15)), (0.12, sino(96, 0.6, 0.2))], 0.75)
-
-
-def fx_gota():
-    n = amostras(0.12)
-    t = tempo(n)
-    f = 700.0 + 500.0 * (1.0 - np.exp(-t / 0.025))
-    return seno(f, n) * env(n, 0.003, 0.0, 1.0, 0.02) * decai(n, 0.04)
-
-
-def fx_erro():
-    n = amostras(0.25)
-    t = tempo(n)
-    return seno(300.0 * 2.0 ** (-t * 2.0), n) * env(n, 0.005, 0.0, 1.0, 0.04) * decai(n, 0.08)
-
-
-def fx_rebate():
-    return sino(78, 0.12, 0.04)
-
-
-def fx_gol():
-    return _junta([(0.0, sino(72, 0.4, 0.12)), (0.1, sino(76, 0.4, 0.12)), (0.2, sino(79, 0.5, 0.15))], 0.7)
-
-
-def fx_tique():
-    n = amostras(0.05)
-    return seno(1200.0, n) * decai(n, 0.008)
-
-
-def fx_combo():
-    return _junta([(i * 0.055, sino(m, 0.3, 0.08)) for i, m in enumerate([76, 79, 83, 88])], 0.5)
-
-
-def _fanfarra(notas, acorde, dur_final):
-    """notas = [(midi, inicio, dur)] + acorde final sustentado (timbres macios)"""
-    tot = amostras(max(i + d for _, i, d in notas) + dur_final + 0.8)
-    out = np.zeros((tot, 2))
-    for m, ini, d in notas:
-        n = amostras(d + 0.25)
-        s = seno(hz(m), n) * 0.6 + triangulo(hz(m), n) * 0.3 + seno(hz(m) * 2.0, n) * 0.08
-        s = s * env(n, 0.01, 0.2, 0.6, 0.15, solta=d)
-        mixar(out, s, amostras(ini), 0.45)
-    ini = max(i + d for _, i, d in notas)
-    for k, m in enumerate(acorde):
-        n = amostras(dur_final + 0.6)
-        s = seno(hz(m), n) * 0.5 + triangulo(hz(m) * 1.003, n) * 0.2
-        s = filtro(s, 2200.0) * env(n, 0.03, 0.8, 0.5, 0.5, solta=dur_final)
-        mixar(out, s, amostras(ini), 0.28, (k - 1.5) * 0.4)
-    brilho = np.zeros((tot, 2))
-    for k in range(8):
-        m = acorde[k % len(acorde)] + 24
-        mixar(brilho, sino(m, 0.3, 0.08) * 0.2, amostras(ini + k * 0.08), 1.0, -0.7 + 0.2 * k)
-    return limitar(reverb(out + brilho, 1.6, 0.25, 0.02, 4000.0, laco=False), 0.6)
-
-
-def fx_vitoria():
-    s = [(67, 0.0, 0.12), (72, 0.13, 0.12), (76, 0.26, 0.12), (79, 0.39, 0.3), (76, 0.72, 0.12), (79, 0.85, 0.12)]
-    return _fanfarra(s, [60, 67, 72, 76, 84], 1.1)
-
-
-def fx_recorde():
-    s = [(72, 0.0, 0.1), (76, 0.1, 0.1), (79, 0.2, 0.1), (84, 0.3, 0.25), (83, 0.6, 0.1), (84, 0.7, 0.1),
-         (86, 0.8, 0.1), (88, 0.9, 0.45)]
-    return _fanfarra(s, [64, 72, 76, 79, 88], 1.6)
+    x = varrer(ruido(n), 500.0, 3000.0) * np.sin(np.pi * np.linspace(0, 1, n)) ** 2
+    return estereo(filtro(x, 200.0, "hp", 1), 0.4, 0.1)
 
 
 def fx_fim():
-    n = amostras(1.4)
-    out = np.zeros(n)
-    for m in [57, 64, 69, 72]:
-        out += seno(hz(m), n) * 0.3 + triangulo(hz(m) * 1.002, n) * 0.1
-    return out * env(n, 0.08, 0.6, 0.4, 0.5)
+    n = amostras(2.0)
+    x = np.zeros(n)
+    for m in [57, 64, 69, 72, 76]:
+        x += supersaw(hz(m), n, 5, 0.15) * 0.2
+    x = varrer(x, 2500.0, 700.0) * env(n, 0.05, 0.8, 0.4, 0.8)
+    return estereo(x, 1.8, 0.3)
+
+
+def _fanfarra(notas, acorde, dur_final):
+    """vitoria: plucks FM rapidos + acorde largo que abre"""
+    tot = max(i + d for _, i, d in notas) + dur_final + 0.8
+    partes = [(ini, pluck_fm(m, d + 0.35, 1.2)) for m, ini, d in notas]
+    x = _junta(partes, tot)
+    ini = max(i + d for _, i, d in notas)
+    n = amostras(dur_final + 0.8)
+    ac = np.zeros(n)
+    for m in acorde:
+        ac += supersaw(hz(m), n, 5, 0.18) * 0.16
+    ac = varrer(ac, 900.0, 4500.0) * env(n, 0.05, 0.8, 0.6, 0.6, solta=dur_final)
+    x[amostras(ini):amostras(ini) + n] += ac[: len(x) - amostras(ini)]
+    for k in range(8):
+        m = acorde[k % len(acorde)] + 24
+        p = amostras(ini + k * 0.07)
+        b = fm(hz(m), 0.3, 3.0, 1.0, 0.08) * 0.15
+        x[p:p + len(b)] += b[: len(x) - p]
+    return limitar(estereo(x, 1.8, 0.3), 0.6)
+
+
+def fx_vitoria():
+    s = [(67, 0.0, 0.1), (72, 0.11, 0.1), (76, 0.22, 0.1), (79, 0.33, 0.25), (76, 0.62, 0.1), (79, 0.73, 0.1)]
+    return _fanfarra(s, [60, 67, 72, 76, 79], 1.2)
+
+
+def fx_recorde():
+    s = [(72, 0.0, 0.09), (76, 0.09, 0.09), (79, 0.18, 0.09), (84, 0.27, 0.22), (83, 0.55, 0.09), (84, 0.64, 0.09),
+         (86, 0.73, 0.09), (88, 0.82, 0.4)]
+    return _fanfarra(s, [64, 72, 76, 79, 83], 1.6)
+
+
+def fx_chamariz():
+    """vinheta da vitrine (chama quem passa): arpejo com batida e um final brilhante"""
+    bpm = 124.0
+    s16 = 60.0 / bpm / 4
+    tot = s16 * 32 + 1.6
+    st = np.zeros((amostras(tot), 2))
+    riff = [72, 76, 79, 84, 83, 79, 76, 79, 81, 77, 72, 77, 79, 74, 71, 74,
+            72, 76, 79, 84, 86, 84, 83, 79, 81, 84, 88, 86, 84, 83, 79, 84]
+    for k, m in enumerate(riff):
+        mixar(st, pluck_fm(m, s16 * 2.5, 1.0), amostras(k * s16), 0.32, -0.3 if k % 2 == 0 else 0.3)
+        if k % 4 == 0:
+            mixar(st, bumbo_moderno(0.9), amostras(k * s16), 0.55)
+        if k % 8 == 4:
+            mixar(st, palma_macia(), amostras(k * s16), 0.25)
+    for b, (notas, raiz) in enumerate([ACORDES_MOD["C"], ACORDES_MOD["G"], ACORDES_MOD["Am"], ACORDES_MOD["G"]]):
+        mixar(st, pad_moderno(notas[:4], s16 * 7.5, 2200.0, 0.05), amostras(b * 8 * s16), 0.35)
+        mixar(st, sub_baixo(raiz + 12, s16 * 7), amostras(b * 8 * s16), 0.45)
+    fim = _fanfarra([(84, 0.0, 0.08)], [60, 67, 72, 76, 84], 0.9)
+    mixar(st, fim, amostras(32 * s16), 0.8)
+    st = eco(st, s16 * 3, 0.22, 2)
+    return limitar(reverb(st, 1.6, 0.2, 0.02, 5000.0, laco=False), 0.62)
 
 
 # ---------------------------------------------------------------------------
@@ -567,22 +717,31 @@ def fx_fim():
 def main():
     destino = sys.argv[1] if len(sys.argv) > 1 else "../godot/sons"
     os.makedirs(destino, exist_ok=True)
+    for velho in ["toque", "bip", "bip_alto", "bomba", "gota", "rebate", "gol"]:
+        caminho = os.path.join(destino, f"fx_{velho}.ogg")
+        for c in (caminho, caminho + ".import"):
+            if os.path.exists(c):
+                os.remove(c)
     print("trilhas:")
     salvar_ogg(os.path.join(destino, "musica_vitrine.ogg"), trilha_vitrine(), 5)
     salvar_ogg(os.path.join(destino, "musica_jogo.ogg"), trilha_jogo(), 5)
     print("efeitos:")
     efeitos = {
-        "toque": fx_toque(), "selecionar": fx_selecionar(), "whoosh": fx_whoosh(), "bip": fx_bip(),
-        "bip_alto": fx_bip(True), "vai": fx_vai(), "pinta": fx_pinta(), "salva": fx_salva(),
-        "bomba": fx_bomba(), "ouro": fx_ouro(), "gota": fx_gota(), "erro": fx_erro(), "rebate": fx_rebate(),
-        "gol": fx_gol(), "tique": fx_tique(), "combo": fx_combo(), "fim": fx_fim(),
+        "acerto": fx_acerto(), "nota": fx_nota(), "pinta": fx_pinta(), "ouro": fx_ouro(), "combo": fx_combo(),
+        "vermelho": fx_vermelho(), "erro": fx_erro(), "salva": fx_salva(), "conta": fx_conta(), "vai": fx_vai(),
+        "nivel": fx_nivel(), "faixa": fx_faixa(), "vez": fx_vez(), "ficha": fx_ficha(), "sem_ficha": fx_sem_ficha(),
+        "entrou": fx_entrou(), "voto": fx_voto(), "tecla": fx_tecla(), "selecionar": fx_selecionar(),
+        "escolha": fx_escolha(), "tique": fx_tique(), "fim": fx_fim(), "whoosh": fx_whoosh(),
     }
     for nome, x in efeitos.items():
-        x = suave_borda(np.asarray(x, dtype=float), 2.0)
+        x = np.asarray(x, dtype=float)
+        x[: amostras(0.002)] *= np.linspace(0, 1, amostras(0.002))[:, None]
+        x[-amostras(0.01):] *= np.linspace(1, 0, amostras(0.01))[:, None]
         x = x / (np.max(np.abs(x)) + 1e-9) * VOLUME_FX.get(nome, 0.4)
         salvar_ogg(os.path.join(destino, f"fx_{nome}.ogg"), x, 5)
     salvar_ogg(os.path.join(destino, "fx_vitoria.ogg"), fx_vitoria(), 6)
     salvar_ogg(os.path.join(destino, "fx_recorde.ogg"), fx_recorde(), 6)
+    salvar_ogg(os.path.join(destino, "fx_chamariz.ogg"), fx_chamariz(), 6)
 
 
 if __name__ == "__main__":

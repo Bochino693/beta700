@@ -16,6 +16,14 @@ inline uint32_t millis() {
   static auto t0 = std::chrono::steady_clock::now();
   return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
 }
+inline uint32_t micros() { return millis() * 1000u + 1000000u; }  // como no ESP32: ja passou tempo desde o boot
+#define IRAM_ATTR
+#define INPUT_PULLUP 2
+#define FALLING 2
+inline void pinMode(int, int) {}
+inline int digitalPinToInterrupt(int p) { return p; }
+extern void (*simInterrupcao)();
+inline void attachInterrupt(int, void (*f)(), int) { simInterrupcao = f; }
 inline void delay(uint32_t ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 inline uint32_t esp_random() { static std::mt19937 g(1234); return g(); }
 

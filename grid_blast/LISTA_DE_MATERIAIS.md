@@ -26,6 +26,7 @@ Nada muda no software. O **mesmo firmware** (`grid_blast_mesa.ino`) e o **mesmo 
 | 2 + 2 | **Fusível 10 A** + porta-fusível | no +5 V de cada faixa |
 | 1 | Placa perfurada (ilhada) ~7 × 9 cm | para o ESP32, o 74AHCT125 e o TCA9548A |
 | 1 | Barra de pinos fêmea + jumpers dupont | ligar os módulos |
+| 1 | **Moedeiro** tipo CH‑926 (opcional, só para o modo FICHA) + fonte **12 V · 1 A** | o fio COIN vai no GPIO33 do ESP32; sem moedeiro, as fichas podem ser lançadas pelo menu do operador |
 
 ### Fios e cobre
 

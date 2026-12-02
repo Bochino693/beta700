@@ -1,7 +1,9 @@
 extends Node
-## Autoteste do GRID BLAST (Godot 3.6): robos entram pelos pontos da mesa e
-## jogam as 4 fases com 4, 2, 1 e 3 jogadores, entrando pela mesma fila de
-## toques da mesa. O protocolo UDP e conferido com pacotes montados a mao.
+## Autoteste do GRID BLAST (Godot 3.6): robos entram pelos pontos da mesa,
+## votam no jogo tocando nos paineis e jogam os 3 niveis, com 1 a 4
+## jogadores, passando pelos 6 jogos. Tambem confere as areas, as mecanicas
+## do vermelho, o modo FICHA (moedeiro) e o cadastro do modo EVENTO, e o
+## protocolo UDP com pacotes montados a mao.
 ##
 ##   godot --no-window --path . -- --autoteste
 ##   godot --path . -- --autoteste --capturas=/pasta   (salva PNGs das telas)
@@ -12,7 +14,8 @@ const LADO := 12
 const N := 144
 
 var m: Node
-var cenarios = [[0, 1, 2, 3], [0, 3], [2], [1, 2, 3]]
+## [jogadores, jogo]: 0 caca, 1 faixa, 2 girando, 3 memoria, 4 pinta, 5 arena
+var cenarios = [[[0, 1, 2, 3], 0], [[0, 1], 1], [[2], 3], [[1, 2, 3], 2], [[0, 3], 4], [[0, 1, 2, 3], 5]]
 var i_cen = 0
 var ultimo_estado = -1
 var t_fase = 0.0
@@ -24,6 +27,10 @@ var capturado = {}
 var testou_timeout = false
 var observar = false
 var t_total = 0.0
+var _roteiro = 0        # capturas das telas extras (menu, cadastro, ficha)
+var _t_roteiro = 0.0
+var _modo_antes = ""
+var _fichas_antes = 0
 
 
 func _ready() -> void:
@@ -37,8 +44,12 @@ func _ready() -> void:
 		print("=== observando: os toques vem da mesa por UDP ===")
 		return
 	if capturas != "":
-		cenarios = [[0, 1, 2, 3], [1, 2]]
+		cenarios = [[[0, 1, 2, 3], 1], [[0, 1], 2], [[1, 2, 3], 3]]
 	Engine.time_scale = 2.0 if capturas != "" else 4.0
+	_modo_antes = m.config.modo
+	_fichas_antes = m.config.fichas
+	m.config.modo = "livre"
+	m.config.chamariz = false
 	_teste_protocolo()
 
 
@@ -54,6 +65,14 @@ func toque(c: int) -> void:
 	m.mesa.injetar_toque(c)
 
 
+func _fim_dos_testes() -> void:
+	m.config.modo = _modo_antes
+	m.config.fichas = _fichas_antes
+	m.config.salvar()
+	print("\n%s (%d falhas)" % ["TODOS OS TESTES PASSARAM" if falhas == 0 else "TESTES FALHARAM", falhas])
+	get_tree().quit(1 if falhas else 0)
+
+
 func _process(delta: float) -> void:
 	if observar:
 		_observar(delta)
@@ -63,17 +82,20 @@ func _process(delta: float) -> void:
 		t_fase = 0.0
 		feito = {}
 	t_fase += delta
+	if capturas != "" and _roteiro < 10:
+		_telas_extras(delta)
+		return
 	var cen: Array = cenarios[min(i_cen, cenarios.size() - 1)]
+	var quem: Array = cen[0]
 	match m.estado:
 		Main.ATRACAO:
 			_capturar("1_vitrine", 2.0)
 			if capturas != "" and not capturado.has("1c_vitrine_recordes"):
-				_capturar("1b_vitrine_fases", 11.0)
+				_capturar("1b_vitrine_jogos", 11.0)
 				_capturar("1c_vitrine_recordes", 20.0)
 				return
 			if testou_timeout:
-				print("\n%s (%d falhas)" % ["TODOS OS TESTES PASSARAM" if falhas == 0 else "TESTES FALHARAM", falhas])
-				get_tree().quit(1 if falhas else 0)
+				_fim_dos_testes()
 				return
 			if i_cen >= cenarios.size():
 				if t_fase > 0.8 and not feito.has("toque"):
@@ -82,8 +104,8 @@ func _process(delta: float) -> void:
 				return
 			if t_fase > 0.8 and not feito.has("toque"):
 				feito["toque"] = true
-				print("\n=== %d jogador(es): %s ===" % [cen.size(), str(cen)])
-				toque(Jogos.celulas_entrada(cen[0])[1])
+				print("\n=== %d jogador(es): %s · jogo %s ===" % [quem.size(), str(quem), Jogos.JOGOS[cen[1]]["nome"]])
+				toque(Jogos.celulas_entrada(quem[0])[1])
 		Main.ENTRADA:
 			if i_cen >= cenarios.size():
 				if not feito.has("timeout"):
@@ -91,19 +113,34 @@ func _process(delta: float) -> void:
 					print("\n=== ninguem entrou: volta para a vitrine sozinho ===")
 					testou_timeout = true
 				return
-			for k in range(1, cen.size()):
+			for k in range(1, quem.size()):
 				if t_fase > 0.4 * k and not feito.has("p%d" % k):
 					feito["p%d" % k] = true
-					toque(Jogos.celulas_entrada(cen[k])[3])
-			_capturar("2_entrada", 0.4 * cen.size() + 0.3)
-			if t_fase > 0.4 * cen.size() + 0.5 and not feito.has("rapido"):
+					toque(Jogos.celulas_entrada(quem[k])[3])
+			_capturar("2_entrada", 0.4 * quem.size() + 0.3)
+			if t_fase > 0.4 * quem.size() + 0.5 and not feito.has("rapido"):
 				feito["rapido"] = true
-				var quem = []
+				var dentro = []
 				for p in 4:
 					if m.entrou[p]:
-						quem.append(p)
-				checar(quem == cen, "entraram exatamente os jogadores que bateram: %s" % str(quem))
+						dentro.append(p)
+				checar(dentro == quem, "entraram exatamente os jogadores que bateram: %s" % str(dentro))
 				m.espera = min(m.espera, 0.6)
+		Main.ESCOLHA:
+			# cada robo vota tocando no painel do jogo do cenario
+			var cel: int = Jogos.celulas_painel(cen[1])[5]
+			for k in quem.size():
+				if t_fase > 0.3 + 0.3 * k and not feito.has("v%d" % k):
+					feito["v%d" % k] = true
+					var p: int = quem[k]
+					# toca no painel, dentro do quadrante do jogador quando da
+					var alvo = cel
+					for c in Jogos.celulas_painel(cen[1]):
+						if Jogos.quadrante(c) == p:
+							alvo = c
+							break
+					toque(alvo)
+			_capturar("3_escolha", 0.3 + 0.3 * quem.size())
 		Main.JOGO:
 			var pt = m.partida
 			if not feito.has("ok"):
@@ -112,18 +149,15 @@ func _process(delta: float) -> void:
 				pt.fase_atual.duracao *= 0.4
 				for p in 4:
 					prox[p] = 0.0
-				checar(pt.intervalo > 5.0 and pt.fase == 0, "a fase 1 tambem tem apresentacao e 3, 2, 1")
+				checar(pt.jogo == cen[1], "o jogo votado foi o escolhido: %s" % pt.nome_jogo())
+				checar(pt.intervalo > 5.0 and pt.fase == 0, "o nivel 1 tambem tem apresentacao e 3, 2, 1")
 			_robos(delta)
 			if pt.fase == 0 and pt.em_contagem() and pt.numero_contagem() == 2:
-				_capturar("3_contagem", 0.0)
+				_capturar("4_contagem_%dp" % quem.size(), 0.0)
 			if pt.intervalo <= 0.0 and pt.fase_atual.t > pt.fase_atual.duracao * 0.6:
-				_capturar("4_fase%d_%dp" % [pt.fase + 1, cen.size()], 0.0)
-			if pt.fase == 1 and pt.intervalo > Jogos.CONTA + 0.6:
-				_capturar("5_intervalo", 0.0)
-			if pt.fase == 1 and pt.em_contagem():
-				_capturar("5b_contagem_fase2", 0.0)
+				_capturar("5_%s_nivel%d_%dp" % [pt.id_jogo(), pt.fase + 1, quem.size()], 0.0)
 		Main.FIM:
-			_capturar("6_fim_%dp" % cen.size(), 3.3)
+			_capturar("6_fim_%dp" % quem.size(), 3.3)
 			if not feito.has("conferiu"):
 				feito["conferiu"] = true
 				var pt = m.partida
@@ -133,30 +167,82 @@ func _process(delta: float) -> void:
 				for p in pt.ativos:
 					todos = todos and pt.pontos[p] > 0
 				checar(todos, "todos os jogadores pontuaram")
-				checar(pt.fase >= pt.total_fases(), "passou pelas %d fases" % pt.total_fases())
+				checar(pt.fase >= pt.total_fases(), "passou pelos %d niveis" % pt.total_fases())
 				var ordenado = true
 				for k in range(1, m.ranking.size()):
 					ordenado = ordenado and pt.pontos[m.ranking[k - 1]] >= pt.pontos[m.ranking[k]]
-				checar(ordenado and m.ranking.size() == cen.size(), "ranking em ordem")
-				var verm = 0
-				for p in pt.ativos:
-					verm += pt.vermelhos[p]
-				checar(verm > 0, "bater no vermelho tira pontos (%d vezes)" % verm)
+				checar(ordenado and m.ranking.size() == quem.size(), "ranking em ordem")
 			if t_fase > 3.4 and not feito.has("de_novo"):
 				feito["de_novo"] = true
 				i_cen += 1
 				if i_cen < cenarios.size():
-					toque(Jogos.celulas_entrada(cenarios[i_cen][0])[0])   # jogar de novo direto do fim
-					print("\n=== %d jogador(es): %s ===" % [cenarios[i_cen].size(), str(cenarios[i_cen])])
+					var prox_cen: Array = cenarios[i_cen]
+					print("\n=== %d jogador(es): %s · jogo %s ===" % [prox_cen[0].size(), str(prox_cen[0]),
+						Jogos.JOGOS[prox_cen[1]]["nome"]])
+					toque(Jogos.celulas_entrada(prox_cen[0][0])[0])   # jogar de novo direto do fim
 				else:
 					m._mudar(Main.ATRACAO)
+
+
+## menu do operador, cadastro do evento e vitrine do modo ficha (so com --capturas)
+func _telas_extras(delta: float) -> void:
+	_t_roteiro += delta
+	if _t_roteiro < 1.2:
+		return
+	_t_roteiro = 0.0
+	match _roteiro:
+		0:
+			m.menu.abrir()
+			m.menu.sel = 2
+		1:
+			_foto("7_menu_operador")
+		2:
+			m.menu.fechar()
+			m.config.modo = "ficha"
+			m.config.fichas = 0
+			m._t_chamariz = m.t
+		3:
+			_foto("8_vitrine_ficha_chamariz")
+		4:
+			m.config.modo = "evento"
+			m._mudar(Main.ENTRADA)
+			m._entrar(2)
+			for x in ["M", "A", "R", "I", "A", "ESPAÇO", "C", "L", "A", "R", "A", "PRÓXIMO", "1", "9", "PRÓXIMO", "1", "1", "9", "8"]:
+				m.cadastro._digitar(x)
+			m.cadastro.lin = 2
+			m.cadastro.col = 1
+		5:
+			_foto("9_cadastro_evento")
+		6:
+			m.cadastro.fechar()
+			m.config.modo = "ficha"
+			m.config.fichas = 0
+			m._mudar(Main.ATRACAO)
+		7:
+			m.config.adicionar_fichas(1)
+			m._ficha_entrou(1)
+		8:
+			_foto("10_ficha_inserida")
+		9:
+			m.config.modo = "livre"
+			m.config.fichas = _fichas_antes
+			m._mudar(Main.ATRACAO)
+	_roteiro += 1
+
+
+func _foto(nome: String) -> void:
+	yield(VisualServer, "frame_post_draw")
+	var img: Image = get_viewport().get_texture().get_data()
+	img.flip_y()
+	img.save_png(capturas.plus_file(nome + ".png"))
+	print("   captura: ", nome)
 
 
 func _robos(_delta: float) -> void:
 	var pt = m.partida
 	if pt.intervalo > 0.0 or pt.fase_atual == null:
 		for p in 4:
-			prox[p] = 0.0   # a fase nova comeca do tempo zero
+			prox[p] = 0.0   # o nivel novo comeca do tempo zero
 		return
 	var f = pt.fase_atual
 	var tj: float = f.t
@@ -164,7 +250,7 @@ func _robos(_delta: float) -> void:
 		if tj < prox[p]:
 			continue
 		# de vez em quando o robo erra e bate no vermelho
-		if randf() < 0.04:
+		if randf() < 0.03:
 			var erros: Array = f.celulas_obstaculo(p)
 			for v in f.vermelhos:
 				if int(v["p"]) == p:
@@ -173,18 +259,17 @@ func _robos(_delta: float) -> void:
 				prox[p] = tj + 0.3
 				toque(erros[randi() % erros.size()])
 				return
-		for l in f.luzes:
-			if int(l["p"]) == p:
-				prox[p] = tj + rand_range(0.15, 0.35)
-				toque(int(l["c"]))
-				break
+		var alvo: int = f.alvo_bom(p)
+		if alvo >= 0:
+			prox[p] = tj + rand_range(0.15, 0.35)
+			toque(alvo)
 
 
 func _observar(delta: float) -> void:
 	t_total += delta
 	if m.estado != ultimo_estado:
 		ultimo_estado = m.estado
-		print("   estado: ", ["VITRINE", "ENTRADA", "CONTAGEM", "JOGO", "FIM"][m.estado],
+		print("   estado: ", ["VITRINE", "ENTRADA", "-", "JOGO", "FIM", "ESCOLHA"][m.estado],
 			"  (mesa conectada: %s)" % m.mesa.conectada())
 		if m.estado == Main.JOGO:
 			m.partida.fator_duracao = 0.25
@@ -198,7 +283,7 @@ func _observar(delta: float) -> void:
 			print("   pacotes da mesa recebidos: %d, quadros enviados: %d" % [m.mesa.pacotes_recebidos, m.mesa.quadros_enviados])
 			print("OBSERVACAO ", "OK" if ok else "FALHOU")
 			get_tree().quit(0 if ok else 1)
-	if t_total > 90.0:
+	if t_total > 120.0:
 		print("OBSERVACAO FALHOU: tempo esgotado no estado %d" % m.estado)
 		get_tree().quit(1)
 
@@ -219,8 +304,8 @@ func _teste_protocolo() -> void:
 	print("=== protocolo UDP da mesa ===")
 	var mesa = m.mesa
 	var h = PoolByteArray([0x48])
-	h.resize(30)
-	for i in range(1, 30):
+	h.resize(34)
+	for i in range(1, 34):
 		h[i] = 0
 	h = _u32(h, 1, 777)
 	h = _u32(h, 5, 40)
@@ -228,8 +313,10 @@ func _teste_protocolo() -> void:
 	h[10] = 0x0F
 	h[11] = 90
 	h[12 + 1] = 0x04          # celula 10 tocada
+	h = _u32(h, 30, 3)        # 3 fichas no moedeiro
 	mesa._tratar(h, "10.0.0.9")
 	checar(mesa.numero_sensores() == 12 and mesa.tocados[10] == 1, "batimento: 12 sensores e celula 10 tocada")
+	checar(mesa.fichas_total == 3 and mesa.boot_mesa == 777, "batimento novo traz o total de fichas do moedeiro")
 	checar(mesa.ip_mesa == "10.0.0.9", "aprende o IP da mesa pela resposta")
 	var e = _pacote_toques(777, 42, [7, 8, 9])  # seqs 40,41,42: so 41 e 42 sao novos
 	mesa._tratar(e, "10.0.0.9")
@@ -242,29 +329,42 @@ func _teste_protocolo() -> void:
 	checar(mesa.pegar_toques() == [20, 21], "mesa reiniciada (boot novo): toques voltam a contar do zero")
 	checar(mesa.conectada(), "mesa marcada como conectada")
 	mesa.ip_mesa = "192.168.4.1"
-	# mapa das areas
-	var mapa: Array = Jogos.montar_mapa([2])
-	checar(mapa[11 * LADO] == 2 and mapa[6 * LADO + 5] == 2 and mapa[6 * LADO + 11] == -1 and mapa[0] == -1,
-		"1 jogador: so o quadrante dele")
-	mapa = Jogos.montar_mapa([0, 1, 3])
-	checar(mapa[0] == 0 and mapa[11] == 1 and mapa[11 * LADO + 11] == 3 and mapa[11 * LADO] == -1 and mapa[6 * LADO + 5] == -1,
-		"3 jogadores: cada um no seu quadrante, o quarto fica desativado")
-	var conta = [0, 0, 0, 0, 0]
-	for c in N:
-		conta[mapa[c] + 1] += 1
-	checar(conta == [36, 36, 36, 0, 36], "cada area tem 36 quadrados (6 x 6)")
+	mesa.fichas_total = -1
+	_teste_areas()
 	_teste_mecanicas()
+	_teste_fichas()
+	_teste_cadastro()
 	checar(Jogos.entrada_em(Jogos.celulas_entrada(3)[0]) == 3 and Jogos.entrada_em(5 * LADO + 5) == -1,
 		"pontos de entrada reconhecidos")
 
 
-## Faixa vermelha e bloco girando, conferidos passo a passo
+func _teste_areas() -> void:
+	print("=== areas dos jogadores ===")
+	var mapa: Array = Jogos.montar_mapa([2])
+	checar(mapa[0] == 2 and mapa[143] == 2, "1 jogador: a mesa inteira")
+	mapa = Jogos.montar_mapa([0, 1])
+	checar(mapa[0] == 0 and mapa[11 * LADO + 5] == 0 and mapa[6] == 1 and mapa[143] == 1,
+		"2 jogadores do mesmo lado: metade esquerda e metade direita (mesa toda)")
+	mapa = Jogos.montar_mapa([0, 3])
+	checar(mapa[11] == 0 and mapa[5 * LADO + 11] == 0 and mapa[6 * LADO] == 3 and mapa[132] == 3,
+		"2 jogadores em lados opostos: cada um com a metade do seu lado")
+	mapa = Jogos.montar_mapa([0, 1, 3])
+	checar(mapa[0] == 0 and mapa[11] == 1 and mapa[143] == 3 and mapa[11 * LADO] == -1 and mapa[6 * LADO + 5] == -1,
+		"3 jogadores: cada um no seu quadrante, o quarto fica desativado")
+	var conta = [0, 0, 0, 0, 0]
+	for c in N:
+		conta[mapa[c] + 1] += 1
+	checar(conta == [36, 36, 36, 0, 36], "com 3 jogadores cada area tem 36 quadrados (6 x 6)")
+	checar(Jogos.painel_em(0) == 0 and Jogos.painel_em(11) == 2 and Jogos.painel_em(143) == 5, "6 paineis de escolha na mesa")
+
+
+## Faixa vermelha, bloco girando e memoria, conferidos passo a passo
 func _teste_mecanicas() -> void:
 	print("=== mecanicas do vermelho ===")
-	var pt = Jogos.Partida.new([0, 2])
-	checar(pt.intervalo == Jogos.INTERVALO, "toda fase comeca com apresentacao + 3, 2, 1")
+	var pt = Jogos.Partida.new([0, 1, 2], 1, 20.0)
+	checar(pt.intervalo == Jogos.INTERVALO, "todo nivel comeca com apresentacao + 3, 2, 1")
 	# FAIXA
-	var fx = Jogos.Faixa.new(pt)
+	var fx = Jogos.Faixa.new(pt, 0)
 	fx.duracao = 20.0
 	for k in 60:
 		fx.atualizar(0.05)
@@ -281,16 +381,15 @@ func _teste_mecanicas() -> void:
 	var alvo = -1
 	for k in 200:
 		fx.atualizar(0.02)
-		var cs: Array = fx.celulas_obstaculo(2)
-		if not cs.empty():
-			var f2: Dictionary = fx.faixas[2]
-			var ix = fx.indice(2) + int(f2["dir"])
+		var f2: Dictionary = fx.faixas[2][0]
+		var ix = fx.indice(2, f2)
+		if ix >= 0:
 			for c in fx.zona[2]:
-				if fx.cobre(2, c, ix):
+				if fx.cobre(2, f2, c, ix + int(f2["dir"])):
 					alvo = c
 					break
-			if alvo >= 0:
-				break
+		if alvo >= 0:
+			break
 	checar(alvo >= 0, "achou um quadrado no caminho da faixa")
 	if alvo >= 0:
 		pt.pressionados[alvo] = 1
@@ -299,23 +398,10 @@ func _teste_mecanicas() -> void:
 			fx.atualizar(0.02)
 		checar(pt.vermelhos[2] == v2 + 1, "mao parada no caminho da faixa leva vermelho (uma vez so)")
 		pt.pressionados[alvo] = 0
-	# luz apagada pela faixa
-	fx.luzes = []
-	var idx = fx.indice(0)
-	var luz_cel = -1
-	if idx >= 0:
-		var prox_i = idx + int(fx.faixas[0]["dir"])
-		for c in fx.zona[0]:
-			if fx.cobre(0, c, prox_i):
-				luz_cel = c
-				break
-	if luz_cel >= 0:
-		fx.luzes.append({"c": luz_cel, "p": 0, "vida": 5.0, "total": 5.0, "tipo": 0})
-		for k in 30:
-			fx.atualizar(0.02)
-		checar(fx.luzes.empty() or int(fx.luzes[0]["c"]) != luz_cel, "a faixa apaga a luz por onde passa")
+	var dupla = Jogos.Faixa.new(pt, 2)
+	checar(dupla.faixas[0].size() == 2, "nivel 3 da faixa: duas faixas")
 	# BLOCO GIRANDO
-	var gi = Jogos.Girando.new(pt, false)
+	var gi = Jogos.Girando.new(pt, 0, false)
 	gi.duracao = 20.0
 	var cs0: Array = gi.celulas_obstaculo(0)
 	checar(cs0.size() == 4, "o bloco vermelho tem 2 x 2 quadrados")
@@ -326,10 +412,98 @@ func _teste_mecanicas() -> void:
 	var v3 = pt.vermelhos[0]
 	gi.tocar(gi.celulas_obstaculo(0)[0])
 	checar(pt.vermelhos[0] == v3 + 1, "bater no bloco tira pontos")
-	gi.t = 12.0
-	gi.atualizar(0.01)
-	checar(gi.celulas_obstaculo(0).size() == 8, "na segunda metade entra o segundo bloco")
-	checar(gi.celulas_obstaculo(1).empty(), "quadrante desativado nao tem bloco")
+	var gi2 = Jogos.Girando.new(pt, 1, false)
+	checar(gi2.celulas_obstaculo(0).size() == 8, "nivel 2: dois blocos")
+	checar(gi2.celulas_obstaculo(3).empty(), "quadrante desativado nao tem bloco")
+	# MEMORIA
+	var me = Jogos.Memoria.new(pt, 0)
+	me.duracao = 20.0
+	for k in 200:
+		me.atualizar(0.02)
+		if me.alvo_bom(0) >= 0:
+			break
+	var antes_p = pt.pontos[0]
+	var tam = int(me.estado[0]["tam"])
+	for k in tam:
+		me.tocar(me.alvo_bom(0))
+	checar(pt.pontos[0] > antes_p and int(me.estado[0]["tam"]) == tam + 1, "memoria: repetir a sequencia certa aumenta a sequencia")
+	for k in 200:
+		me.atualizar(0.02)
+		if me.alvo_bom(0) >= 0:
+			break
+	var certo = me.alvo_bom(0)
+	var errado = me.zona[0][0] if me.zona[0][0] != certo else me.zona[0][1]
+	var p2 = pt.pontos[0]
+	me.tocar(errado)
+	checar(pt.pontos[0] < p2, "memoria: errar a ordem tira pontos")
+	# niveis cada vez mais rapidos
+	var l0 = Jogos.Luzes.new(pt, 0, false, false)
+	var l2 = Jogos.Luzes.new(pt, 2, true, true)
+	l0.gerar(0)
+	l2.gerar(0)
+	checar(float(l2.luzes[0]["total"]) < float(l0.luzes[0]["total"]), "nivel 3 tem luzes mais rapidas que o nivel 1")
+
+
+func _teste_fichas() -> void:
+	print("=== modo FICHA ===")
+	var cf = m.config
+	cf.modo = "ficha"
+	cf.fichas_por_jogador = 1
+	cf.fichas = 2
+	m._mudar(Main.ENTRADA)
+	m._entrar(0)
+	m._entrar(1)
+	m._entrar(2)
+	checar(m.entrou == [true, true, false, false] and cf.fichas == 0, "2 fichas: entram 2 jogadores, o terceiro nao")
+	cf.fichas = 5
+	m._mudar(Main.ENTRADA)
+	for p in 3:
+		m._entrar(p)
+	checar(cf.fichas == 2, "5 fichas e 3 jogadores: sobram 2 guardadas")
+	cf.salvar()
+	cf.carregar()
+	checar(cf.fichas == 2, "as fichas guardadas continuam depois de recarregar")
+	var boot = 4242
+	var n1 = cf.atualizar_moedeiro(boot, 0)
+	var n2 = cf.atualizar_moedeiro(boot, 3)
+	var n3 = cf.atualizar_moedeiro(boot, 3)
+	checar(n1 == 0 and n2 == 3 and n3 == 0 and cf.fichas == 5, "moedeiro: 3 fichas entram uma vez so")
+	var n4 = cf.atualizar_moedeiro(9999, 1)
+	checar(n4 == 1 and cf.fichas == 6, "mesa reiniciada: a ficha nova conta")
+	cf.modo = "livre"
+	m._mudar(Main.ATRACAO)
+
+
+func _teste_cadastro() -> void:
+	print("=== modo EVENTO ===")
+	var cf = m.config
+	cf.modo = "evento"
+	var antes = cf.cadastros.size()
+	m._mudar(Main.ENTRADA)
+	m._entrar(1)
+	checar(m.cadastro.aberto and m.cadastro.jogador == 1, "no modo evento o jogador abre o cadastro ao entrar")
+	var cad = m.cadastro
+	for s in ["A", "N", "A", "ESPAÇO", "L", "U", "Z", "PRÓXIMO", "2", "5", "PRÓXIMO"]:
+		cad._digitar(s)
+	checar(cad.campo == 2, "nome e idade aceitos")
+	cad._digitar("1")
+	cad._digitar("PRÓXIMO")
+	checar(cad.campo == 2 and cad._erro != "", "telefone curto nao passa")
+	for s in "1987654321":
+		cad._digitar(s)
+	cad._digitar("PRÓXIMO")
+	for s in ["S", "A", "N", "T", "O", "S", "PRÓXIMO"]:
+		cad._digitar(s)
+	checar(not cad.aberto and cf.cadastros.size() == antes + 1, "cadastro salvo")
+	var c: Dictionary = cf.cadastros.back()
+	checar(c["nome"] == "Ana Luz" and c["idade"] == "25" and c["telefone"] == "11987654321" and c["cidade"] == "Santos",
+		"dados certos: %s, %s, %s, %s" % [c["nome"], c["idade"], c["telefone"], c["cidade"]])
+	checar(m.nomes[1] == "ANA", "o nome aparece no placar")
+	checar(cf.csv().find("Ana Luz") > 0 and cf._pagina().find("Ana Luz") > 0, "planilha e pagina do celular tem o cadastro")
+	cf.cadastros.pop_back()
+	cf.salvar_cadastros()
+	cf.modo = "livre"
+	m._mudar(Main.ATRACAO)
 
 
 ## (PoolByteArray e copiado ao passar: por isso devolve o pacote)

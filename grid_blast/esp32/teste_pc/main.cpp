@@ -17,6 +17,7 @@ TwoWire Wire;
 FastLEDSim FastLED;
 int simForca[144];
 bool simChipPresente[12] = { true, true, true, true, true, true, true, true, true, true, true, true };
+void (*simInterrupcao)() = nullptr;
 
 #include "../grid_blast_mesa/grid_blast_mesa.ino"
 
@@ -96,8 +97,22 @@ static int testesFirmware() {
   auto pk = tv.recebe();
   bool achouH = false;
   for (auto &p : pk)
-    if (p[0] == 'H' && p.size() == 30) achouH = (p[9] | p[10] << 8) == 0x0FFF;
-  CHECA(achouH, "responde a procura da TV com o batimento (30 bytes, 12 sensores)");
+    if (p[0] == 'H' && p.size() == 34) achouH = (p[9] | p[10] << 8) == 0x0FFF;
+  CHECA(achouH, "responde a procura da TV com o batimento (34 bytes, 12 sensores)");
+
+  // moedeiro: 3 pulsos (um deles com ruido logo depois) = 3 fichas
+  CHECA(simInterrupcao != nullptr, "moedeiro ligado na interrupcao do GPIO33");
+  tv.recebe();
+  for (int i = 0; i < 3; i++) {
+    simInterrupcao();
+    if (i == 1) simInterrupcao();  // ruido: pulso duplicado em menos de 15 ms
+    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+  }
+  rodar(30);
+  uint32_t fichas = 0;
+  for (auto &p : tv.recebe())
+    if (p[0] == 'H' && p.size() == 34) memcpy(&fichas, &p[30], 4);
+  CHECA(fichas == 3, "3 fichas no moedeiro chegam na TV no batimento (o ruido nao conta)");
 
   uint32_t visto = 0;
   // dedo unico

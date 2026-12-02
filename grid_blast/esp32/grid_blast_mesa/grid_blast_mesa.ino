@@ -25,7 +25,7 @@
    Protocolo UDP (bytes; inteiros little-endian):
      TV -> mesa  'P'                                  procura a mesa
      TV -> mesa  'L' brilho R G B x 144               cores dos quadrados
-     mesa -> TV  'H' boot(4) seq(4) sensores(2) varreduras(1) tocados(18)
+     mesa -> TV  'H' boot(4) seq(4) sensores(2) varreduras(1) tocados(18) fichas(4)
      mesa -> TV  'E' boot(4) seq(4) n(1) celula x n   ultimos n toques
    Cada toque recebe um numero (seq) e e reenviado por meio segundo:
    um pacote perdido no Wi-Fi nao perde o toque, e a TV ignora repetidos.
@@ -103,6 +103,16 @@ void escreveLog(const char *fmt, ...) {
 #define PINO_SAIDA_4 32
 #define FONTE_5V_MA 15000  // corrente maxima que a FastLED pode puxar da fonte
 
+// ---- Moedeiro (modo FICHA) ---------------------------------------------------
+// Fio COIN (sinal) do moedeiro no GPIO33; GND do moedeiro no GND comum.
+// Moedeiros tipo CH-926 tem saida "coletor aberto": cada ficha puxa o sinal
+// para o GND por ~20-100 ms. O ESP32 conta esses pulsos e manda o total para
+// a TV em todo batimento; a TV guarda as fichas (mesmo se ela reiniciar).
+// Sem moedeiro: pode deixar o pino solto (o pull-up segura em 1).
+#define PINO_FICHA 33          // -1 = sem moedeiro
+#define PULSOS_POR_FICHA 1     // quantos pulsos o moedeiro da por ficha
+#define FICHA_PULSO_MIN_MS 15  // ignora ruido menor que isso entre pulsos
+
 // ============================== DERIVADOS ====================================
 
 #define N_QUADRADOS (LADO * LADO)
@@ -153,6 +163,9 @@ uint8_t contato[N_QUADRADOS];  // 0 livre, 1 assentando, 2 apertado, 3 absorvido
 uint8_t brilhoLocal[N_QUADRADOS];
 
 uint32_t varreduras = 0, varredurasPorSeg = 0, proxContagemMs = 0;
+volatile uint32_t pulsosFicha = 0;
+volatile uint32_t ultimoPulsoUs = 0;
+uint32_t fichasEnviadas = 0;
 uint32_t ultimoShowMs = 0;
 
 // ============================== PROTOTIPOS ===================================
@@ -355,8 +368,19 @@ void enviarToques() {
   proxReenvioMs = millis() + 50;
 }
 
+// Interrupcao do moedeiro: conta um pulso (com filtro contra ruido)
+void IRAM_ATTR pulsoFicha() {
+  uint32_t agora = micros();
+  if (agora - ultimoPulsoUs >= FICHA_PULSO_MIN_MS * 1000UL) {
+    pulsosFicha++;
+    ultimoPulsoUs = agora;
+  }
+}
+
+uint32_t fichasTotal() { return pulsosFicha / PULSOS_POR_FICHA; }
+
 void enviarBatimento() {
-  uint8_t pkt[30];
+  uint8_t pkt[34];
   pkt[0] = 'H';
   memcpy(pkt + 1, &bootId, 4);
   memcpy(pkt + 5, &seqToque, 4);
@@ -365,6 +389,9 @@ void enviarBatimento() {
   memset(pkt + 12, 0, 18);
   for (uint8_t c = 0; c < N_QUADRADOS; c++)
     if (tocado[c]) pkt[12 + (c >> 3)] |= (1 << (c & 7));
+  uint32_t fichas = fichasTotal();
+  memcpy(pkt + 30, &fichas, 4);
+  fichasEnviadas = fichas;
   enviar(pkt, sizeof(pkt));
   proxBatimentoMs = millis() + 250;
 }
@@ -466,6 +493,8 @@ void comandoSerial() {
       }
     } else if (ch == 'r') {
       iniciarSensores();
+    } else if (ch == 'f') {
+      pulsosFicha += PULSOS_POR_FICHA;  // simula uma ficha (teste sem moedeiro)
     }
   }
 }
@@ -492,6 +521,11 @@ void setup() {
   FastLED.setMaxPowerInVoltsAndMilliamps(5, FONTE_5V_MA);
   FastLED.clear(true);
 
+#if PINO_FICHA >= 0
+  pinMode(PINO_FICHA, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(PINO_FICHA), pulsoFicha, FALLING);
+#endif
+
   Wire.begin(PINO_SDA, PINO_SCL, I2C_HZ);
   iniciarSensores();
   iniciarWifi();
@@ -504,6 +538,10 @@ void loop() {
 
   if (agora - ultimoToqueMs < 500 && (int32_t)(agora - proxReenvioMs) >= 0) enviarToques();
   if ((int32_t)(agora - proxBatimentoMs) >= 0) enviarBatimento();
+  if (fichasTotal() != fichasEnviadas) {  // ficha nova: avisa a TV na hora
+    escreveLog("Ficha! total desde que ligou: %u\n", (unsigned)fichasTotal());
+    enviarBatimento();
+  }
   if ((int32_t)(agora - proxContagemMs) >= 0) {
     varredurasPorSeg = varreduras;
     varreduras = 0;

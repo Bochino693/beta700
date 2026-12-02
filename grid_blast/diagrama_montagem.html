@@ -806,6 +806,7 @@ footer { overflow-wrap: anywhere; font-size: 13px; color: var(--mut); border-top
           <tr><td><span class="fio" style="border-color:var(--wsda)"></span><code>GPIO21</code></td><td>SDA do TCA9548A</td></tr>
           <tr><td><span class="fio" style="border-color:var(--wscl)"></span><code>GPIO22</code></td><td>SCL do TCA9548A</td></tr>
           <tr><td><span class="fio" style="border-color:var(--wdados)"></span><code>GPIO25 26 27 32</code></td><td>entradas 1A, 2A, 3A, 4A do 74AHCT125 (faixas 0 a 3)</td></tr>
+          <tr><td><span class="fio" style="border-color:var(--w33)"></span><code>GPIO33</code></td><td>fio <b>COIN</b> (sinal) do moedeiro — só no modo FICHA</td></tr>
           <tr><td><code>USB‑C</code></td><td>computador, só para gravar o firmware e ver o Monitor Serial</td></tr>
         </tbody></table></div>
     </div>
@@ -822,6 +823,17 @@ footer { overflow-wrap: anywhere; font-size: 13px; color: var(--mut); border-top
         <thead><tr><th>Faixa</th><th>Canal TCA</th><th>0x5A<br>ADDR→GND<br>colunas 0–3</th><th>0x5B<br>ADDR→3V3<br>colunas 4–7</th><th>0x5C<br>ADDR→SDA<br>colunas 8–11</th></tr></thead>
         <tbody><tr><td><b>Faixa 0</b> · fileiras 0–2</td><td><code>SD0/SC0</code></td><td>chip 0</td><td>chip 1</td><td>chip 2</td></tr><tr><td><b>Faixa 1</b> · fileiras 3–5</td><td><code>SD1/SC1</code></td><td>chip 3</td><td>chip 4</td><td>chip 5</td></tr><tr><td><b>Faixa 2</b> · fileiras 6–8</td><td><code>SD2/SC2</code></td><td>chip 6</td><td>chip 7</td><td>chip 8</td></tr><tr><td><b>Faixa 3</b> · fileiras 9–11</td><td><code>SD3/SC3</code></td><td>chip 9</td><td>chip 10</td><td>chip 11</td></tr></tbody></table></div>
       <p>Eletrodos dentro do bloco: <code>E0–E3</code> na fileira de cima do bloco, <code>E4–E7</code> na do meio e <code>E8–E11</code> na de baixo, sempre da coluna menor para a maior.</p>
+    </div>
+    <div class="cartao">
+      <h3>Moedeiro (modo FICHA)</h3>
+      <div class="tabela"><table>
+        <thead><tr><th>Fio do moedeiro</th><th>Vai para</th></tr></thead>
+        <tbody>
+          <tr><td><code>DC +12V</code></td><td>+12 V de uma fonte 12 V · 1 A só do moedeiro</td></tr>
+          <tr><td><code>GND</code></td><td>− da fonte 12 V <b>e</b> GND comum da mesa (ESP32)</td></tr>
+          <tr><td><code>COIN</code></td><td><code>GPIO33</code> do ESP32</td></tr>
+        </tbody></table></div>
+      <p>Moedeiros tipo <b>CH‑926</b> têm saída coletor aberto: cada ficha puxa o COIN para o GND e o ESP32 conta o pulso (pull‑up interno no 3,3 V). Se o seu moedeiro tiver saída de 12 V no COIN, ligue por um optoacoplador <b>PC817</b> (LED do PC817 no COIN com resistor de 1 kΩ; transistor entre GPIO33 e GND). No firmware: <code>PINO_FICHA</code> e <code>PULSOS_POR_FICHA</code>. Para testar sem moedeiro, digite <code>f</code> no Monitor Serial.</p>
     </div>
     <div class="cartao">
       <h3>Fonte e fios</h3>

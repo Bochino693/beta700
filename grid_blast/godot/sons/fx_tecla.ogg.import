@@ -1,0 +1,15 @@
+[remap]
+
+importer="ogg_vorbis"
+type="AudioStreamOGGVorbis"
+path="res://.import/fx_tecla.ogg-bcfe81f5cf21a6c7a4b031d91f22f1de.oggstr"
+
+[deps]
+
+source_file="res://sons/fx_tecla.ogg"
+dest_files=[ "res://.import/fx_tecla.ogg-bcfe81f5cf21a6c7a4b031d91f22f1de.oggstr" ]
+
+[params]
+
+loop=true
+loop_offset=0
