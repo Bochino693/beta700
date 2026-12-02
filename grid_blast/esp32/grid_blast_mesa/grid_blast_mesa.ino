@@ -49,6 +49,19 @@
 #if __has_include(<esp_random.h>)
 #include <esp_random.h>  // esp_random() no pacote esp32 3.x
 #endif
+#include <stdarg.h>
+#include <stdio.h>
+
+// Escreve no Monitor Serial com formato (igual ao printf), sem depender do
+// Serial.printf, que nem toda versao da placa tem.
+void escreveLog(const char *fmt, ...) {
+  char buf[256];
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(buf, sizeof(buf), fmt, ap);
+  va_end(ap);
+  Serial.print(buf);
+}
 
 // ============================== CONFIGURACAO =================================
 
@@ -236,10 +249,10 @@ void iniciarSensores() {
     chipOk[k] = mprIniciar(k);
     if (chipOk[k]) mascaraChips |= (1 << k);
   }
-  Serial.printf("Sensores MPR121 respondendo: %d de %d\n", __builtin_popcount(mascaraChips), NUM_CHIPS);
+  escreveLog("Sensores MPR121 respondendo: %d de %d\n", __builtin_popcount(mascaraChips), NUM_CHIPS);
   for (uint8_t k = 0; k < NUM_CHIPS; k++)
     if (!chipOk[k])
-      Serial.printf("  FALTA o chip %d (canal %d do mux, endereco 0x%02X) = fileiras %d-%d, colunas %d-%d\n", k,
+      escreveLog("  FALTA o chip %d (canal %d do mux, endereco 0x%02X) = fileiras %d-%d, colunas %d-%d\n", k,
                     canalDoChip(k), enderecoDoChip(k), (k / CHIPS_POR_FAIXA) * 3, (k / CHIPS_POR_FAIXA) * 3 + 2,
                     (k % CHIPS_POR_FAIXA) * 4, (k % CHIPS_POR_FAIXA) * 4 + 3);
 }
@@ -254,7 +267,7 @@ void varrer() {
       if (!mprLe(a, MPR_STATUS, s, 2) || (s[1] & 0x80)) {  // sem resposta ou sobrecorrente
         chipOk[k] = false;
         mascaraChips &= ~(1 << k);
-        Serial.printf("Chip %d parou de responder\n", k);
+        escreveLog("Chip %d parou de responder\n", k);
       } else {
         estado = (s[0] | (s[1] << 8)) & 0x0FFF;
         if (estado) {  // so le a forca quando ha toque (economiza o I2C)
@@ -318,7 +331,7 @@ void registrarToque(uint8_t cel) {
   ultimoToqueMs = millis();
   brilhoLocal[cel] = 255;
   enviarToques();
-  Serial.printf("toque x=%d y=%d forca=%d\n", cel % LADO, cel / LADO, forca[cel]);
+  escreveLog("toque x=%d y=%d forca=%d\n", cel % LADO, cel / LADO, forca[cel]);
 }
 
 // ============================== REDE =========================================
@@ -366,7 +379,7 @@ void lerUdp() {
     ipTV = udp.remoteIP();
     portaTV = udp.remotePort();
     temTV = true;
-    if (primeiro) Serial.printf("TV conectada: %s:%d\n", ipTV.toString().c_str(), portaTV);
+    if (primeiro) escreveLog("TV conectada: %s:%d\n", ipTV.toString().c_str(), portaTV);
     if (buf[0] == 'L' && n >= TAM_QUADRO) {
       brilhoTV = buf[1];
       for (uint8_t i = 0; i < N_QUADRADOS; i++)
@@ -383,12 +396,12 @@ void iniciarWifi() {
 #if WIFI_CRIA_REDE
   WiFi.mode(WIFI_AP);
   WiFi.softAP(WIFI_NOME, WIFI_SENHA, WIFI_CANAL, 0, 2);
-  Serial.printf("Rede Wi-Fi \"%s\" criada. IP da mesa: %s\n", WIFI_NOME, WiFi.softAPIP().toString().c_str());
+  escreveLog("Rede Wi-Fi \"%s\" criada. IP da mesa: %s\n", WIFI_NOME, WiFi.softAPIP().toString().c_str());
 #else
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // sem economia de energia: menos atraso no toque
   WiFi.begin(WIFI_NOME, WIFI_SENHA);
-  Serial.printf("Entrando na rede \"%s\"...\n", WIFI_NOME);
+  escreveLog("Entrando na rede \"%s\"...\n", WIFI_NOME);
 #endif
   udp.begin(PORTA_UDP);
 }
@@ -440,14 +453,14 @@ void comandoSerial() {
   while (Serial.available()) {
     char ch = Serial.read();
     if (ch == 'i') {
-      Serial.printf("sensores %d/%d | varreduras/s %u | toques %u | TV %s\n", __builtin_popcount(mascaraChips),
+      escreveLog("sensores %d/%d | varreduras/s %u | toques %u | TV %s\n", __builtin_popcount(mascaraChips),
                     NUM_CHIPS, (unsigned)varredurasPorSeg, (unsigned)seqToque,
                     temTV ? ipTV.toString().c_str() : "nao conectada");
     } else if (ch == 'd') {
       for (uint8_t y = 0; y < LADO; y++) {
         for (uint8_t x = 0; x < LADO; x++) {
           uint8_t c = y * LADO + x;
-          Serial.printf(tocado[c] ? "[%3d]" : " %3d ", tocado[c] ? forca[c] : 0);
+          escreveLog(tocado[c] ? "[%3d]" : " %3d ", tocado[c] ? forca[c] : 0);
         }
         Serial.println();
       }
@@ -502,7 +515,7 @@ void loop() {
       if (!chipOk[k] && mprIniciar(k)) {
         chipOk[k] = true;
         mascaraChips |= (1 << k);
-        Serial.printf("Chip %d voltou\n", k);
+        escreveLog("Chip %d voltou\n", k);
       }
     }
   }
