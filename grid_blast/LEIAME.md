@@ -26,6 +26,7 @@ Mesa arcade 12 × 12 com toque capacitivo para 1, 2 ou 4 jogadores. O **jogo rod
 | `esp32/teste_pc/` | roda o firmware no PC, com sensores simulados, para testar sem hardware |
 | `diagrama_montagem.html` | diagrama de fiação da mesa (abra no navegador) |
 | `video_montagem.mp4` | vídeo de 1 min e meio: cada camada da mesa no seu lugar e a lógica do toque até os LEDs (gerado por `arte_fonte/gerar_video_montagem.py`) |
+| `video_fita_de_cobre.mp4` | vídeo de 1 min e meio só do sensor: onde fica o anel de cobre, o corte da mesa, a ligação dos 12 anéis na MPR121, como o quadrado acende e a distribuição na mesa (gerado por `arte_fonte/gerar_video_cobre.py`) |
 
 ---
 
