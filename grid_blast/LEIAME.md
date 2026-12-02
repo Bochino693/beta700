@@ -35,20 +35,22 @@ Mesa arcade 12 × 12 com toque capacitivo para 1, 2 ou 4 jogadores. O **jogo rod
 
 **Entrada:** depois do primeiro toque, a mesa acende **4 pontos**, um na posição de cada jogador (P1 e P2 no lado de cima, P3 e P4 no de baixo). Cada um bate no **seu** ponto para entrar: **um toque, um jogador**. Quem entrou fica com o ponto aceso e aparece **PRONTO!** na TV. A partida começa 10 s depois do primeiro (cada novo jogador dá mais tempo), ou na hora se os 4 entrarem.
 
-**Áreas:** quem está sozinho no seu lado da mesa fica com a **metade inteira** daquele lado; dois no mesmo lado dividem a metade em dois quadrantes 6 × 6.
+**Áreas:** cada jogador joga **sempre no seu quadrante 6 × 6** (P1 cima-esquerda, P2 cima-direita, P3 baixo-esquerda, P4 baixo-direita). Quadrante sem jogador fica **desativado**: apagado na mesa, sem toque e com o selo **DESATIVADO** na TV. Ninguém ganha área a mais.
 
-**Fases** (os pontos somam de uma fase para a outra):
+**Antes de cada fase** (inclusive a primeira): a TV mostra **"FASE N DE 4"**, o nome e a dica da fase, e depois **3, 2, 1** em número grande; na mesa aparece o número da fase e depois o 3, 2, 1 na área de cada jogador.
+
+**Fases** (os pontos somam de uma fase para a outra; em todas você bate nas **luzes da sua cor**, e o que muda é o vermelho que atrapalha):
 
 | Fase | Mecânica |
 |------|----------|
-| 1 **CAÇA-LUZES** | luzes da sua cor acendem na sua área; bata antes que apaguem. Quanto mais rápido, mais pontos; combo ×2 e ×3; a dourada vale 300 |
-| 2 **CHUVA** | gotas correm do meio da mesa para a sua borda; bata antes que cheguem. A dourada vale mais; deixar passar tira 30 |
-| 3 **PINTA TERRITÓRIO** | pinte a sua área; os quadrados vão apagando (piscam antes) e um toque salva |
-| 4 **FRENESI** | caça-luzes muito rápido, com muita dourada… e muito vermelho |
+| 1 **CAÇA-LUZES** | quadrados vermelhos aparecem soltos na sua área; bater neles tira 100. Quanto mais rápido você bate na luz, mais pontos; combo ×2 e ×3; a dourada vale 300 |
+| 2 **FAIXA VERMELHA** | uma faixa vermelha **varre a sua área de ponta a ponta** (deitada e em pé, cada vez mais rápida). Ela **apaga as luzes** por onde passa e tira 100 de quem **bater nela ou estiver com a mão no caminho** quando ela passar |
+| 3 **QUADRADO GIRANDO** | um **bloco vermelho 2 × 2 roda pela borda** da sua área e **come as suas luzes**; na metade da fase entra um segundo bloco. Encostar no bloco (ou deixar a mão onde ele chega) tira 100 |
+| 4 **FRENESI** | luzes muito rápidas e muita dourada, com o bloco girando e vermelhos soltos; o vermelho tira 200 |
 
-**Vermelho atrapalha em todas as fases:** quadrados vermelhos aparecem na sua área; bater neles **tira pontos** (−100, −200 no frenesi) e, no Pinta Território, ainda apaga uma cruz da sua pintura.
+A "mão no caminho" usa o estado dos sensores que a mesa manda 4 vezes por segundo: cada passada da faixa tira pontos uma vez só. No fim, a **cor de quem venceu toma a mesa inteira**, com fogos.
 
-Entre as fases aparece **"FASE 2 · CHUVA"** na TV e o número da fase na área de cada jogador. No fim, a **cor de quem venceu toma a mesa inteira**, com fogos.
+**Sons:** efeitos macios (sino, marimba) e trilha calma; nenhum som fica repetindo sozinho. Os volumes ficam no topo do `main.gd` (`VOLUME_MUSICA_DB`, `VOLUME_EFEITOS_DB`, `MUSICA_LIGADA`).
 
 ### O que aparece na TV
 

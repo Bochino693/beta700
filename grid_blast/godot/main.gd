@@ -2,7 +2,9 @@ extends Node2D
 ## GRID BLAST - jogo principal (Godot 3.6, renderizador GLES2).
 ##
 ## Fluxo: vitrine -> ENTRADA (cada jogador bate no ponto aceso da sua posicao:
-## um toque, um jogador) -> 3-2-1 -> partida em 4 FASES -> resultado.
+## um toque, um jogador) -> partida em 4 FASES (antes de cada uma: nome da
+## fase e 3, 2, 1) -> resultado. Cada jogador joga no seu quadrante; quadrante
+## sem jogador fica desativado.
 ##
 ## A TV e desenhada em camadas (nos filhos deste no):
 ##   fundo (imagem pronta) -> paineis/textos/logos -> mesa 3D -> brilhos
@@ -22,8 +24,8 @@ const Som = preload("res://som.gd")
 # ============================== AJUSTES =======================================
 ## Como a mesa aparece na TV (veja espelho.gd). 1 = torre do lado da coluna 0.
 const GIRO_ESPELHO := 1
-const VOLUME_MUSICA_DB := -10.0
-const VOLUME_EFEITOS_DB := -2.0
+const VOLUME_MUSICA_DB := -15.0
+const VOLUME_EFEITOS_DB := -4.0
 const MUSICA_LIGADA := true
 const PONTOS_POR_TICKET := 500
 const ESPERA_ENTRADA := 10.0    # segundos para entrar depois do primeiro jogador
@@ -40,7 +42,7 @@ const LETRAS := {"G": [7, 4, 5, 5, 7], "R": [6, 5, 6, 5, 5], "I": [7, 2, 2, 2, 7
 	" ": [0, 0, 0, 0, 0]}
 const PALETA := [Color("#22E1FF"), Color("#2F8BFF"), Color("#8B5CFF"), Color("#FF3EA5")]
 
-enum { ATRACAO, ENTRADA, CONTAGEM, JOGO, FIM }
+enum { ATRACAO, ENTRADA, CONTAGEM, JOGO, FIM }   # CONTAGEM nao e mais usada (o 3-2-1 e de cada fase)
 
 var mesa
 var arte
@@ -161,6 +163,8 @@ func _process(delta: float) -> void:
 	mesa.atualizar()
 	for c in mesa.pegar_toques():
 		_tocar(c)
+	if partida != null:
+		partida.pressionados = mesa.tocados
 	_atualizar_estado(delta)
 	_pintar_mesa(delta)
 	if partida != null:
@@ -179,8 +183,6 @@ func _mudar(e: int) -> void:
 	estado = e
 	t_estado = 0.0
 	_t_trans0 = t
-	if t > 0.5:
-		som.tocar("whoosh", 1.0, -6.0)
 	match e:
 		ATRACAO:
 			partida = null
@@ -191,18 +193,16 @@ func _mudar(e: int) -> void:
 			t_entrou = [-9.0, -9.0, -9.0, -9.0]
 			espera = 0.0
 			som.musica("vitrine")
-		CONTAGEM:
+		JOGO:
 			var lista = []
 			for p in 4:
 				if entrou[p]:
 					lista.append(p)
 			partida = Jogos.Partida.new(lista)
+			partida.pressionados = mesa.tocados
 			_ultimo_bip = -1
 			_preparar_partida()
-			som.musica("", 0.6)
-		JOGO:
-			_ultimo_bip = -1
-			som.musica("jogo", 0.3)
+			som.musica("jogo", 0.8)
 		FIM:
 			som.musica("", 0.4)
 			som.tocar("fim")
@@ -228,7 +228,6 @@ func _tocar(c: int) -> void:
 		_ondas_menu.append({"c": c, "t0": t, "cor": Color(1, 1, 1)})
 	match estado:
 		ATRACAO:
-			som.tocar("selecionar")
 			_mudar(ENTRADA)
 			_entrar(Jogos.entrada_em(c))
 		ENTRADA:
@@ -239,7 +238,6 @@ func _tocar(c: int) -> void:
 			_faiscas(espelho.tela_da_celula(c), Color(1, 1, 1), 5, 240.0, 24.0)
 		FIM:
 			if t_estado > 3.0:
-				som.tocar("selecionar")
 				_mudar(ENTRADA)
 				_entrar(Jogos.entrada_em(c))
 
@@ -276,25 +274,17 @@ func _atualizar_estado(delta: float) -> void:
 				if int(ceil(espera)) != int(ceil(antes)) and espera > 0.0 and espera <= 3.0:
 					som.tocar("bip")
 				if espera <= 0.0:
-					_mudar(CONTAGEM)
+					_mudar(JOGO)
 			elif t_estado > 25.0:
 				_mudar(ATRACAO)
-		CONTAGEM:
-			var s = int(t_estado)
-			if s != _ultimo_bip and s < 3:
-				_ultimo_bip = s
-				som.tocar("bip")
-			if t_estado >= 3.0:
-				som.tocar("vai")
-				_mudar(JOGO)
 		JOGO:
 			partida.atualizar(delta)
 			if partida.intervalo <= 0.0 and partida.fase == partida.total_fases() - 1:
 				var resta = int(ceil(partida.resta_fase()))
-				if resta <= 10 and resta != _ultimo_bip and resta > 0:
+				if resta <= 5 and resta != _ultimo_bip and resta > 0:
 					_ultimo_bip = resta
 					som.tocar("bip_alto" if resta <= 3 else "tique")
-				som.ritmo(1.06 if resta <= 10 else 1.0)
+				som.ritmo(1.04 if resta <= 10 else 1.0)
 			if partida.terminou:
 				_mudar(FIM)
 		FIM:
@@ -365,8 +355,6 @@ func _evento(e: Dictionary) -> void:
 					_seq[p] = 1
 				_t_ultimo_ponto[p] = t
 				_melhor_seq[p] = int(max(_melhor_seq[p], _seq[p]))
-				if _seq[p] >= 5 and _seq[p] % 5 == 0:
-					som.tocar("combo", 1.0 + 0.05 * min(_seq[p] / 5, 8), -4.0)
 			else:
 				_popup(pos, "%d" % v, Arte.PERIGO, 44)
 				_seq[p] = 0
@@ -395,8 +383,6 @@ func _pintar_mesa(delta: float) -> void:
 			_pintar_vitrine(cores)
 		ENTRADA:
 			_pintar_entrada(cores)
-		CONTAGEM:
-			_pintar_contagem(cores)
 		JOGO:
 			partida.pintar(cores)
 		FIM:
@@ -539,23 +525,6 @@ func _pintar_entrada(cores: Array) -> void:
 				cores[cel] = Jogos.escala(k, 0.35 + 0.65 * (0.5 + 0.5 * sin(t * 5.0 + p)))
 
 
-func _pintar_contagem(cores: Array) -> void:
-	var f = fmod(t_estado, 1.0)
-	for c in N:
-		var p: int = partida.mapa[c]
-		if p < 0:
-			cores[c] = Color(0, 0, 0)
-			continue
-		var b = Jogos.borda_do_jogador(p)
-		var dist = abs(float(c / LADO - b)) / 5.0
-		var cheio = 1.0 if dist <= f * 1.4 else 0.0
-		cores[c] = Jogos.escala(Jogos.CORES_JOG[p], 0.1 + 0.16 * cheio)
-	var d = int(clamp(3 - int(t_estado), 1, 3))
-	if partida.fase_atual != null:
-		for p in partida.ativos:
-			partida.fase_atual._digito_na_zona(cores, d, p, Color(1, 1, 1))
-
-
 ## fim: a cor de quem venceu toma a mesa inteira, com fogos
 func _pintar_fim(cores: Array, delta: float) -> void:
 	var k: Color = Color(1, 1, 1) if empate else Jogos.CORES_JOG[ranking[0]]
@@ -598,8 +567,6 @@ func _atualizar_visual(delta: float) -> void:
 			alvo = [Vector2(1340, 600 + 8.0 * sin(t * 0.9)), 820.0, 600.0, 520.0, 1.0]
 		ENTRADA:
 			alvo = [Vector2(960, 770), 760.0, 560.0, 400.0, 1.0]
-		CONTAGEM:
-			alvo = [Vector2(960, 640), 960.0, 700.0, 560.0, 1.0]
 		JOGO:
 			alvo = [Vector2(960, 770), 760.0, 560.0, 400.0, 1.0]
 		_:
@@ -657,8 +624,6 @@ func _d_ui() -> void:
 			_ui_atracao()
 		ENTRADA:
 			_ui_entrada()
-		CONTAGEM:
-			_ui_contagem()
 		JOGO:
 			_ui_jogo()
 		FIM:
@@ -705,8 +670,6 @@ func _d_frente() -> void:
 	match estado:
 		ENTRADA:
 			_frente_entrada()
-		CONTAGEM:
-			_frente_contagem()
 		JOGO:
 			_frente_jogo()
 		FIM:
@@ -948,30 +911,16 @@ func _frente_entrada() -> void:
 			Arte.FUNDO if entrou[p] else k, "titulo", 0)
 
 
-# ---- 3, 2, 1 --------------------------------------------------------------------------
-
-func _ui_contagem() -> void:
-	var ci = c_ui
-	var a = Arte.sai(t_estado / 0.4)
-	arte.neon(ci, "titulo", Vector2(W * 0.5, 196), "PREPARE-SE!", 70, Arte.com_alfa(Arte.TEXTO, a), Arte.com_alfa(Arte.ROSA, a), 0, 0.8)
-	arte.chip(ci, Vector2(W * 0.5, 226), "FASE 1 · %s" % Jogos.FASES[0]["nome"], 16, Color(1, 1, 1, 0.08 * a),
-		Arte.com_alfa(Arte.TEXTO2, a), "rotulo", 0)
-
-
-func _frente_contagem() -> void:
-	var ci = c_frente
-	for p in partida.ativos:
-		var centro = _centro_zona_tela(p)
-		var k: Color = Jogos.CORES_JOG[p]
-		var r: Rect2 = arte.chip(ci, centro + Vector2(0, -26), "P%d" % (p + 1), 20, k, Arte.FUNDO, "titulo", 0)
-		ci.draw_arc(r.position + r.size * 0.5, r.size.x * 0.75 + 8.0 * sin(t * 6.0), 0, TAU, 40, Arte.com_alfa(k, 0.5), 3.0, true)
-	var d = int(clamp(3 - int(t_estado), 1, 3))
-	var f = fmod(t_estado, 1.0)
-	var esc = 1.25 - 0.25 * Arte.sai(f / 0.25)
-	var a = 1.0 - Arte.sai((f - 0.85) / 0.15)
-	var centro_tela = Vector2(W * 0.5, 650)
-	arte.anel(ci, centro_tela, 190, 10, 1.0 - f, Arte.com_alfa(Arte.ROSA, 0.9 * a), Color(1, 1, 1, 0.08 * a))
-	arte.txt_escala(ci, "titulo", centro_tela, str(d), 240, Color(1, 1, 1, a), esc, Arte.com_alfa(Arte.ROSA, a))
+## quadrante sem jogador: selo "DESATIVADO" em cima dele na mesa 3D
+func _selos_desativados() -> void:
+	if partida == null or partida.ativos.size() >= 4:
+		return
+	for q in 4:
+		if partida.ativos.has(q):
+			continue
+		var centro = Vector2((q % 2) * 6 + 3.0, (q / 2) * 6 + 3.0) / LADO
+		var pos: Vector2 = espelho.tela_de_mesa(centro)
+		arte.chip(c_frente, pos, "DESATIVADO", 14, Color(0.03, 0.04, 0.08, 0.85), Arte.TEXTO3, "rotulo", 0)
 
 
 func _centro_zona_tela(p: int) -> Vector2:
@@ -1015,18 +964,31 @@ func _ui_jogo() -> void:
 
 func _frente_jogo() -> void:
 	var ci = c_frente
-	# intervalo entre fases: "FASE 2 · CHUVA"
+	_selos_desativados()
+	# antes de cada fase: nome e dica da fase, depois 3, 2, 1
 	if partida.intervalo > 0.0:
 		var e: float = Jogos.INTERVALO - partida.intervalo
-		var a = Arte.sai(e / 0.3) * (1.0 - Arte.sai((e - (Jogos.INTERVALO - 0.3)) / 0.3))
+		var a = Arte.sai(e / 0.3) * (1.0 - Arte.sai((e - (Jogos.INTERVALO - 0.25)) / 0.25))
 		var esc = 1.3 - 0.3 * Arte.sai_volta(e / 0.4)
-		var r = Rect2(260, 560, 1400, 300)
+		var r = Rect2(260, 520, 1400, 420)
 		arte.caixa(ci, r, Color(0.04, 0.06, 0.12, 0.94 * a), 34, 2, Arte.com_alfa(Arte.CIANO, 0.5 * a), 30, Arte.com_alfa(Arte.CIANO, 0.25 * a))
-		arte.txt(ci, "rotulo", Vector2(960, 616), "FASE %d DE %d" % [partida.fase + 1, partida.total_fases()], 22,
+		arte.txt(ci, "rotulo", Vector2(960, 576), "FASE %d DE %d" % [partida.fase + 1, partida.total_fases()], 22,
 			Arte.com_alfa(Arte.CIANO, a), 0)
-		arte.txt_escala(ci, "titulo", Vector2(960, 700), partida.nome_fase(), 76, Arte.com_alfa(Arte.TEXTO, a), esc,
+		arte.txt_escala(ci, "titulo", Vector2(960, 656), partida.nome_fase(), 72, Arte.com_alfa(Arte.TEXTO, a), esc,
 			Arte.com_alfa(Arte.CIANO, a))
-		arte.txt(ci, "texto", Vector2(960, 800), partida.dica(), 26, Arte.com_alfa(Arte.TEXTO2, a), 0)
+		arte.txt(ci, "texto", Vector2(960, 742), partida.dica(), 26, Arte.com_alfa(Arte.TEXTO2, a), 0)
+		var centro = Vector2(960, 848)
+		if partida.em_contagem():
+			var n: int = partida.numero_contagem()
+			var f = fmod(partida.intervalo, 1.0)
+			var bate = 1.0 + 0.35 * Arte.sai(clamp((f - 0.75) / 0.25, 0.0, 1.0))
+			arte.anel(ci, centro, 62, 8, f, Arte.com_alfa(Arte.ROSA, a), Color(1, 1, 1, 0.08 * a))
+			arte.txt_escala(ci, "numero", centro + Vector2(0, -4), str(n), 74, Arte.com_alfa(Color(1, 1, 1), a), bate,
+				Arte.com_alfa(Arte.ROSA, a))
+		else:
+			var ap = 1.0 - (partida.intervalo - Jogos.CONTA) / Jogos.APRESENTA
+			arte.chip(ci, centro, "PREPARE-SE", 18, Color(1, 1, 1, 0.08 * a), Arte.com_alfa(Arte.TEXTO2, a), "rotulo", 0)
+			arte.barra(ci, Rect2(centro.x - 150, centro.y + 40, 300, 6), clamp(ap, 0.0, 1.0), Arte.com_alfa(Arte.CIANO, a))
 		return
 	var resta: float = partida.resta_fase()
 	if partida.fase == partida.total_fases() - 1 and resta <= 5.0 and resta > 0.0:
@@ -1192,7 +1154,7 @@ func _rodape() -> void:
 				algum = algum or entrou[p]
 			if not algum:
 				dica = "Volta para o início em %ds" % int(ceil(25.0 - t_estado))
-		CONTAGEM, JOGO:
+		JOGO:
 			dica = partida.dica()
 	if dica != "":
 		arte.txt_meio(ci, "texto", Vector2(80, y), dica, 22, Arte.TEXTO3, -1)

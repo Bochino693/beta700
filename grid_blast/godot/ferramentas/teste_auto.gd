@@ -104,21 +104,24 @@ func _process(delta: float) -> void:
 						quem.append(p)
 				checar(quem == cen, "entraram exatamente os jogadores que bateram: %s" % str(quem))
 				m.espera = min(m.espera, 0.6)
-		Main.CONTAGEM:
-			_capturar("3_contagem", 1.2)
+		Main.JOGO:
+			var pt = m.partida
 			if not feito.has("ok"):
 				feito["ok"] = true
-				m.partida.fator_duracao = 0.4
-				m.partida.fase_atual.duracao *= 0.4
+				pt.fator_duracao = 0.4
+				pt.fase_atual.duracao *= 0.4
 				for p in 4:
 					prox[p] = 0.0
-		Main.JOGO:
+				checar(pt.intervalo > 5.0 and pt.fase == 0, "a fase 1 tambem tem apresentacao e 3, 2, 1")
 			_robos(delta)
-			var pt = m.partida
+			if pt.fase == 0 and pt.em_contagem() and pt.numero_contagem() == 2:
+				_capturar("3_contagem", 0.0)
 			if pt.intervalo <= 0.0 and pt.fase_atual.t > pt.fase_atual.duracao * 0.6:
 				_capturar("4_fase%d_%dp" % [pt.fase + 1, cen.size()], 0.0)
-			if pt.intervalo > 0.8 and pt.intervalo < 1.8 and pt.fase == 1:
+			if pt.fase == 1 and pt.intervalo > Jogos.CONTA + 0.6:
 				_capturar("5_intervalo", 0.0)
+			if pt.fase == 1 and pt.em_contagem():
+				_capturar("5b_contagem_fase2", 0.0)
 		Main.FIM:
 			_capturar("6_fim_%dp" % cen.size(), 3.3)
 			if not feito.has("conferiu"):
@@ -149,7 +152,7 @@ func _process(delta: float) -> void:
 					m._mudar(Main.ATRACAO)
 
 
-func _robos(delta: float) -> void:
+func _robos(_delta: float) -> void:
 	var pt = m.partida
 	if pt.intervalo > 0.0 or pt.fase_atual == null:
 		for p in 4:
@@ -161,37 +164,20 @@ func _robos(delta: float) -> void:
 		if tj < prox[p]:
 			continue
 		# de vez em quando o robo erra e bate no vermelho
-		if randf() < 0.04 and not f.vermelhos.empty():
+		if randf() < 0.04:
+			var erros: Array = f.celulas_obstaculo(p)
 			for v in f.vermelhos:
 				if int(v["p"]) == p:
-					prox[p] = tj + 0.3
-					toque(int(v["c"]))
-					return
-		if f is Jogos.CacaLuzes:
-			for l in f.luzes:
-				if int(l["p"]) == p:
-					prox[p] = tj + rand_range(0.15, 0.35)
-					toque(int(l["c"]))
-					break
-		elif f is Jogos.Chuva:
-			for g in f.gotas:
-				if int(g["p"]) == p and int(g["tipo"]) != 2 and randf() < delta * 6.0:
-					prox[p] = tj + 0.15
-					toque(int(clamp(floor(float(g["y"])), 0, LADO - 1)) * LADO + int(g["x"]))
-					break
-		elif f is Jogos.Territorio:
-			prox[p] = tj + rand_range(0.18, 0.4)
-			var alvos = []
-			for c in f.zona[p]:
-				if f.dono_cor[c] != p or f.apagando[c] > 0.0:
-					var vermelho = false
-					for v in f.vermelhos:
-						if int(v["c"]) == c:
-							vermelho = true
-					if not vermelho:
-						alvos.append(c)
-			if not alvos.empty():
-				toque(alvos[randi() % alvos.size()])
+					erros.append(int(v["c"]))
+			if not erros.empty():
+				prox[p] = tj + 0.3
+				toque(erros[randi() % erros.size()])
+				return
+		for l in f.luzes:
+			if int(l["p"]) == p:
+				prox[p] = tj + rand_range(0.15, 0.35)
+				toque(int(l["c"]))
+				break
 
 
 func _observar(delta: float) -> void:
@@ -200,7 +186,7 @@ func _observar(delta: float) -> void:
 		ultimo_estado = m.estado
 		print("   estado: ", ["VITRINE", "ENTRADA", "CONTAGEM", "JOGO", "FIM"][m.estado],
 			"  (mesa conectada: %s)" % m.mesa.conectada())
-		if m.estado == Main.CONTAGEM:
+		if m.estado == Main.JOGO:
 			m.partida.fator_duracao = 0.25
 			m.partida.fase_atual.duracao *= 0.25
 		if m.estado == Main.FIM:
@@ -258,12 +244,92 @@ func _teste_protocolo() -> void:
 	mesa.ip_mesa = "192.168.4.1"
 	# mapa das areas
 	var mapa: Array = Jogos.montar_mapa([2])
-	checar(mapa[11 * LADO] == 2 and mapa[6 * LADO + 11] == 2 and mapa[0] == -1, "1 jogador embaixo: metade de baixo inteira")
+	checar(mapa[11 * LADO] == 2 and mapa[6 * LADO + 5] == 2 and mapa[6 * LADO + 11] == -1 and mapa[0] == -1,
+		"1 jogador: so o quadrante dele")
 	mapa = Jogos.montar_mapa([0, 1, 3])
-	checar(mapa[0] == 0 and mapa[11] == 1 and mapa[11 * LADO] == 3 and mapa[11 * LADO + 11] == 3,
-		"P1+P2 em cima dividem; P4 sozinho embaixo fica com a metade toda")
+	checar(mapa[0] == 0 and mapa[11] == 1 and mapa[11 * LADO + 11] == 3 and mapa[11 * LADO] == -1 and mapa[6 * LADO + 5] == -1,
+		"3 jogadores: cada um no seu quadrante, o quarto fica desativado")
+	var conta = [0, 0, 0, 0, 0]
+	for c in N:
+		conta[mapa[c] + 1] += 1
+	checar(conta == [36, 36, 36, 0, 36], "cada area tem 36 quadrados (6 x 6)")
+	_teste_mecanicas()
 	checar(Jogos.entrada_em(Jogos.celulas_entrada(3)[0]) == 3 and Jogos.entrada_em(5 * LADO + 5) == -1,
 		"pontos de entrada reconhecidos")
+
+
+## Faixa vermelha e bloco girando, conferidos passo a passo
+func _teste_mecanicas() -> void:
+	print("=== mecanicas do vermelho ===")
+	var pt = Jogos.Partida.new([0, 2])
+	checar(pt.intervalo == Jogos.INTERVALO, "toda fase comeca com apresentacao + 3, 2, 1")
+	# FAIXA
+	var fx = Jogos.Faixa.new(pt)
+	fx.duracao = 20.0
+	for k in 60:
+		fx.atualizar(0.05)
+	var faixa: Array = fx.celulas_obstaculo(0)
+	checar(faixa.size() == 6, "a faixa cobre uma linha inteira da area (6 quadrados): %d" % faixa.size())
+	var fora = true
+	for c in faixa:
+		fora = fora and Jogos.quadrante(c) == 0
+	checar(fora, "a faixa fica so dentro da area do jogador")
+	var v0 = pt.vermelhos[0]
+	fx.tocar(faixa[0])
+	checar(pt.vermelhos[0] == v0 + 1, "bater na faixa tira pontos")
+	# mao parada no caminho da faixa
+	var alvo = -1
+	for k in 200:
+		fx.atualizar(0.02)
+		var cs: Array = fx.celulas_obstaculo(2)
+		if not cs.empty():
+			var f2: Dictionary = fx.faixas[2]
+			var ix = fx.indice(2) + int(f2["dir"])
+			for c in fx.zona[2]:
+				if fx.cobre(2, c, ix):
+					alvo = c
+					break
+			if alvo >= 0:
+				break
+	checar(alvo >= 0, "achou um quadrado no caminho da faixa")
+	if alvo >= 0:
+		pt.pressionados[alvo] = 1
+		var v2 = pt.vermelhos[2]
+		for k in 40:
+			fx.atualizar(0.02)
+		checar(pt.vermelhos[2] == v2 + 1, "mao parada no caminho da faixa leva vermelho (uma vez so)")
+		pt.pressionados[alvo] = 0
+	# luz apagada pela faixa
+	fx.luzes = []
+	var idx = fx.indice(0)
+	var luz_cel = -1
+	if idx >= 0:
+		var prox_i = idx + int(fx.faixas[0]["dir"])
+		for c in fx.zona[0]:
+			if fx.cobre(0, c, prox_i):
+				luz_cel = c
+				break
+	if luz_cel >= 0:
+		fx.luzes.append({"c": luz_cel, "p": 0, "vida": 5.0, "total": 5.0, "tipo": 0})
+		for k in 30:
+			fx.atualizar(0.02)
+		checar(fx.luzes.empty() or int(fx.luzes[0]["c"]) != luz_cel, "a faixa apaga a luz por onde passa")
+	# BLOCO GIRANDO
+	var gi = Jogos.Girando.new(pt, false)
+	gi.duracao = 20.0
+	var cs0: Array = gi.celulas_obstaculo(0)
+	checar(cs0.size() == 4, "o bloco vermelho tem 2 x 2 quadrados")
+	var antes = str(cs0)
+	for k in 30:
+		gi.atualizar(0.03)
+	checar(str(gi.celulas_obstaculo(0)) != antes, "o bloco anda pela borda da area")
+	var v3 = pt.vermelhos[0]
+	gi.tocar(gi.celulas_obstaculo(0)[0])
+	checar(pt.vermelhos[0] == v3 + 1, "bater no bloco tira pontos")
+	gi.t = 12.0
+	gi.atualizar(0.01)
+	checar(gi.celulas_obstaculo(0).size() == 8, "na segunda metade entra o segundo bloco")
+	checar(gi.celulas_obstaculo(1).empty(), "quadrante desativado nao tem bloco")
 
 
 ## (PoolByteArray e copiado ao passar: por isso devolve o pacote)

@@ -2,7 +2,7 @@
 
 Mesa arcade de **144 quadrados de luz** (12 × 12) com toque capacitivo, para até 4 jogadores. O jogo e o placar rodam em **Godot** numa TV Box Android, na TV da torre. Um **ESP32** na mesa lê os sensores e acende os 576 LEDs, e conversa com a TV Box por Wi‑Fi.
 
-Partida em 4 fases: **CAÇA-LUZES**, **CHUVA**, **PINTA TERRITÓRIO** e **FRENESI**, com o vermelho tirando pontos. Cada jogador entra batendo no ponto da sua posição na mesa.
+Partida em 4 fases: **CAÇA-LUZES**, **FAIXA VERMELHA**, **QUADRADO GIRANDO** e **FRENESI**, com o vermelho tirando pontos e 3, 2, 1 antes de cada fase. Cada jogador entra batendo no ponto da sua posição na mesa.
 
 | Pasta | Conteúdo |
 |-------|----------|
