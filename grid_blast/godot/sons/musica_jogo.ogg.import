@@ -1,19 +1,15 @@
 [remap]
 
-importer="oggvorbisstr"
-type="AudioStreamOggVorbis"
-uid="uid://dmcjf06kjc7jl"
-path="res://.godot/imported/musica_jogo.ogg-a72cf4008455f7a792d804a7c734817a.oggvorbisstr"
+importer="ogg_vorbis"
+type="AudioStreamOGGVorbis"
+path="res://.import/musica_jogo.ogg-a72cf4008455f7a792d804a7c734817a.oggstr"
 
 [deps]
 
 source_file="res://sons/musica_jogo.ogg"
-dest_files=["res://.godot/imported/musica_jogo.ogg-a72cf4008455f7a792d804a7c734817a.oggvorbisstr"]
+dest_files=[ "res://.import/musica_jogo.ogg-a72cf4008455f7a792d804a7c734817a.oggstr" ]
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
-bpm=0
-beat_count=0
-bar_beats=4
