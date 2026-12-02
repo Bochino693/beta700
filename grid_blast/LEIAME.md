@@ -25,6 +25,7 @@ Mesa arcade 12 × 12 com toque capacitivo para 1, 2 ou 4 jogadores. O **jogo rod
 | `esp32/grid_blast_mesa/` | firmware da mesa (Arduino IDE) — **o único firmware do projeto** |
 | `esp32/teste_pc/` | roda o firmware no PC, com sensores simulados, para testar sem hardware |
 | `diagrama_montagem.html` | diagrama de fiação da mesa (abra no navegador) |
+| `video_montagem.mp4` | vídeo de 1 min e meio: cada camada da mesa no seu lugar e a lógica do toque até os LEDs (gerado por `arte_fonte/gerar_video_montagem.py`) |
 
 ---
 
