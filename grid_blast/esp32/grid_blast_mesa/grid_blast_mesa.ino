@@ -35,7 +35,7 @@
 // Placa certa: "ESP32 Dev Module", do pacote "esp32" da Espressif Systems.
 // Com outra placa a IDE mostraria dezenas de erros confusos; estes avisos
 // dizem o que fazer.
-#if !defined(ESP32) && !defined(SIMULADOR_PC)
+#if !defined(ARDUINO_ARCH_ESP32) && !defined(ESP32) && !defined(SIMULADOR_PC)
 #error "Este firmware e para ESP32: instale o pacote 'esp32' da Espressif Systems (Gerenciador de Placas) e escolha Ferramentas > Placa > esp32 > ESP32 Dev Module."
 #endif
 #if defined(BOARD_HAS_PIN_REMAP) && !defined(BOARD_USES_HW_GPIO_NUMBERS)
