@@ -88,6 +88,8 @@ O projeto já vem com o preset **"Android (TV Box)"** pronto (`godot/export_pres
 | Ícone | o do GRID BLAST |
 | Exige | OpenGL ES 3.0 |
 
+**No Windows, o jeito mais fácil:** clique duas vezes em **`grid_blast/gerar_apk.bat`**. Ele acha o Godot 4.4.1 (ou pergunta onde está, só na primeira vez), confere se falta alguma preparação abaixo e gera o APK em `grid_blast/exportado/grid_blast.apk`.
+
 Para gerar o APK você precisa preparar o Godot **uma vez**:
 1. **Editor → Gerenciar modelos de exportação → Baixar e instalar** (Godot 4.4.1).
 2. Instale o **JDK 17** e o **Android SDK** (o jeito mais simples é instalar o Android Studio).
