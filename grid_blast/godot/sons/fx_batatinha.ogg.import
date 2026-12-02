@@ -1,0 +1,15 @@
+[remap]
+
+importer="ogg_vorbis"
+type="AudioStreamOGGVorbis"
+path="res://.import/fx_batatinha.ogg-b020c48b132f5b65f2d13ddbde7f9634.oggstr"
+
+[deps]
+
+source_file="res://sons/fx_batatinha.ogg"
+dest_files=[ "res://.import/fx_batatinha.ogg-b020c48b132f5b65f2d13ddbde7f9634.oggstr" ]
+
+[params]
+
+loop=true
+loop_offset=0

@@ -17,7 +17,7 @@ Mesa arcade 12 × 12 com toque capacitivo para 1, 2 ou 4 jogadores. O **jogo rod
 
 | Pasta | O que é |
 |-------|---------|
-| `godot/` | o jogo (**Godot 3.6**): `main.gd` (telas, entrada, escolha, placar), `jogos.gd` (os 6 jogos e os níveis), `config.gd` (modos, fichas, cadastros e a página do celular), `menu_operador.gd`, `cadastro.gd` (formulário do evento), `fundo_vivo.gd` (fundo animado), `mesa.gd` (Wi‑Fi/UDP), `arte.gd` (fontes, cores, logos, ícones), `espelho.gd` (a mesa em 3D na TV), `som.gd` (trilha e efeitos), `main.tscn` (a cena principal, 5 linhas), `ferramentas/` (autotestes) |
+| `godot/` | o jogo (**Godot 3.6**): `main.gd` (telas, entrada, escolha, placar), `jogos.gd` (os 12 jogos, os níveis e as demonstrações), `config.gd` (modos, fichas, cadastros e a página do celular), `menu_operador.gd`, `cadastro.gd` (formulário do evento), `fundo_vivo.gd` (fundo animado), `mesa.gd` (Wi‑Fi/UDP), `arte.gd` (fontes, cores, logos, ícones), `espelho.gd` (a mesa em 3D na TV), `som.gd` (trilha e efeitos), `main.tscn` (a cena principal, 5 linhas), `ferramentas/` (autotestes) |
 | `godot/fontes/` | fontes **Unbounded** e **Sora** (licença livre OFL, arquivos `OFL-*.txt`) |
 | `godot/sons/` | trilha da vitrine, trilha da partida e 19 efeitos (`.ogg`) |
 | `godot/arte/` | fundo, logos e tela de abertura prontos, e o lugar do **logo da empresa** (veja `arte/LEIAME.txt`) |
@@ -49,20 +49,43 @@ Mesa arcade 12 × 12 com toque capacitivo para 1, 2 ou 4 jogadores. O **jogo rod
 
 ### Escolha do jogo
 
-A mesa vira **6 painéis** (3 em cima, 3 embaixo), cada um com a cor e uma prévia animada do jogo; a TV mostra os nomes em cima de cada painel, quem votou em quê e os 3 níveis do jogo em destaque. Cada jogador **toca no painel** (o voto conta para o dono do quadrante tocado). Em 12 s, ou quando todos votarem, começa o mais votado (empate: sorteio). O operador também escolhe pelo controle (setas + OK).
+A mesa vira **12 painéis** (3 × 4), cada um com uma **demonstração animada** do jogo. A TV mostra a mesa com os nomes e, ao lado, o cartão **COMO JOGAR** do jogo em destaque: de onde você conhece, a demonstração ao vivo, as 3 regras (BATA na sua cor · EVITE o vermelho · GANHE MAIS) e a dificuldade. Cada jogador **toca no painel** (o voto conta para o dono do quadrante tocado). Em 12 s, ou quando todos votarem, começa o mais votado (empate: sorteio). O operador também escolhe pelo controle (setas + OK). Antes do nível 1 o cartão COMO JOGAR aparece de novo, em tela cheia.
 
-### Os 6 jogos (3 níveis cada, sempre mais rápido e mais difícil)
+**Regra de ouro das cores:** cada luz acende na **cor do seu jogador**; só o **vermelho** é diferente: ele é sempre o "contra".
 
-| Jogo | Nível 1 | Nível 2 | Nível 3 |
-|------|---------|---------|---------|
-| **CAÇA-LUZES** | bata nas luzes da sua cor | aparece vermelho solto (−100) | turbo, muita dourada (300), vermelho −200 |
-| **FAIXA VERMELHA** | faixa lenta varre a área | vai e volta, deitada e em pé | duas faixas ao mesmo tempo |
-| **QUADRADO GIRANDO** | um bloco 2 × 2 roda pela borda e come as luzes | dois blocos | os blocos trocam de sentido sem avisar |
-| **MEMÓRIA** | a área mostra uma sequência; repita na ordem (começa com 3) | sequências maiores e mais rápidas | relâmpago, com vermelho de pegadinha |
-| **PINTA TERRITÓRIO** | pinte a área; o que pisca vai apagar, toque para salvar | apaga mais rápido e o vermelho borra a pintura | tempestade |
-| **ARENA** | caça-luzes com vermelho | faixa vermelha | blocos girando em frenesi |
+### Os 12 jogos (3 níveis cada, sempre mais rápido e mais difícil)
 
-Na faixa e no bloco, quem **bate no vermelho** ou **está com a mão no caminho** quando ele chega perde pontos (a mesa manda 4 vezes por segundo quem está com a mão em cima; cada passada da faixa tira pontos uma vez só). **Antes de cada nível** (inclusive o primeiro): a TV mostra o jogo, **"NÍVEL N DE 3"**, o nome e a dica, e depois **3, 2, 1**; a mesa mostra o número e o 3, 2, 1 na área de cada jogador.
+| Jogo | Você conhece | Como joga | Níveis |
+|------|--------------|-----------|--------|
+| **BATATINHA FRITA 1, 2, 3** | a brincadeira do Round 6 | com a música tocando, pegue as luzes da sua cor; quando ela para (**PAROU!**), tudo fica vermelho: quem tocar perde 150 | música lenta → rápida → boneca brava |
+| **PEGA-PEGA DAS CORES** | todos contra todos | a mesa inteira é de todos: pegue a sua cor; se tocar a cor do outro, o ponto vai para ele | aquecimento → com vermelho → luzes fujonas |
+| **O CHÃO É LAVA** | a brincadeira do sofá | a lava vermelha sobe e desce pelas bordas; pegue as pedras da sua cor no que sobra | lava morna → quente → vulcão |
+| **GENIUS** | o jogo da memória das luzes | repita a sequência na ordem; rápido vale mais; errou, a sequência diminui | 3 luzes → mais longa → relâmpago com pegadinha |
+| **REDEMOINHO** | o redemoinho da vitrine | braços vermelhos giram a partir do meio e apagam as luzes | 1 braço → 2 → furacão (troca de sentido) |
+| **FUJA DO LASER** | filme de espião | uma faixa de laser varre a área: tire a mão | lento → vai e volta → laser duplo |
+| **COBRINHA** | o jogo do celular antigo | cobras vermelhas andam pela área e comem as suas luzes | filhote → sucuri → ninho com 2 cobras |
+| **CHUVA DE METEOROS** | a chuva de estrelas da vitrine | estrelas da sua cor caem até a sua borda (pegar perto da borda vale mais); meteoros vermelhos caem junto | garoa → tempestade → chuva de fogo |
+| **TOUPEIRA** | o clássico do parque | bata na toupeira antes que se esconda; a que pisca vale 300 | aquecimento → toupeira vermelha → turbo |
+| **DANÇA DAS CADEIRAS** | a brincadeira de festa | com a música, ninguém toca; quando para, a sua cadeira acende: **o reflexo conta em milésimos** | festa → música maluca → cadeira falsa |
+| **BATATA QUENTE** | passa a batata! | a sua batata pula pela área; bata antes que o pavio acabe, senão ela explode | morna → pelando (2 batatas) → fervendo |
+| **SURPRESA** | "deixa com a mesa" | 3 jogos sorteados, um em cada nível | sempre diferente |
+
+**Para prender o jogador:** pontos pela rapidez; chamadas na TV ("P2 NA LIDERANÇA!", "PEGANDO FOGO!", "IMPARÁVEL!", "SENTA!", "PAROU!"); painéis laterais grandes mostrando o que está acontecendo; **RETA FINAL** (últimos 10 s valendo **pontos em dobro**); prêmios no resultado (maior sequência, fugiu do vermelho, mais acertos). **Empates:** os pontos dependem da rapidez e, se mesmo assim empatar, desempata quem acertou mais e depois quem levou menos vermelho.
+
+### Comparativo com a Arcade Haus (fliperama imersivo de São Paulo)
+
+A Arcade Haus é um piso e paredes de LED para grupos **cooperativos** (todos somam uma pontuação só). A lógica dos jogos é livre; aqui ela foi adaptada para uma mesa 12 × 12 **competitiva**, com 1 a 4 jogadores, cada um na sua cor:
+
+| Arcade Haus | GRID BLAST | O que muda |
+|-------------|------------|------------|
+| Batatinha Frita 1, 2, 3 (piso apaga enquanto a música toca; parou, o que sobra vira armadilha vermelha) | **BATATINHA FRITA 1, 2, 3** | cada um pega as luzes da sua cor; parou: tocar em qualquer coisa tira pontos |
+| Pega-Pega (capturar os quadrados da sua cor antes dos adversários) | **PEGA-PEGA DAS CORES** | mesa inteira de todos; quem pega a cor do outro dá o ponto para ele |
+| Travessia Extrema ("o chão é lava") | **O CHÃO É LAVA** | a lava sobe e desce em ondas; pedras da sua cor para pegar |
+| Genius / Jogo da Memória / Caminho Secreto | **GENIUS** | cada jogador tem a sua sequência; rapidez vale ponto |
+| Caça às Cores (achar a cor da rodada a tempo) | **TOUPEIRA** e **DANÇA DAS CADEIRAS** | achar a sua cor a tempo; na dança, o reflexo decide |
+| Missão Verde (desviar dos obstáculos vermelhos) | **FUJA DO LASER**, **COBRINHA**, **REDEMOINHO** | o vermelho anda pela área de cada um |
+| Corrida pelo Ouro (pegar todos os amarelos antes do tempo) | **CHUVA DE METEOROS** e **BATATA QUENTE** | pegar a sua cor antes que fuja ou exploda |
+| níveis Kids → Arcade Hero | **3 níveis por jogo** + **SURPRESA** | cada nível mais rápido; a Surpresa sorteia 3 jogos |
 
 ### Áreas dos jogadores
 
@@ -83,9 +106,9 @@ Na faixa e no bloco, quem **bate no vermelho** ou **está com a mão no caminho*
 
 | Tela | O que mostra |
 |------|--------------|
-| **Vitrine** | logo, a **mesa ao vivo** e três cenas que se revezam: apresentação, os 6 jogos e o **Hall da Fama** (no modo evento, o ranking com nomes e cidades) |
+| **Vitrine** | logo, a **mesa ao vivo** e três cenas que se revezam: apresentação, a grade dos **12 jogos animados** e o **Hall da Fama** (no modo evento, o ranking com nomes e cidades) |
 | **Entrada** | os 4 jogadores lado a lado: **BATA NO SEU PONTO**, **INSIRA A FICHA** ou **PRONTO!** (no evento, o nome), e a contagem para começar |
-| **Escolha** | a mesa com os 6 painéis e os nomes dos jogos, os votos e os níveis do jogo em destaque |
+| **Escolha** | a mesa com os 12 painéis animados e os nomes, os votos e o cartão COMO JOGAR do jogo em destaque |
 | **Partida** | placar com os 4 jogadores **sempre individuais**, lado a lado (pontos, posição, coroa, acertos, vermelhos e tickets), o tempo do nível e, embaixo, a **mesa plana de frente** (como no jogo original; no menu dá para trocar para 3D) |
 | **Fim** | "ANA VENCEU!" (ou P3) com confete, ranking, tickets, **NOVO RECORDE** e o **mapa de calor** |
 
@@ -232,7 +255,7 @@ Configurações, fichas guardadas e os 5 melhores pontos ficam em `user://grid_b
 ## 5. Testes que já rodam
 
 ```bash
-# robôs entram, votam e jogam os 6 jogos (1 a 4 jogadores) + áreas, mecânicas, modo ficha, cadastro do evento e protocolo UDP
+# robôs entram, votam e jogam os 12 jogos (1 a 4 jogadores) + áreas, mecânicas, modo ficha, cadastro do evento e protocolo UDP
 godot --path godot --autoteste
 # o mesmo, salvando uma foto de cada tela
 godot --path godot --resolution 1920x1080 --autoteste --capturas=/pasta/das/fotos

@@ -1,0 +1,15 @@
+[remap]
+
+importer="ogg_vorbis"
+type="AudioStreamOGGVorbis"
+path="res://.import/fx_parou.ogg-f71ce0cd9f9ea5527ffc317d31a57425.oggstr"
+
+[deps]
+
+source_file="res://sons/fx_parou.ogg"
+dest_files=[ "res://.import/fx_parou.ogg-f71ce0cd9f9ea5527ffc317d31a57425.oggstr" ]
+
+[params]
+
+loop=true
+loop_offset=0

@@ -1,0 +1,15 @@
+[remap]
+
+importer="ogg_vorbis"
+type="AudioStreamOGGVorbis"
+path="res://.import/fx_cadeiras.ogg-ea284f91b18b57162ff74667b97987ce.oggstr"
+
+[deps]
+
+source_file="res://sons/fx_cadeiras.ogg"
+dest_files=[ "res://.import/fx_cadeiras.ogg-ea284f91b18b57162ff74667b97987ce.oggstr" ]
+
+[params]
+
+loop=true
+loop_offset=0

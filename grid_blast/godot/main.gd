@@ -121,6 +121,7 @@ var _t_chamariz = -99.0
 var _cantos = []        # progresso do toque secreto nos cantos
 var _t_ok = -1.0        # quando o OK do controle comecou a ser segurado
 var _giro_atual = -1
+var _premios = {}
 
 # particulas (luz aditiva)
 const MAX_PART := 160
@@ -239,7 +240,10 @@ func _process(delta: float) -> void:
 	_pintar_mesa(delta)
 	if partida != null:
 		for s in partida.sons:
-			som.tocar(s[0], s[1])
+			if str(s[0]).begins_with("parar:"):
+				som.parar(str(s[0]).substr(6))
+			else:
+				som.tocar(s[0], s[1])
 		partida.sons.clear()
 		for e in partida.eventos:
 			_evento(e)
@@ -274,6 +278,12 @@ func _atualizar_fundo(delta: float) -> void:
 	fundo.energia = lerp(fundo.energia, energia, 1.0 - exp(-delta * 2.0))
 	fundo.tinta = fundo.tinta.linear_interpolate(tinta, 1.0 - exp(-delta * 1.5))
 	fundo.batida = som.batida()
+	var tema: Color = Arte.CIANO
+	if estado == ESCOLHA:
+		tema = Jogos.JOGOS[_jogo_em_foco()]["cor"]
+	elif estado == JOGO and partida != null:
+		tema = Jogos.JOGOS[Jogos.indice_jogo(partida.id_nivel())]["cor"]
+	fundo.tema = fundo.tema.linear_interpolate(tema, 1.0 - exp(-delta * 1.5))
 	fundo.atualizar(delta)
 
 
@@ -545,7 +555,6 @@ func _atualizar_estado(delta: float) -> void:
 			if espera <= 0.0:
 				jogo_escolhido = _apurar()
 				som.tocar("escolha")
-				avisar(Jogos.JOGOS[jogo_escolhido]["nome"], Jogos.JOGOS[jogo_escolhido]["cor"])
 				_mudar(JOGO)
 		JOGO:
 			partida.atualizar(delta)
@@ -567,7 +576,8 @@ func _atualizar_estado(delta: float) -> void:
 func _fechar_partida() -> void:
 	ranking = partida.ativos.duplicate()
 	ranking.sort_custom(self, "_maior_pontos")
-	empate = ranking.size() > 1 and partida.pontos[ranking[0]] == partida.pontos[ranking[1]]
+	empate = ranking.size() > 1 and not partida.melhor_que(ranking[0], ranking[1]) and not partida.melhor_que(ranking[1], ranking[0])
+	_premios = _calcular_premios()
 	var melhor: int = partida.pontos[ranking[0]]
 	novo_recorde = recordes.empty() or melhor > int(recordes[0]["pontos"])
 	for p in partida.ativos:
@@ -593,7 +603,30 @@ func _fechar_partida() -> void:
 
 
 func _maior_pontos(a: int, b: int) -> bool:
-	return partida.pontos[a] > partida.pontos[b]
+	return partida.melhor_que(a, b)
+
+
+## destaques do resultado: um premio para quem foi melhor em cada coisa
+func _calcular_premios() -> Dictionary:
+	var r = {}
+	for p in partida.ativos:
+		r[p] = []
+	if partida.ativos.size() < 2:
+		return r
+	var mais_seq = -1
+	var mais_limpo = -1
+	var mais_acertos = -1
+	for p in partida.ativos:
+		if mais_seq < 0 or _melhor_seq[p] > _melhor_seq[mais_seq]:
+			mais_seq = p
+		if mais_limpo < 0 or partida.vermelhos[p] < partida.vermelhos[mais_limpo]:
+			mais_limpo = p
+		if mais_acertos < 0 or partida.acertos[p] > partida.acertos[mais_acertos]:
+			mais_acertos = p
+	r[mais_seq].append("MAIOR SEQUÊNCIA")
+	r[mais_limpo].append("FUGIU DO VERMELHO")
+	r[mais_acertos].append("MAIS ACERTOS")
+	return r
 
 
 func _maior_recorde(a: Dictionary, b: Dictionary) -> bool:
@@ -633,6 +666,10 @@ func _evento(e: Dictionary) -> void:
 					_seq[p] = 1
 				_t_ultimo_ponto[p] = t
 				_melhor_seq[p] = int(max(_melhor_seq[p], _seq[p]))
+				if _seq[p] in [10, 20, 30, 50]:
+					var frases = {10: "PEGANDO FOGO!", 20: "IMPARÁVEL!", 30: "LENDÁRIO!", 50: "INACREDITÁVEL!"}
+					_anuncio = {"txt": "%s %s" % [rotulo_jogador(p), frases[_seq[p]]], "cor": k, "t0": t}
+					som.tocar("combo", 1.2)
 			else:
 				_popup(pos, "%d" % v, Arte.PERIGO, 44)
 				_seq[p] = 0
@@ -642,6 +679,12 @@ func _evento(e: Dictionary) -> void:
 				_faiscas(pos, e["cor"], 26, 600.0, 44.0)
 		"fase":
 			_anuncio = {}
+		"lider":
+			var p: int = e["p"]
+			_anuncio = {"txt": "%s NA LIDERANÇA!" % rotulo_jogador(p), "cor": Jogos.CORES_JOG[p], "t0": t}
+			som.tocar("lider")
+		"reta_final":
+			avisar("RETA FINAL · PONTOS EM DOBRO!", Arte.OURO)
 
 
 func _popup(pos: Vector2, txt: String, k: Color, tam: int, dur: float = 1.0) -> void:
@@ -841,68 +884,36 @@ func _pintar_fim(cores: Array, delta: float) -> void:
 	_fogos = vivos
 
 
-## escolha do jogo: 6 paineis na mesa, cada um com uma previa animada do
-## jogo; a borda acende na cor de quem votou nele
+## escolha do jogo: 12 paineis 4x3 na mesa, cada um com a demonstracao
+## animada do jogo; a borda acende na cor de quem votou nele
 func _pintar_escolha(cores: Array) -> void:
+	var k_demo: Color = Jogos.CORES_JOG[_primeiro_ativo()]
 	for i in Jogos.JOGOS.size():
-		var k: Color = Jogos.JOGOS[i]["cor"]
-		var cels: Array = Jogos.celulas_painel(i)
+		var jg: Dictionary = Jogos.JOGOS[i]
 		var x0 = (i % 3) * 4
-		var y0 = (i / 3) * 6
-		var quem = []
-		for p in 4:
-			if entrou[p] and votos[p] == i:
-				quem.append(p)
-		var destaque = 1.0 if (not quem.empty() or i == _cursor_escolha) else 0.6
-		for c in cels:
-			var lx = c % LADO - x0
-			var ly = c / LADO - y0
-			var borda = lx == 0 or lx == 3 or ly == 0 or ly == 5
-			var v = 0.05 * destaque
-			var cor = k
-			if borda:
-				v = 0.16 * destaque
-				if not quem.empty():
+		var y0 = (i / 3) * 3
+		var quem = _votos_em(i)
+		var foco = i == _jogo_em_foco()
+		for ly in 3:
+			for lx in 4:
+				var c = (y0 + ly) * LADO + x0 + lx
+				var k: Color = Jogos.demo(jg["id"], lx, ly, 4, 3, t + i * 0.37, k_demo)
+				if not foco and quem.empty():
+					k = Jogos.escala(k, 0.55)
+				var borda = lx == 0 or lx == 3 or ly == 0 or ly == 2
+				if borda and not quem.empty():
 					var idx = (lx + ly + int(t * 6.0)) % quem.size()
-					cor = Jogos.CORES_JOG[quem[idx]]
-					v = 0.55 + 0.25 * sin(t * 8.0 + lx + ly)
-			cores[c] = Jogos.escala(cor, v)
-		_previa_jogo(cores, i, x0, y0, k * destaque)
+					var kv: Color = Jogos.CORES_JOG[quem[idx]]
+					if fmod(t * 3.0 + lx * 0.3 + ly * 0.2, 1.0) < 0.6:
+						k = kv
+				cores[c] = k
 
 
-## animacao pequena dentro do painel, mostrando como e o jogo
-func _previa_jogo(cores: Array, i: int, x0: int, y0: int, k: Color) -> void:
-	var id: String = Jogos.JOGOS[i]["id"]
-	var dentro = []   # celulas internas 2x4 do painel
-	for ly in range(1, 5):
-		for lx in range(1, 3):
-			dentro.append((y0 + ly) * LADO + x0 + lx)
-	match id:
-		"caca":
-			var a = int(t * 3.0)
-			cores[dentro[(a * 5) % 8]] = k
-			cores[dentro[(a * 3 + 4) % 8]] = Jogos.escala(k, 0.6)
-		"faixa":
-			var ly = 1 + int(t * 4.0) % 4
-			for lx in range(1, 3):
-				cores[(y0 + ly) * LADO + x0 + lx] = Jogos.COR_BOMBA
-		"girando":
-			var cam = [0, 1, 3, 5, 7, 6, 4, 2]
-			var a = int(t * 5.0) % cam.size()
-			cores[dentro[cam[a]]] = Jogos.COR_BOMBA
-			cores[dentro[cam[(a + 4) % cam.size()]]] = Jogos.escala(k, 0.8)
-		"memoria":
-			var seq = [0, 5, 2, 7, 3, 6]
-			var a = int(t * 2.5) % (seq.size() + 2)
-			if a < seq.size():
-				cores[dentro[seq[a]]] = Color(1, 1, 1).linear_interpolate(k, 0.4)
-		"pinta":
-			var n = int(fmod(t * 3.0, 11.0))
-			for j in int(min(n, 8)):
-				cores[dentro[j]] = Jogos.escala(k, 0.85)
-		_:
-			for j in dentro.size():
-				cores[dentro[j]] = Jogos.escala(_paleta(t * 0.4 + j * 0.12), 0.7)
+func _primeiro_ativo() -> int:
+	for p in 4:
+		if entrou[p]:
+			return p
+	return 0
 
 
 ## chamariz da vitrine: ondas de cor varrendo a mesa no ritmo da vinheta
@@ -1017,8 +1028,8 @@ func _alvo_espelho() -> Array:
 			return [Vector2(960, 770), 760.0, 560.0, 400.0, 1.0]
 		ESCOLHA:
 			if plana:
-				return [Vector2(960, 600), 720.0, 720.0, 720.0, 1.0]
-			return [Vector2(960, 640), 1000.0, 760.0, 600.0, 1.0]
+				return [Vector2(440, 590), 720.0, 720.0, 720.0, 1.0]
+			return [Vector2(440, 640), 780.0, 620.0, 560.0, 1.0]
 	return [Vector2(960, 1500), 700.0, 520.0, 420.0, 0.0]
 
 
@@ -1165,21 +1176,33 @@ func _ui_atracao() -> void:
 			arte.logo_grande(ci, Vector2(40 + dx, 220), 820, a)
 			arte.txt(ci, "texto", Vector2(96 + dx, 700), "A mesa de luz que reage ao seu toque.", 34, Arte.com_alfa(Arte.TEXTO2, a))
 			var x = 96.0 + dx
-			for s in ["ATÉ 4 JOGADORES", "6 JOGOS", "3 NÍVEIS", "GANHE TICKETS"]:
+			for s in ["ATÉ 4 JOGADORES", "12 JOGOS", "3 NÍVEIS", "GANHE TICKETS"]:
 				var r: Rect2 = arte.chip(ci, Vector2(x, 738), s, 17, Color(1, 1, 1, 0.08 * a), Arte.com_alfa(Arte.TEXTO, a))
 				x = r.end.x + 14.0
 		1:
-			arte.txt(ci, "rotulo", Vector2(96 + dx, 214), "ESCOLHA O SEU JOGO NA MESA", 22, Arte.com_alfa(Arte.CIANO, a))
+			arte.txt(ci, "rotulo", Vector2(96 + dx, 196), "12 JOGOS · ESCOLHA O SEU NA MESA", 24, Arte.com_alfa(Arte.CIANO, a))
+			var destaque = int(fmod(t_estado, 9.0) / 0.75) % Jogos.JOGOS.size()
+			var jd: Dictionary = Jogos.JOGOS[destaque]
+			arte.txt(ci, "forte", Vector2(96 + dx, 836), "“" + jd["chamada"] + "”", arte.tam_que_cabe("forte", jd["chamada"], 28, 780),
+				Arte.com_alfa(Arte.clarear(jd["cor"], 0.3), a))
 			for j in Jogos.JOGOS.size():
-				var aj = Arte.sai((fmod(t_estado, 9.0) - 0.12 * j) / 0.6) * a
-				var r = Rect2(88 + dx - 30.0 * (1.0 - aj), 240 + j * 98, 820, 88)
-				var k: Color = Jogos.JOGOS[j]["cor"]
-				arte.painel(ci, r, k, 0.15, 22, aj)
-				arte.txt_meio(ci, "titulo", Vector2(r.position.x + 50, r.position.y + 44), str(j + 1), 40, Arte.com_alfa(k, aj))
-				arte.txt(ci, "titulo", Vector2(r.position.x + 104, r.position.y + 40), Jogos.JOGOS[j]["nome"], 26,
+				var aj = Arte.sai((fmod(t_estado, 9.0) - 0.05 * j) / 0.5) * a
+				var jg: Dictionary = Jogos.JOGOS[j]
+				var k: Color = jg["cor"]
+				var r = Rect2(88 + dx + (j % 3) * 276, 222 + (j / 3) * 150, 262, 138)
+				var foco = j == destaque
+				arte.painel(ci, r, k, 0.7 if foco else 0.12, 18, aj)
+				var q = Rect2(r.position + Vector2(16, 14), Vector2(96, 72))
+				for yy in 3:
+					for xx in 4:
+						var kk: Color = Jogos.demo(jg["id"], xx, yy, 4, 3, t + j * 0.4, Jogos.CORES_JOG[j % 4])
+						ci.draw_rect(Rect2(q.position + Vector2(xx * 24 + 1, yy * 24 + 1), Vector2(22, 22)),
+							Color(0.06 + pow(kk.r, 0.7), 0.07 + pow(kk.g, 0.7), 0.1 + pow(kk.b, 0.7), aj))
+				var nome: String = jg["curto"]
+				arte.txt(ci, "titulo", r.position + Vector2(16, 120), nome, arte.tam_que_cabe("titulo", nome, 24, r.size.x - 32),
 					Arte.com_alfa(Arte.TEXTO, aj))
-				arte.txt(ci, "leve", Vector2(r.position.x + 104, r.position.y + 72), Jogos.JOGOS[j]["desc"], 19,
-					Arte.com_alfa(Arte.TEXTO2, aj))
+				for e2 in 3:
+					ci.draw_circle(r.position + Vector2(r.size.x - 26 - (2 - e2) * 18, 30), 7, Arte.com_alfa(k if e2 < int(jg["estrelas"]) else Color(1, 1, 1, 0.15), aj))
 		2:
 			var evento: bool = config.modo_evento()
 			arte.txt(ci, "rotulo", Vector2(96 + dx, 228), "RANKING DO EVENTO" if evento else "HALL DA FAMA", 22,
@@ -1257,7 +1280,7 @@ func _cartao_livre(r: Rect2, p: int, texto: String, k: Color, aceso: bool) -> vo
 	arte.painel(ci, r, k if aceso else Color(1, 1, 1, 0.15), 0.6 if aceso else 0.0, 26, 1.0 if aceso else 0.7)
 	arte.chip(ci, r.position + Vector2(28, 26), "P%d" % (p + 1), 22, k if aceso else Color(1, 1, 1, 0.14),
 		Arte.FUNDO if aceso else Arte.TEXTO3, "titulo")
-	arte.txt(ci, "rotulo", Vector2(r.end.x - 28, r.position.y + 58), Jogos.NOMES_JOG[p], 15, k if aceso else Arte.TEXTO3, 1)
+	arte.txt(ci, "rotulo", Vector2(r.end.x - 28, r.position.y + 58), Jogos.NOMES_JOG[p], 17, k if aceso else Arte.TEXTO3, 1)
 	arte.txt_meio(ci, "titulo", r.position + Vector2(r.size.x * 0.5, 160), texto, arte.tam_que_cabe("titulo", texto, 44,
 		r.size.x - 50), Arte.TEXTO if aceso else Arte.TEXTO3)
 
@@ -1275,9 +1298,9 @@ func _cartao_jogador(r: Rect2, p: int, posicao: int) -> void:
 		extra = partida.fase_atual.extra(p)
 	var seq_ativa: bool = _seq[p] >= 3 and t - _t_ultimo_ponto[p] < 1.1
 	if seq_ativa:
-		arte.chip(ci, Vector2(selo.end.x + 10, selo.position.y + 7), "%d SEGUIDOS" % _seq[p], 13, Arte.OURO, Arte.FUNDO)
+		arte.chip(ci, Vector2(selo.end.x + 10, selo.position.y + 7), "%d SEGUIDOS" % _seq[p], 16, Arte.OURO, Arte.FUNDO)
 	elif extra != "":
-		arte.chip(ci, Vector2(selo.end.x + 10, selo.position.y + 7), extra, 13, Arte.com_alfa(Arte.OURO, 0.18), Arte.OURO)
+		arte.chip(ci, Vector2(selo.end.x + 10, selo.position.y + 7), extra, 16, Arte.com_alfa(Arte.OURO, 0.18), Arte.OURO)
 	if partida.ativos.size() > 1:
 		var txt = "%dº" % (posicao + 1)
 		arte.txt(ci, "titulo", Vector2(r.end.x - pad, r.position.y + 62), txt, 34, Arte.OURO if posicao == 0 else Arte.TEXTO2, 1)
@@ -1299,7 +1322,7 @@ func _cartao_jogador(r: Rect2, p: int, posicao: int) -> void:
 	var yb = r.end.y - 74.0
 	arte.barra(ci, Rect2(r.position.x + pad, yb, r.size.x - 2.0 * pad, 12), float(partida.pontos[p]) / melhor, k)
 	arte.txt(ci, "texto", Vector2(r.position.x + pad, yb + 46), "%d acertos · %d vermelhos" % [partida.acertos[p],
-		partida.vermelhos[p]], 18, Arte.TEXTO2)
+		partida.vermelhos[p]], 20, Arte.TEXTO2)
 	var tk = tickets(int(round(_pontos_vis[p])))
 	arte.txt(ci, "numero", Vector2(r.end.x - pad, yb + 50), str(tk), 30, Arte.OURO, 1)
 	arte.icone_ticket(ci, Vector2(r.end.x - pad - arte.larg("numero", str(tk), 30) - 28, yb + 39), 32, Arte.OURO,
@@ -1381,7 +1404,7 @@ func _selos_desativados() -> void:
 			continue
 		var centro = Vector2((q % 2) * 6 + 3.0, (q / 2) * 6 + 3.0) / LADO
 		var pos: Vector2 = espelho.tela_de_mesa(centro)
-		arte.chip(c_frente, pos, "DESATIVADO", 14, Color(0.03, 0.04, 0.08, 0.85), Arte.TEXTO3, "rotulo", 0)
+		arte.chip(c_frente, pos, "DESATIVADO", 18, Color(0.03, 0.04, 0.08, 0.85), Arte.TEXTO2, "rotulo", 0)
 
 
 func _centro_zona_tela(p: int) -> Vector2:
@@ -1414,52 +1437,98 @@ func _jogo_em_foco() -> int:
 	return melhor
 
 
+## cartao "COMO JOGAR": nome, de onde voce conhece, demonstracao animada e as 3 regras
+func _cartao_como_jogar(ci: CanvasItem, r: Rect2, j: int, a: float, extra_surpresa: Array = []) -> void:
+	var jg: Dictionary = Jogos.JOGOS[j]
+	var k: Color = jg["cor"]
+	var kp: Color = Jogos.CORES_JOG[_primeiro_ativo()]
+	arte.painel(ci, r, k, 0.55, 28, a)
+	var x = r.position.x + 36
+	arte.txt(ci, "rotulo", Vector2(x, r.position.y + 50), "COMO JOGAR", 18, Arte.com_alfa(k, a))
+	arte.txt(ci, "rotulo", Vector2(r.end.x - 36 - 3 * 26, r.position.y + 50), "DIFICULDADE", 16, Arte.com_alfa(Arte.TEXTO2, a), 1)
+	for s in 3:
+		var cc = Vector2(r.end.x - 36 - (2 - s) * 26 - 10, r.position.y + 44)
+		ci.draw_circle(cc, 9, Arte.com_alfa(k if s < int(jg["estrelas"]) else Color(1, 1, 1, 0.15), a))
+	var nome: String = jg["nome"]
+	var tam = arte.tam_que_cabe("titulo", nome, 52, r.size.x - 72)
+	arte.neon(ci, "titulo", Vector2(x, r.position.y + 112), nome, tam, Arte.com_alfa(Arte.TEXTO, a), Arte.com_alfa(k, a), -1, 0.5)
+	arte.txt(ci, "forte", Vector2(x, r.position.y + 154), jg["conhece"], arte.tam_que_cabe("forte", jg["conhece"], 24, r.size.x - 72),
+		Arte.com_alfa(Arte.clarear(k, 0.35), a))
+	# demonstracao ao vivo (6 x 6)
+	var grande: bool = r.size.x > 1100.0
+	var lado = min(420.0 if grande else 320.0, r.size.y - 300.0)
+	var tam_regra = 28 if grande else 22
+	var q = Rect2(x, r.position.y + 182, lado, lado)
+	arte.caixa(ci, q.grow(8), Color(0.01, 0.012, 0.025, 0.95 * a), 12, 2, Arte.com_alfa(k, 0.5 * a))
+	var passo = lado / 6.0
+	for yy in 6:
+		for xx in 6:
+			var kk: Color = Jogos.demo(jg["id"], xx, yy, 6, 6, t, kp)
+			var cel = Rect2(q.position + Vector2(xx, yy) * passo + Vector2(3, 3), Vector2(passo - 6, passo - 6))
+			ci.draw_rect(cel, Color(pow(kk.r, 0.7), pow(kk.g, 0.7), pow(kk.b, 0.7), a))
+	arte.txt(ci, "leve", Vector2(q.position.x + lado * 0.5, q.end.y + 34), "demonstração", 16, Arte.com_alfa(Arte.TEXTO3, a), 0)
+	# as 3 regras: o que bater (cor do jogador), o que evitar (vermelho), como ganhar mais
+	var rx = q.end.x + 36
+	var larg = r.end.x - 36 - rx - 56
+	var icones = [kp, Jogos.COR_BOMBA, Arte.OURO]
+	var titulos = ["BATA", "EVITE", "GANHE MAIS"]
+	for i in 3:
+		var y = q.position.y + 8 + i * (lado / 3.0)
+		ci.draw_rect(Rect2(rx, y + 4, 34, 34), Arte.com_alfa(icones[i], a))
+		if i == 2:
+			arte.estrela(ci, Vector2(rx + 17, y + 21), 12, Arte.com_alfa(Arte.FUNDO, a), t)
+		arte.txt(ci, "rotulo", Vector2(rx + 50, y + 18), titulos[i], 18 if grande else 16, Arte.com_alfa(icones[i] if i != 1 else Arte.PERIGO, a))
+		var regra: String = jg["regras"][i]
+		_texto_quebrado(ci, "texto", Vector2(rx + 50, y + 52 + (8 if grande else 0)), regra, tam_regra, larg, Arte.com_alfa(Arte.TEXTO, a))
+	# rodape do cartao: chamada (ou os 3 jogos sorteados da SURPRESA)
+	var yb = r.end.y - 40
+	if not extra_surpresa.empty():
+		var s = "SORTEADOS:  " + PoolStringArray(extra_surpresa).join("  ·  ")
+		arte.txt(ci, "forte", Vector2(x, yb), s, arte.tam_que_cabe("forte", s, 24, r.size.x - 72), Arte.com_alfa(Arte.OURO, a))
+	else:
+		arte.txt(ci, "forte", Vector2(x, yb), "“" + jg["chamada"] + "”", arte.tam_que_cabe("forte", jg["chamada"], 26, r.size.x - 90),
+			Arte.com_alfa(Arte.OURO, a))
+
+
+## texto em ate 2 linhas dentro de uma largura
+func _texto_quebrado(ci: CanvasItem, fonte: String, pos: Vector2, s: String, tam: int, larg: float, k: Color) -> void:
+	if arte.larg(fonte, s, tam) <= larg:
+		arte.txt(ci, fonte, pos, s, tam, k)
+		return
+	var palavras = s.split(" ")
+	var l1 = ""
+	var i = 0
+	while i < palavras.size() and arte.larg(fonte, (l1 + " " + palavras[i]).strip_edges(), tam) <= larg:
+		l1 = (l1 + " " + palavras[i]).strip_edges()
+		i += 1
+	var resto = PoolStringArray(Array(palavras).slice(i, palavras.size() - 1)).join(" ") if i < palavras.size() else ""
+	arte.txt(ci, fonte, pos + Vector2(0, -12), l1, tam, k)
+	arte.txt(ci, fonte, pos + Vector2(0, tam + 2 - 12), resto, arte.tam_que_cabe(fonte, resto, tam, larg), k)
+
+
 func _ui_escolha() -> void:
 	var ci = c_ui
 	var a = Arte.sai(t_estado / 0.4)
-	arte.neon(ci, "titulo", Vector2(W * 0.5, 150), "ESCOLHAM O JOGO!", 60, Arte.com_alfa(Arte.TEXTO, a),
-		Arte.com_alfa(Arte.OURO, a), 0, 0.6)
-	arte.txt(ci, "texto", Vector2(W * 0.5, 200), "Cada jogador toca no painel do jogo, na mesa. O mais votado começa.", 24,
-		Arte.com_alfa(Arte.TEXTO2, a), 0)
+	arte.neon(ci, "titulo", Vector2(840, 150), "ESCOLHAM O JOGO!", 54, Arte.com_alfa(Arte.TEXTO, a), Arte.com_alfa(Arte.OURO, a), -1, 0.6)
+	arte.txt(ci, "texto", Vector2(842, 198), "Toque no painel do jogo na mesa. O mais votado começa.", 26, Arte.com_alfa(Arte.TEXTO2, a))
 	# tempo
-	var centro = Vector2(W - 190, 170)
-	arte.caixa(ci, Rect2(centro - Vector2(66, 66), Vector2(132, 132)), Color(0.05, 0.07, 0.13, 0.95), 66, 2, Color(1, 1, 1, 0.08))
-	arte.anel(ci, centro, 54, 7, espera / TEMPO_ESCOLHA, Arte.OURO)
-	arte.txt_meio(ci, "numero", centro + Vector2(0, -4), str(int(ceil(espera))), 50, Color(1, 1, 1), 0)
-	# votos (esquerda)
-	var y = 300.0
-	arte.txt(ci, "rotulo", Vector2(80, y), "VOTOS", 20, Arte.OURO)
+	var centro = Vector2(W - 130, 176)
+	arte.caixa(ci, Rect2(centro - Vector2(62, 62), Vector2(124, 124)), Color(0.05, 0.07, 0.13, 0.95), 62, 2, Color(1, 1, 1, 0.08))
+	arte.anel(ci, centro, 50, 7, espera / TEMPO_ESCOLHA, Arte.OURO)
+	arte.txt_meio(ci, "numero", centro + Vector2(0, -2), str(int(ceil(espera))), 48, Color(1, 1, 1), 0)
+	# votos
+	var n_v = 0
 	for p in 4:
 		if not entrou[p]:
 			continue
-		y += 74.0
 		var k: Color = Jogos.CORES_JOG[p]
-		var r = Rect2(64, y - 30, 470, 62)
-		arte.caixa(ci, r, Color(0.05, 0.07, 0.13, 0.9), 18, 2, Arte.com_alfa(k, 0.6))
-		var chip: Rect2 = arte.chip(ci, Vector2(84, y - 15), rotulo_jogador(p), 18, k, Arte.FUNDO, "titulo")
-		var voto = "tocando..." if votos[p] < 0 else Jogos.JOGOS[votos[p]]["nome"]
-		arte.txt_meio(ci, "forte", Vector2(chip.end.x + 18, y), voto, 22, Arte.TEXTO if votos[p] >= 0 else Arte.TEXTO3, -1)
-	# o jogo em destaque (direita): descricao e os 3 niveis
-	var j = _jogo_em_foco()
-	var jg: Dictionary = Jogos.JOGOS[j]
-	var k2: Color = jg["cor"]
-	var r2 = Rect2(W - 560, 300, 500, 600)
-	arte.painel(ci, r2, k2, 0.4, 26)
-	arte.txt(ci, "rotulo", r2.position + Vector2(32, 52), "EM DESTAQUE", 16, k2)
-	var tam = arte.tam_que_cabe("titulo", jg["nome"], 40, r2.size.x - 64)
-	arte.txt(ci, "titulo", r2.position + Vector2(32, 112), jg["nome"], tam, Arte.TEXTO)
-	arte.txt(ci, "texto", r2.position + Vector2(32, 160), jg["desc"], 19, Arte.TEXTO2)
-	for n in Jogos.NIVEIS:
-		var yy = r2.position.y + 230 + n * 116
-		var rr = Rect2(r2.position.x + 24, yy, r2.size.x - 48, 100)
-		arte.caixa(ci, rr, Color(1, 1, 1, 0.05), 16)
-		arte.txt_meio(ci, "titulo", Vector2(rr.position.x + 42, rr.position.y + 50), str(n + 1), 40,
-			k2.linear_interpolate(Arte.PERIGO, n * 0.35), 0)
-		arte.txt(ci, "forte", Vector2(rr.position.x + 86, rr.position.y + 42), jg["niveis"][n]["nome"], 22, Arte.TEXTO)
-		var dica: String = jg["niveis"][n]["dica"]
-		arte.txt(ci, "leve", Vector2(rr.position.x + 86, rr.position.y + 76), dica, arte.tam_que_cabe("leve", dica, 16,
-			rr.size.x - 100), Arte.TEXTO3)
-	arte.txt(ci, "rotulo", Vector2(r2.position.x + 32, r2.end.y - 22), "CADA NÍVEL MAIS RÁPIDO E MAIS DIFÍCIL", 14, Arte.TEXTO3)
+		var voto = "escolhendo..." if votos[p] < 0 else Jogos.JOGOS[votos[p]]["curto"]
+		var pos_v = Vector2(842 + (n_v % 2) * 420, 228 + (n_v / 2) * 40)
+		arte.chip(ci, pos_v, rotulo_jogador(p) + " · " + voto, 17,
+			k if votos[p] >= 0 else Color(0.05, 0.07, 0.13, 0.9), Arte.FUNDO if votos[p] >= 0 else k, "forte")
+		n_v += 1
+	# o jogo em destaque: cartao "como jogar" completo
+	_cartao_como_jogar(ci, Rect2(840, 316, 1000, 660), _jogo_em_foco(), a)
 
 
 func _frente_escolha() -> void:
@@ -1467,27 +1536,28 @@ func _frente_escolha() -> void:
 	for i in Jogos.JOGOS.size():
 		var jg: Dictionary = Jogos.JOGOS[i]
 		var x0 = (i % 3) * 4
-		var y0 = (i / 3) * 6
-		var pos: Vector2 = espelho.tela_de_mesa(Vector2((x0 + 2.0) / LADO, (y0 + 3.0) / LADO))
-		var larg = abs((espelho.tela_de_mesa(Vector2((x0 + 3.6) / LADO, (y0 + 3.0) / LADO)) - espelho.tela_de_mesa(
-			Vector2((x0 + 0.4) / LADO, (y0 + 3.0) / LADO))).length())
-		var nome: String = jg["nome"]
+		var y0 = (i / 3) * 3
+		var pos: Vector2 = espelho.tela_de_mesa(Vector2((x0 + 2.0) / LADO, (y0 + 1.5) / LADO))
+		var larg = abs((espelho.tela_de_mesa(Vector2((x0 + 3.7) / LADO, (y0 + 1.5) / LADO)) - espelho.tela_de_mesa(
+			Vector2((x0 + 0.3) / LADO, (y0 + 1.5) / LADO))).length())
+		var nome: String = jg["curto"]
 		var linhas = [nome]
-		var tam = arte.tam_que_cabe("titulo", nome, 24, max(80.0, larg))
-		if tam < 20 and nome.find(" ") > 0:
+		var tam = arte.tam_que_cabe("titulo", nome, 22, max(80.0, larg))
+		if tam < 18 and nome.find(" ") > 0:
 			linhas = [nome.substr(0, nome.find(" ")), nome.substr(nome.find(" ") + 1)]
-			tam = int(min(arte.tam_que_cabe("titulo", linhas[0], 22, larg), arte.tam_que_cabe("titulo", linhas[1], 22, larg)))
+			tam = int(min(arte.tam_que_cabe("titulo", linhas[0], 20, larg), arte.tam_que_cabe("titulo", linhas[1], 20, larg)))
 		var foco = i == _jogo_em_foco()
-		var alt_caixa = 52.0 if linhas.size() == 1 else 76.0
-		arte.caixa(ci, Rect2(pos - Vector2(larg * 0.5 + 10, alt_caixa * 0.5), Vector2(larg + 20, alt_caixa)),
-			Color(0.02, 0.03, 0.07, 0.82), 14, 2 if foco else 0, Arte.com_alfa(jg["cor"], 0.9))
+		var alt_caixa = 44.0 if linhas.size() == 1 else 66.0
+		arte.caixa(ci, Rect2(pos - Vector2(larg * 0.5 + 6, alt_caixa * 0.5), Vector2(larg + 12, alt_caixa)),
+			Color(0.02, 0.03, 0.07, 0.8 if foco else 0.62), 12, 3 if foco else 1, Arte.com_alfa(jg["cor"], 0.95 if foco else 0.5))
 		for li in linhas.size():
-			var dy = 0.0 if linhas.size() == 1 else (li - 0.5) * 26.0
+			var dy = 0.0 if linhas.size() == 1 else (li - 0.5) * 24.0
 			arte.txt_meio(ci, "titulo", pos + Vector2(0, dy), linhas[li], tam, Arte.TEXTO if foco else Arte.TEXTO2, 0)
-		var x = pos.x - 18.0 * (_votos_em(i).size() - 1)
-		for p in _votos_em(i):
-			arte.chip(ci, Vector2(x, pos.y + alt_caixa * 0.5 + 8), "P%d" % (p + 1), 13, Jogos.CORES_JOG[p], Arte.FUNDO, "titulo", 0)
-			x += 36.0
+		var vs = _votos_em(i)
+		var xx = pos.x - 18.0 * (vs.size() - 1)
+		for p in vs:
+			arte.chip(ci, Vector2(xx, pos.y + alt_caixa * 0.5 + 6), "P%d" % (p + 1), 14, Jogos.CORES_JOG[p], Arte.FUNDO, "titulo", 0)
+			xx += 36.0
 
 
 func _votos_em(i: int) -> Array:
@@ -1508,13 +1578,13 @@ func _ui_jogo() -> void:
 	var dur: float = partida.fase_atual.duracao if partida.fase_atual != null else 1.0
 	var ultima: bool = partida.fase == partida.total_fases() - 1
 	var urgente: bool = ultima and partida.intervalo <= 0.0 and resta <= 10.0
-	var k = Arte.PERIGO if urgente else Arte.ROSA
+	var k = Arte.PERIGO if urgente else (Arte.OURO if partida.reta_final else Arte.ROSA)
 	arte.caixa(ci, Rect2(centro - Vector2(76, 76), Vector2(152, 152)), Color(0.05, 0.07, 0.13, 0.95), 76, 2, Color(1, 1, 1, 0.08))
 	arte.anel(ci, centro, 62, 8, resta / dur if partida.intervalo <= 0.0 else 1.0, k)
 	var bate = 1.0 + (0.18 * (1.0 - Arte.sai(fmod(resta, 1.0) / 0.3)) if urgente else 0.0)
 	arte.txt_escala(ci, "numero", centro + Vector2(0, -6), str(int(ceil(resta))), 60,
 		Color(1, 1, 1) if not urgente else Arte.clarear(k, 0.3), bate)
-	arte.txt(ci, "rotulo", centro + Vector2(0, 38), "SEG", 13, Arte.TEXTO3, 0)
+	arte.txt(ci, "rotulo", centro + Vector2(0, 38), "SEG", 15, Arte.TEXTO3, 0)
 	# fases (bolinhas) e nome da fase
 	var nf: int = partida.total_fases()
 	for i in nf:
@@ -1523,21 +1593,33 @@ func _ui_jogo() -> void:
 		var atual: bool = i == partida.fase
 		ci.draw_circle(pos, 9 if atual else 6, Arte.CIANO if (feita or atual) else Color(1, 1, 1, 0.18))
 	_placar()
-	arte.chip(ci, Vector2(W * 0.5, 492), "%s · NÍVEL %d · %s" % [partida.nome_jogo(), partida.fase + 1, partida.nome_fase()], 16,
-		Color(0.05, 0.07, 0.13, 0.9), Arte.TEXTO2, "rotulo", 0)
+	if partida.reta_final:
+		arte.chip(ci, centro + Vector2(96, -40), "×2", 22, Arte.OURO, Arte.FUNDO, "titulo")
 
 
 func _frente_jogo() -> void:
 	var ci = c_frente
 	_selos_desativados()
-	# antes de cada fase: nome e dica da fase, depois 3, 2, 1
+	_laterais_jogo()
+	# antes do nivel 1: o cartao "COMO JOGAR" do jogo escolhido
+	if partida.em_como_jogar():
+		var e0: float = (Jogos.INTERVALO + Jogos.COMO_JOGAR) - partida.intervalo
+		var a0 = Arte.sai(e0 / 0.4) * clamp((partida.intervalo - Jogos.INTERVALO) / 0.3, 0.0, 1.0)
+		ci.draw_rect(Rect2(0, 0, W, H), Color(0.01, 0.015, 0.03, 0.7 * a0))
+		var nomes_seq = []
+		if partida.id_jogo() == "surpresa":
+			for id in partida.sequencia:
+				nomes_seq.append(Jogos.JOGOS[Jogos.indice_jogo(id)]["curto"])
+		_cartao_como_jogar(ci, Rect2(260, 170, 1400, 800), partida.jogo, a0, nomes_seq)
+		return
+	# antes de cada nivel: nome e dica do nivel, depois 3, 2, 1
 	if partida.intervalo > 0.0:
 		var e: float = Jogos.INTERVALO - partida.intervalo
 		var a = Arte.sai(e / 0.3) * (1.0 - Arte.sai((e - (Jogos.INTERVALO - 0.25)) / 0.25))
 		var esc = 1.3 - 0.3 * Arte.sai_volta(e / 0.4)
 		var r = Rect2(260, 520, 1400, 420)
 		arte.caixa(ci, r, Color(0.04, 0.06, 0.12, 0.94 * a), 34, 2, Arte.com_alfa(Arte.CIANO, 0.5 * a), 30, Arte.com_alfa(Arte.CIANO, 0.25 * a))
-		arte.txt(ci, "rotulo", Vector2(960, 576), "%s  ·  NÍVEL %d DE %d" % [partida.nome_jogo(), partida.fase + 1, partida.total_fases()], 22,
+		arte.txt(ci, "rotulo", Vector2(960, 576), "%s  ·  NÍVEL %d DE %d" % [partida.nome_jogo(), partida.fase + 1, partida.total_fases()], 24,
 			Arte.com_alfa(Arte.CIANO, a), 0)
 		arte.txt_escala(ci, "titulo", Vector2(960, 656), partida.nome_fase(), 72, Arte.com_alfa(Arte.TEXTO, a), esc,
 			Arte.com_alfa(Arte.CIANO, a))
@@ -1568,6 +1650,114 @@ func _frente_jogo() -> void:
 			var k: Color = _anuncio["cor"]
 			arte.txt_escala(ci, "titulo", Vector2(960, 640), _anuncio["txt"], 50, Arte.com_alfa(Arte.clarear(k, 0.35), a), esc,
 				Arte.com_alfa(k, a))
+
+
+## paineis grandes dos dois lados da mesa: o que esta acontecendo agora
+func _laterais_jogo() -> void:
+	var ci = c_frente
+	var f = partida.fase_atual
+	if f == null or partida.intervalo > 0.0:
+		return
+	var L = Rect2(64, 540, 620, 440)
+	var R = Rect2(W - 64 - 620, 540, 620, 440)
+	var jg: Dictionary = Jogos.JOGOS[Jogos.indice_jogo(partida.id_nivel())]
+	var k: Color = jg["cor"]
+	if f is Jogos.Batatinha:
+		var parado: bool = f.parado()
+		for r in [L, R]:
+			if parado:
+				var pulso = 0.5 + 0.5 * sin(t * 12.0)
+				arte.caixa(ci, r, Color(0.25, 0.01, 0.03, 0.85), 30, 4, Arte.com_alfa(Jogos.COR_BOMBA, 0.6 + 0.4 * pulso), 40,
+					Arte.com_alfa(Jogos.COR_BOMBA, 0.4 * pulso))
+				arte.txt_escala(ci, "titulo", r.position + Vector2(r.size.x * 0.5, 170), "PAROU!", 110, Color(1, 0.85, 0.85),
+					1.0 + 0.06 * pulso, Jogos.COR_BOMBA)
+				arte.txt(ci, "titulo", r.position + Vector2(r.size.x * 0.5, 300), "NÃO TOQUE!", 44, Arte.TEXTO, 0)
+				arte.txt(ci, "texto", r.position + Vector2(r.size.x * 0.5, 360), "quem mexer perde 150", 26, Arte.TEXTO2, 0)
+			else:
+				arte.caixa(ci, r, Color(0.02, 0.12, 0.09, 0.8), 30, 3, Arte.com_alfa(k, 0.7))
+				var silabas = ["BA", "TA", "TI", "NHA", "FRI", "TA", "1,", "2,", "3"]
+				var n = int(clamp(floor(f.fracao() * silabas.size()) + 1, 1, silabas.size()))
+				var l1 = PoolStringArray(Array(silabas).slice(0, min(n, 6) - 1)).join("-")
+				var l2 = PoolStringArray(Array(silabas).slice(6, n - 1)).join(" ") if n > 6 else ""
+				arte.txt(ci, "rotulo", r.position + Vector2(r.size.x * 0.5, 64), "A MÚSICA ESTÁ TOCANDO", 20, k, 0)
+				arte.txt(ci, "titulo", r.position + Vector2(r.size.x * 0.5, 170), l1, arte.tam_que_cabe("titulo", l1, 64, r.size.x - 60),
+					Arte.TEXTO, 0)
+				arte.txt_escala(ci, "titulo", r.position + Vector2(r.size.x * 0.5, 268), l2, 72, Arte.OURO, 1.0, Arte.com_alfa(Arte.OURO, 0.4))
+				arte.txt(ci, "forte", r.position + Vector2(r.size.x * 0.5, 370), "PEGUE AS LUZES DA SUA COR!", 30, k, 0)
+				arte.barra(ci, Rect2(r.position.x + 60, r.end.y - 40, r.size.x - 120, 12), f.fracao(), Jogos.COR_BOMBA)
+		if f.parado():
+			for i in 2:
+				var x0 = 0.0 if i == 0 else W - 90.0
+				var kk = Color(1, 0, 0.1, 0.22 + 0.1 * sin(t * 12.0))
+				var k0 = Color(1, 0, 0.1, 0.0)
+				ci.draw_polygon(PoolVector2Array([Vector2(x0, 0), Vector2(x0 + 90, 0), Vector2(x0 + 90, H), Vector2(x0, H)]),
+					PoolColorArray([kk if i == 0 else k0, k0 if i == 0 else kk, k0 if i == 0 else kk, kk if i == 0 else k0]))
+		return
+	if f is Jogos.Cadeiras:
+		for r in [L, R]:
+			if f.musica:
+				var pula = abs(sin(t * 6.0)) * 14.0
+				arte.caixa(ci, r, Color(0.14, 0.03, 0.12, 0.8), 30, 3, Arte.com_alfa(k, 0.7))
+				arte.txt(ci, "titulo", r.position + Vector2(r.size.x * 0.5, 170 - pula), "DANCE!", 96, k, 0)
+				arte.txt(ci, "titulo", r.position + Vector2(r.size.x * 0.5, 290), "NÃO TOQUE NA MESA", 36, Arte.TEXTO, 0)
+				arte.txt(ci, "texto", r.position + Vector2(r.size.x * 0.5, 350), "espere a música parar", 26, Arte.TEXTO2, 0)
+			else:
+				arte.caixa(ci, r, Color(0.05, 0.08, 0.16, 0.9), 30, 4, Arte.com_alfa(Color(1, 1, 1), 0.8))
+				arte.txt_escala(ci, "titulo", r.position + Vector2(r.size.x * 0.5, 150), "SENTA!", 110, Arte.TEXTO, 1.0 + 0.05 * sin(t * 20.0), k)
+				var y = 250.0
+				for p in partida.ativos:
+					var l: Array = f.tempos[p]
+					var txt = "%s  %s" % [rotulo_jogador(p), ("%.2f s" % float(l.back())) if (f.sentou[p] and not l.empty()) else "..."]
+					arte.txt(ci, "forte", r.position + Vector2(r.size.x * 0.5, y), txt, 30, Jogos.CORES_JOG[p], 0)
+					y += 44.0
+		return
+	# os outros jogos: o jogo e o nivel na esquerda, o placar ao vivo na direita
+	arte.caixa(ci, L, Color(0.03, 0.05, 0.1, 0.72), 30, 2, Arte.com_alfa(k, 0.55))
+	arte.txt(ci, "rotulo", L.position + Vector2(40, 60), "NÍVEL %d DE %d" % [partida.fase + 1, partida.total_fases()], 20, k)
+	var nome: String = jg["curto"]
+	arte.neon(ci, "titulo", L.position + Vector2(40, 132), nome, arte.tam_que_cabe("titulo", nome, 54, L.size.x - 80), Arte.TEXTO, k, -1, 0.5)
+	arte.txt(ci, "forte", L.position + Vector2(40, 188), partida.nome_fase(), 30, Arte.clarear(k, 0.3))
+	_texto_quebrado(ci, "texto", L.position + Vector2(40, 262), partida.dica(), 26, L.size.x - 80, Arte.TEXTO2)
+	var yi = L.position.y + 330
+	ci.draw_rect(Rect2(L.position.x + 40, yi, 30, 30), Jogos.CORES_JOG[_primeiro_ativo()])
+	arte.txt_meio(ci, "forte", Vector2(L.position.x + 86, yi + 15), "BATA NA SUA COR", 26, Arte.TEXTO, -1)
+	ci.draw_rect(Rect2(L.position.x + 40, yi + 48, 30, 30), Jogos.COR_BOMBA)
+	arte.txt_meio(ci, "forte", Vector2(L.position.x + 86, yi + 63), "FUJA DO VERMELHO", 26, Arte.TEXTO, -1)
+	# direita: lider, reta final e (na lava) o medidor
+	arte.caixa(ci, R, Color(0.03, 0.05, 0.1, 0.72), 30, 2, Arte.com_alfa(Arte.OURO if partida.reta_final else k, 0.55))
+	if partida.reta_final:
+		var pulso = 0.5 + 0.5 * sin(t * 8.0)
+		arte.txt(ci, "rotulo", R.position + Vector2(R.size.x * 0.5, 70), "RETA FINAL", 26, Arte.OURO, 0)
+		arte.txt_escala(ci, "titulo", R.position + Vector2(R.size.x * 0.5, 190), "×2", 140, Arte.OURO, 1.0 + 0.08 * pulso,
+			Arte.com_alfa(Arte.OURO, 0.5))
+		arte.txt(ci, "forte", R.position + Vector2(R.size.x * 0.5, 300), "PONTOS EM DOBRO!", 34, Arte.TEXTO, 0)
+	else:
+		var l = partida.lider()
+		arte.txt(ci, "rotulo", R.position + Vector2(R.size.x * 0.5, 70), "NA LIDERANÇA", 22, Arte.OURO, 0)
+		if l >= 0 and partida.pontos[l] > 0 and partida.ativos.size() > 1:
+			arte.icone_coroa(ci, R.position + Vector2(R.size.x * 0.5, 120), 50, Arte.OURO)
+			arte.txt(ci, "titulo", R.position + Vector2(R.size.x * 0.5, 220), rotulo_jogador(l), 72, Jogos.CORES_JOG[l], 0)
+			var seg = 0
+			for q in partida.ativos:
+				if q != l:
+					seg = int(max(seg, partida.pontos[q]))
+			arte.txt(ci, "forte", R.position + Vector2(R.size.x * 0.5, 290), "+%s pontos na frente" % Arte.milhar(partida.pontos[l] - seg),
+				28, Arte.TEXTO2, 0)
+		elif partida.ativos.size() == 1:
+			arte.txt(ci, "titulo", R.position + Vector2(R.size.x * 0.5, 200), "BATA O", 48, Arte.TEXTO, 0)
+			arte.txt(ci, "titulo", R.position + Vector2(R.size.x * 0.5, 262), "RECORDE!", 56, Arte.OURO, 0)
+			var rec = int(recordes[0]["pontos"]) if not recordes.empty() else 0
+			arte.txt(ci, "forte", R.position + Vector2(R.size.x * 0.5, 320), "recorde: %s" % Arte.milhar(rec), 28, Arte.TEXTO2, 0)
+		else:
+			arte.txt(ci, "titulo", R.position + Vector2(R.size.x * 0.5, 230), "VALENDO!", 64, Arte.TEXTO, 0)
+		if f is Jogos.Lava:
+			var nv: float = f.nivel_lava()
+			var bar = Rect2(R.position.x + 60, R.end.y - 70, R.size.x - 120, 26)
+			arte.txt(ci, "rotulo", bar.position + Vector2(0, -14), "NÍVEL DA LAVA", 18, Jogos.COR_BOMBA)
+			arte.barra(ci, bar, nv, Jogos.COR_BOMBA)
+	var resta_f = partida.resta_fase()
+	arte.barra(ci, Rect2(R.position.x + 60, R.end.y - 26, R.size.x - 120, 8), resta_f / max(0.1, f.duracao),
+		Arte.OURO if partida.reta_final else k)
 
 
 # ---- fim ---------------------------------------------------------------------------------
@@ -1616,6 +1806,11 @@ func _linha_ranking(r: Rect2, p: int, posicao: int, a: float) -> void:
 		arte.icone_coroa(ci, Vector2(r.position.x + 70, cy - (78 if grande else 62)), 44, Arte.com_alfa(Arte.OURO, a))
 	arte.chip(ci, Vector2(r.position.x + 150, cy - 22), rotulo_jogador(p).substr(0, 9), 20, Arte.com_alfa(k, a),
 		Arte.com_alfa(Arte.FUNDO, a), "titulo")
+	var xp = r.position.x + 272
+	for pr in _premios.get(p, []):
+		var cp: Rect2 = arte.chip(ci, Vector2(xp, r.position.y + 12), str(pr), 16,
+			Arte.com_alfa(Arte.OURO, 0.9 * a), Arte.com_alfa(Arte.FUNDO, a), "forte")
+		xp = cp.end.x + 8
 	var pontos = int(round(_pontos_vis[p]))
 	var tam = 96 if grande else 70
 	arte.neon(ci, "numero", Vector2(r.position.x + 270, cy + arte.cap("titulo", tam) * 0.5 - (14 if grande else 8)),
@@ -1627,7 +1822,7 @@ func _linha_ranking(r: Rect2, p: int, posicao: int, a: float) -> void:
 	arte.txt_meio(ci, "numero", Vector2(r.end.x - 36, cy), str(tk), tt, Arte.com_alfa(Arte.OURO, a), 1)
 	arte.icone_ticket(ci, Vector2(r.end.x - 74 - arte.larg("numero", str(tk), tt), cy), 56 if grande else 50,
 		Arte.com_alfa(Arte.OURO, a), Color(0.06, 0.08, 0.15))
-	arte.txt(ci, "rotulo", Vector2(r.end.x - 36, cy + (58 if grande else 44)), "TICKETS", 13, Arte.com_alfa(Arte.TEXTO3, a), 1)
+	arte.txt(ci, "rotulo", Vector2(r.end.x - 36, cy + (58 if grande else 44)), "TICKETS", 16, Arte.com_alfa(Arte.TEXTO3, a), 1)
 
 
 ## mapa de calor como imagem (feito uma vez, no fim da partida)
@@ -1723,7 +1918,7 @@ func _rodape() -> void:
 		JOGO:
 			dica = partida.dica()
 	if dica != "":
-		arte.txt_meio(ci, "texto", Vector2(80, y), dica, 22, Arte.TEXTO3, -1)
+		arte.txt_meio(ci, "texto", Vector2(80, y), dica, arte.tam_que_cabe("texto", dica, 24, 980), Arte.TEXTO3, -1)
 	var modo = ""
 	if config.modo_ficha():
 		modo = "MODO FICHA · %d FICHA%s" % [config.fichas, "S" if config.fichas != 1 else ""]
@@ -1732,16 +1927,16 @@ func _rodape() -> void:
 	var ok: bool = mesa.conectada()
 	var status = ("MESA CONECTADA · %d/12 SENSORES" % mesa.numero_sensores()) if ok else "MESA DESCONECTADA · WI-FI GRIDBLAST"
 	var k = Arte.VERDE if ok else Arte.PERIGO
-	var w: float = arte.larg("rotulo", status, 14) + 64.0
+	var w: float = arte.larg("rotulo", status, 16) + 64.0
 	var r = Rect2(W - 72 - w, y - 20, w, 40)
 	arte.caixa(ci, r, Color(0.05, 0.07, 0.13, 0.85), 20, 1, Arte.com_alfa(k, 0.35))
 	ci.draw_circle(r.position + Vector2(24, 20), 6, Arte.com_alfa(k, 0.6 + 0.4 * sin(t * (2.0 if ok else 6.0))))
-	arte.txt_meio(ci, "rotulo", r.position + Vector2(42, 20), status, 14, Arte.TEXTO2 if ok else k, -1)
+	arte.txt_meio(ci, "rotulo", r.position + Vector2(42, 20), status, 16, Arte.TEXTO2 if ok else k, -1)
 	if modo != "":
-		var wm: float = arte.larg("rotulo", modo, 14) + 40.0
+		var wm: float = arte.larg("rotulo", modo, 16) + 40.0
 		var rm = Rect2(r.position.x - 16 - wm, y - 20, wm, 40)
 		arte.caixa(ci, rm, Color(0.05, 0.07, 0.13, 0.85), 20, 1, Arte.com_alfa(Arte.OURO, 0.45))
-		arte.txt_meio(ci, "rotulo", rm.position + Vector2(20, 20), modo, 14, Arte.OURO, -1)
+		arte.txt_meio(ci, "rotulo", rm.position + Vector2(20, 20), modo, 16, Arte.OURO, -1)
 
 
 func _d_virtual() -> void:

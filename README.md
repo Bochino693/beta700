@@ -2,7 +2,7 @@
 
 Mesa arcade de **144 quadrados de luz** (12 × 12) com toque capacitivo, para até 4 jogadores. O jogo e o placar rodam em **Godot** numa TV Box Android, na TV da torre. Um **ESP32** na mesa lê os sensores e acende os 576 LEDs, e conversa com a TV Box por Wi‑Fi.
 
-6 jogos à escolha (Caça-Luzes, Faixa Vermelha, Quadrado Girando, Memória, Pinta Território e Arena), 3 níveis cada, modos LIVRE, FICHA (moedeiro) e EVENTO (cadastro). Cada jogador entra batendo no ponto da sua posição na mesa.
+12 jogos à escolha (Batatinha Frita 1, 2, 3, Pega-Pega das Cores, O Chão é Lava, Genius, Redemoinho, Fuja do Laser, Cobrinha, Chuva de Meteoros, Toupeira, Dança das Cadeiras, Batata Quente e Surpresa), 3 níveis cada, modos LIVRE, FICHA (moedeiro) e EVENTO (cadastro). Cada jogador entra batendo no ponto da sua posição na mesa.
 
 | Pasta | Conteúdo |
 |-------|----------|

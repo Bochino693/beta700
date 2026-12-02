@@ -511,7 +511,7 @@ VOLUME_FX = {
     "acerto": 0.34, "nota": 0.34, "pinta": 0.3, "ouro": 0.42, "combo": 0.38, "vermelho": 0.42, "erro": 0.3,
     "salva": 0.3, "conta": 0.42, "vai": 0.55, "nivel": 0.45, "faixa": 0.2, "vez": 0.3, "ficha": 0.5,
     "sem_ficha": 0.3, "entrou": 0.45, "voto": 0.32, "tecla": 0.22, "selecionar": 0.4, "escolha": 0.5,
-    "tique": 0.18, "fim": 0.42, "whoosh": 0.16,
+    "tique": 0.18, "fim": 0.42, "whoosh": 0.16, "batatinha": 0.5, "parou": 0.55, "cadeiras": 0.42, "lider": 0.45,
 }
 
 
@@ -525,7 +525,10 @@ def _junta(partes, dur):
 
 
 def fx_acerto():      # tocado com o tom subindo pela escala pentatonica
-    return estereo(_junta([(0.0, pluck_fm(72, 0.35, 1.0)), (0.0, 0.25 * fm(hz(84), 0.2, 2.0, 1.0, 0.06, 0.02))], 0.36), 0.7, 0.18)
+    corpo = pluck_fm(72, 0.4, 1.1)
+    brilho = 0.22 * fm(hz(84), 0.25, 3.0, 1.2, 0.05, 0.02)
+    sub = 0.25 * seno(hz(48), amostras(0.12)) * decai(amostras(0.12), 0.03)
+    return estereo(_junta([(0.0, corpo), (0.0, brilho), (0.0, sub)], 0.42), 0.8, 0.2)
 
 
 def fx_nota():
@@ -550,12 +553,14 @@ def fx_combo():
 
 
 def fx_vermelho():
-    n = amostras(0.45)
+    """erro: 'uou-uou' descendo, grave e redondo (avisa sem doer no ouvido)"""
+    n = amostras(0.55)
     t = tempo(n)
-    corpo = seno(170.0 * 2.0 ** (-t * 2.5), n) * decai(n, 0.14)
-    sopro = filtro(ruido(n), 600.0, "lp", 2) * decai(n, 0.04) * 0.4
-    tom = (fm(hz(64), 0.45, 1.41, 1.5, 0.12, 0.05) + fm(hz(65), 0.45, 1.41, 1.5, 0.12, 0.05)) * 0.18
-    return estereo((corpo + sopro) * env(n, 0.003, 0.0, 1.0, 0.04) + tom, 0.6, 0.12)
+    f = np.where(t < 0.16, 330.0, 247.0) * 2.0 ** (-t * 0.6)
+    voz = filtro(serra(f, n) * 0.5 + seno(f, n) * 0.6, 1400.0, "lp", 2)
+    voz *= env(n, 0.01, 0.0, 1.0, 0.08) * (0.65 + 0.35 * (t > 0.16)) * decai(n, 0.35)
+    baque = seno(90.0 * 2.0 ** (-t * 3.0), n) * decai(n, 0.08) * 0.7
+    return estereo(voz + baque, 0.5, 0.12)
 
 
 def fx_erro():
@@ -689,6 +694,62 @@ def fx_recorde():
     return _fanfarra(s, [64, 72, 76, 79, 83], 1.6)
 
 
+def fx_batatinha():
+    """'Ba-ta-ti-nha fri-ta 1, 2, 3': 9 notas de marimba, melodia original (2,4 s)"""
+    notas = [(67, 0.2), (67, 0.2), (64, 0.2), (67, 0.3), (69, 0.2), (67, 0.3), (72, 0.3), (74, 0.3), (76, 0.5)]
+    partes = []
+    pos = 0.0
+    for m, d in notas:
+        partes.append((pos, fm(hz(m), d + 0.35, 1.0, 1.4, d * 0.8 + 0.1, 0.03) * 0.9))
+        partes.append((pos, 0.3 * fm(hz(m + 12), 0.2, 4.0, 1.0, 0.05)))
+        pos += d * 0.92
+    base = np.zeros(amostras(2.6))
+    for i in range(4):
+        b = bumbo_moderno(0.6)
+        p = amostras(i * 0.6)
+        base[p:p + len(b)] += b[: len(base) - p] * 0.5
+    return estereo(_junta(partes, 2.6) + base, 0.9, 0.2)
+
+
+def fx_parou():
+    """a boneca vira: grave descendo + dois bipes de 'scanner'"""
+    n = amostras(1.0)
+    t = tempo(n)
+    grave = seno(110.0 * 2.0 ** (-t * 1.5), n) * decai(n, 0.4) * 0.9
+    vira = varrer(ruido(n), 2500.0, 300.0) * env(n, 0.02, 0.25, 0.0, 0.1) * 0.25
+    bip = _junta([(0.35, fm(hz(88), 0.12, 1.0, 0.5, 0.05)), (0.55, fm(hz(88), 0.12, 1.0, 0.5, 0.05))], 1.0) * 0.5
+    return estereo(np.tanh((grave + vira) * 1.2) + bip, 0.9, 0.2)
+
+
+def fx_cadeiras():
+    """musiquinha de festa (6 s, para no meio quando a musica 'para')"""
+    bpm = 132.0
+    b = 60.0 / bpm
+    tot = 6.5
+    st = np.zeros((amostras(tot), 2))
+    tema = [72, 76, 79, 76, 77, 81, 84, 81, 79, 76, 72, 76, 74, 77, 79, 74]
+    acordes = [ACORDES_MOD["C"], ACORDES_MOD["F"], ACORDES_MOD["G"], ACORDES_MOD["C"]]
+    k = 0
+    while k * b / 2 < tot - 0.3:
+        tt = k * b / 2
+        mixar(st, pluck_fm(tema[k % len(tema)], b * 0.45, 1.0), amostras(tt), 0.3, -0.3 if k % 2 else 0.3)
+        if k % 2 == 0:
+            mixar(st, bumbo_moderno(0.7), amostras(tt), 0.4 if k % 4 == 0 else 0.0)
+            mixar(st, palma_macia(), amostras(tt), 0.0 if k % 4 == 0 else 0.18)
+            notas, raiz = acordes[(k // 8) % 4]
+            mixar(st, sub_baixo(raiz + 12, b * 0.4), amostras(tt), 0.4)
+        k += 1
+    return limitar(reverb(st, 1.0, 0.15, 0.01, 5000.0, laco=False), 0.6)
+
+
+def fx_lider():
+    partes = [(i * 0.07, pluck_fm(m, 0.45, 1.2)) for i, m in enumerate([67, 72, 79])]
+    x = _junta(partes, 0.9)
+    n = len(x)
+    x += filtro(ruido(n), 6000.0, "hp") * env(n, 0.15, 0.2, 0.0, 0.1) * 0.04
+    return estereo(x, 1.1, 0.25)
+
+
 def fx_chamariz():
     """vinheta da vitrine (chama quem passa): arpejo com batida e um final brilhante"""
     bpm = 124.0
@@ -732,6 +793,7 @@ def main():
         "nivel": fx_nivel(), "faixa": fx_faixa(), "vez": fx_vez(), "ficha": fx_ficha(), "sem_ficha": fx_sem_ficha(),
         "entrou": fx_entrou(), "voto": fx_voto(), "tecla": fx_tecla(), "selecionar": fx_selecionar(),
         "escolha": fx_escolha(), "tique": fx_tique(), "fim": fx_fim(), "whoosh": fx_whoosh(),
+        "batatinha": fx_batatinha(), "parou": fx_parou(), "cadeiras": fx_cadeiras(), "lider": fx_lider(),
     }
     for nome, x in efeitos.items():
         x = np.asarray(x, dtype=float)

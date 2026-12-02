@@ -7,7 +7,7 @@ extends Node
 
 const EFEITOS := ["acerto", "nota", "pinta", "ouro", "combo", "vermelho", "erro", "salva", "conta", "vai", "nivel",
 	"faixa", "vez", "ficha", "sem_ficha", "entrou", "voto", "tecla", "selecionar", "escolha", "tique", "fim",
-	"whoosh", "vitoria", "recorde", "chamariz"]
+	"whoosh", "vitoria", "recorde", "chamariz", "batatinha", "parou", "cadeiras", "lider"]
 const BPM := {"vitrine": 100.0, "jogo": 120.0}
 const CANAIS := 12
 
@@ -83,6 +83,19 @@ func tocar(nome: String, tom: float = 1.0, vol_db: float = 0.0) -> void:
 		_abafar = 3.5
 	elif nome == "chamariz":
 		_abafar = 6.5
+	elif nome == "cadeiras" or nome == "batatinha":
+		_abafar = 6.0   # a trilha abaixa enquanto a musica do jogo toca
+
+
+## para um efeito que ainda esta tocando (a musica da danca das cadeiras)
+func parar(nome: String) -> void:
+	if not _fx.has(nome):
+		return
+	for p in _canais:
+		if p.playing and p.stream == _fx[nome]:
+			p.stop()
+	if nome == "cadeiras" or nome == "batatinha":
+		_abafar = 0.0
 
 
 ## troca a trilha com transicao suave ("" = silencio)

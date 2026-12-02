@@ -1,8 +1,9 @@
 extends Node2D
-## GRID BLAST - fundo vivo da TV: brilhos que passeiam, feixes de luz,
-## particulas subindo e um piso neon que corre, tudo pulsando na batida da
-## musica. Desenhado em modo aditivo (so soma luz) e leve para TV Box:
-## ~70 desenhos por quadro, nada de shader.
+## GRID BLAST - fundo vivo da TV: faixas de aurora ondulando, brilhos que
+## passeiam, feixes de luz, particulas subindo e um piso neon que corre, tudo
+## pulsando na batida da musica e puxado para a cor do jogo da vez.
+## Desenhado em modo aditivo (so soma luz) e leve para TV Box: ~75 desenhos
+## por quadro, nada de shader.
 
 const W := 1920.0
 const H := 1080.0
@@ -12,6 +13,7 @@ var tex: Texture             # brilho radial (arte.tex_brilho)
 var energia = 1.0            # 0 a 1.5: quanto o fundo se mexe
 var batida = 0.0             # 0 a 1: pulso da musica
 var tinta = Color(1, 1, 1)   # mistura de cor (cor de quem esta ganhando)
+var tema = Color("#22E1FF")  # cor do jogo da vez (aurora)
 var t = 0.0
 var _part = []
 var _blobs = []
@@ -54,12 +56,35 @@ func _draw() -> void:
 	if tex == null:
 		return
 	var pulso = 1.0 + 0.35 * batida
+	# 0) tres faixas de aurora ondulando atras de tudo
+	for i in 3:
+		var pts = PoolVector2Array()
+		var cols = PoolColorArray()
+		var y0 = H * (0.22 + 0.2 * i)
+		var amp = 70.0 + 30.0 * i
+		var espessura = 150.0 + 40.0 * sin(t * 0.3 + i)
+		var k: Color = tema.linear_interpolate(CORES[(i + 2) % CORES.size()], 0.45)
+		var ka = Color(k.r, k.g, k.b, 0.055 * energia * pulso)
+		var k0 = Color(k.r, k.g, k.b, 0.0)
+		var n = 24
+		for j in n + 1:
+			var x = W * float(j) / n
+			var y = y0 + amp * sin(x * 0.0032 + t * (0.25 + 0.07 * i) + i * 1.7) + 25.0 * sin(x * 0.011 - t * 0.6)
+			pts.append(Vector2(x, y))
+			cols.append(ka)
+		for j in range(n, -1, -1):
+			var x = W * float(j) / n
+			var y = y0 + amp * sin(x * 0.0032 + t * (0.25 + 0.07 * i) + i * 1.7) + 25.0 * sin(x * 0.011 - t * 0.6)
+			pts.append(Vector2(x, y + espessura))
+			cols.append(k0)
+		draw_polygon(pts, cols)
 	# 1) brilhos grandes passeando devagar
 	for b in _blobs:
 		var c = Vector2(W * (0.5 + 0.42 * sin(t * float(b["fx"]) * TAU * 0.25 + float(b["ox"]))),
 			H * (0.5 + 0.38 * sin(t * float(b["fy"]) * TAU * 0.25 + float(b["oy"]))))
 		var s = float(b["tam"]) * (0.9 + 0.1 * pulso)
-		draw_texture_rect(tex, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, _cor(b["cor"], 0.085 * energia * pulso))
+		draw_texture_rect(tex, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false,
+			_cor((b["cor"] as Color).linear_interpolate(tema, 0.3), 0.1 * energia * pulso))
 	# 2) dois feixes de luz vindo de cima, balancando
 	for i in 2:
 		var base = Vector2(W * (0.2 if i == 0 else 0.8), -60)

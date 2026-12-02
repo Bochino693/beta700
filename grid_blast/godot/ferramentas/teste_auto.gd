@@ -14,8 +14,10 @@ const LADO := 12
 const N := 144
 
 var m: Node
-## [jogadores, jogo]: 0 caca, 1 faixa, 2 girando, 3 memoria, 4 pinta, 5 arena
-var cenarios = [[[0, 1, 2, 3], 0], [[0, 1], 1], [[2], 3], [[1, 2, 3], 2], [[0, 3], 4], [[0, 1, 2, 3], 5]]
+## [jogadores, jogo]: 0 batatinha, 1 pega-pega, 2 lava, 3 genius, 4 redemoinho,
+## 5 laser, 6 cobrinha, 7 meteoros, 8 toupeira, 9 cadeiras, 10 batata, 11 surpresa
+var cenarios = [[[0, 1, 2, 3], 0], [[0, 1], 1], [[2], 2], [[1, 2, 3], 3], [[0, 3], 4], [[0, 1, 2, 3], 5],
+	[[1, 3], 6], [[0, 2], 7], [[3], 8], [[0, 1, 2], 9], [[0, 1, 2, 3], 10], [[1, 2], 11]]
 var i_cen = 0
 var ultimo_estado = -1
 var t_fase = 0.0
@@ -44,7 +46,7 @@ func _ready() -> void:
 		print("=== observando: os toques vem da mesa por UDP ===")
 		return
 	if capturas != "":
-		cenarios = [[[0, 1, 2, 3], 1], [[0, 1], 2], [[1, 2, 3], 3]]
+		cenarios = [[[0, 1, 2, 3], 0], [[0, 1], 9], [[1, 2, 3], 2], [[0, 3], 11]]
 	Engine.time_scale = 2.0 if capturas != "" else 4.0
 	_modo_antes = m.config.modo
 	_fichas_antes = m.config.fichas
@@ -152,6 +154,8 @@ func _process(delta: float) -> void:
 				checar(pt.jogo == cen[1], "o jogo votado foi o escolhido: %s" % pt.nome_jogo())
 				checar(pt.intervalo > 5.0 and pt.fase == 0, "o nivel 1 tambem tem apresentacao e 3, 2, 1")
 			_robos(delta)
+			if pt.em_como_jogar() and pt.intervalo < Jogos.INTERVALO + Jogos.COMO_JOGAR - 1.0:
+				_capturar("3b_como_jogar_%s" % pt.id_jogo(), 0.0)
 			if pt.fase == 0 and pt.em_contagem() and pt.numero_contagem() == 2:
 				_capturar("4_contagem_%dp" % quem.size(), 0.0)
 			if pt.intervalo <= 0.0 and pt.fase_atual.t > pt.fase_atual.duracao * 0.6:
@@ -355,14 +359,14 @@ func _teste_areas() -> void:
 	for c in N:
 		conta[mapa[c] + 1] += 1
 	checar(conta == [36, 36, 36, 0, 36], "com 3 jogadores cada area tem 36 quadrados (6 x 6)")
-	checar(Jogos.painel_em(0) == 0 and Jogos.painel_em(11) == 2 and Jogos.painel_em(143) == 5, "6 paineis de escolha na mesa")
+	checar(Jogos.painel_em(0) == 0 and Jogos.painel_em(11) == 2 and Jogos.painel_em(143) == 11 and Jogos.celulas_painel(4).size() == 12, "12 paineis de escolha na mesa (4 x 3)")
 
 
 ## Faixa vermelha, bloco girando e memoria, conferidos passo a passo
 func _teste_mecanicas() -> void:
 	print("=== mecanicas do vermelho ===")
 	var pt = Jogos.Partida.new([0, 1, 2], 1, 20.0)
-	checar(pt.intervalo == Jogos.INTERVALO, "todo nivel comeca com apresentacao + 3, 2, 1")
+	checar(abs(pt.intervalo - (Jogos.INTERVALO + Jogos.COMO_JOGAR)) < 0.01, "antes do nivel 1: como jogar + nome + 3, 2, 1")
 	# FAIXA
 	var fx = Jogos.Faixa.new(pt, 0)
 	fx.duracao = 20.0
@@ -400,23 +404,23 @@ func _teste_mecanicas() -> void:
 		pt.pressionados[alvo] = 0
 	var dupla = Jogos.Faixa.new(pt, 2)
 	checar(dupla.faixas[0].size() == 2, "nivel 3 da faixa: duas faixas")
-	# BLOCO GIRANDO
-	var gi = Jogos.Girando.new(pt, 0, false)
-	gi.duracao = 20.0
-	var cs0: Array = gi.celulas_obstaculo(0)
-	checar(cs0.size() == 4, "o bloco vermelho tem 2 x 2 quadrados")
-	var antes = str(cs0)
-	for k in 30:
-		gi.atualizar(0.03)
-	checar(str(gi.celulas_obstaculo(0)) != antes, "o bloco anda pela borda da area")
+	# COBRINHA
+	var cb = Jogos.Cobrinha.new(pt, 0)
+	cb.duracao = 20.0
+	var corpo0 = str(cb.celulas_obstaculo(0))
+	for k in 40:
+		cb.atualizar(0.03)
+	checar(str(cb.celulas_obstaculo(0)) != corpo0, "a cobrinha anda pela area")
+	var dentro = true
+	for c in cb.celulas_obstaculo(0):
+		dentro = dentro and Jogos.quadrante(c) == 0
+	checar(dentro, "a cobrinha fica dentro da area do jogador")
 	var v3 = pt.vermelhos[0]
-	gi.tocar(gi.celulas_obstaculo(0)[0])
-	checar(pt.vermelhos[0] == v3 + 1, "bater no bloco tira pontos")
-	var gi2 = Jogos.Girando.new(pt, 1, false)
-	checar(gi2.celulas_obstaculo(0).size() == 8, "nivel 2: dois blocos")
-	checar(gi2.celulas_obstaculo(3).empty(), "quadrante desativado nao tem bloco")
-	# MEMORIA
-	var me = Jogos.Memoria.new(pt, 0)
+	cb.tocar(cb.celulas_obstaculo(0)[0])
+	checar(pt.vermelhos[0] == v3 + 1, "encostar na cobrinha tira pontos")
+	checar(Jogos.Cobrinha.new(pt, 0).celulas_obstaculo(3).empty(), "quadrante desativado nao tem cobra")
+	# GENIUS
+	var me = Jogos.Genius.new(pt, 0)
 	me.duracao = 20.0
 	for k in 200:
 		me.atualizar(0.02)
@@ -426,7 +430,7 @@ func _teste_mecanicas() -> void:
 	var tam = int(me.estado[0]["tam"])
 	for k in tam:
 		me.tocar(me.alvo_bom(0))
-	checar(pt.pontos[0] > antes_p and int(me.estado[0]["tam"]) == tam + 1, "memoria: repetir a sequencia certa aumenta a sequencia")
+	checar(pt.pontos[0] > antes_p and int(me.estado[0]["tam"]) == tam + 1, "genius: repetir a sequencia certa aumenta a sequencia")
 	for k in 200:
 		me.atualizar(0.02)
 		if me.alvo_bom(0) >= 0:
@@ -435,13 +439,111 @@ func _teste_mecanicas() -> void:
 	var errado = me.zona[0][0] if me.zona[0][0] != certo else me.zona[0][1]
 	var p2 = pt.pontos[0]
 	me.tocar(errado)
-	checar(pt.pontos[0] < p2, "memoria: errar a ordem tira pontos")
+	checar(pt.pontos[0] < p2, "genius: errar a ordem tira pontos")
+	# BATATINHA FRITA
+	var bf = Jogos.Batatinha.new(pt, 0)
+	bf.duracao = 20.0
+	for k in 400:
+		bf.atualizar(0.02)
+		if bf.parado():
+			break
+	checar(bf.parado(), "batatinha: a musica para (PAROU!)")
+	var v4 = pt.vermelhos[1]
+	bf.tocar(bf.zona[1][3])
+	checar(pt.vermelhos[1] == v4 + 1, "batatinha: tocar quando parou tira pontos")
+	for k in 300:
+		bf.atualizar(0.02)
+		if not bf.parado():
+			break
+	checar(not bf.parado(), "batatinha: a musica volta e pode pegar de novo")
+	# DANCA DAS CADEIRAS
+	var dc = Jogos.Cadeiras.new(pt, 0)
+	dc.duracao = 20.0
+	var v5 = pt.vermelhos[2]
+	dc.tocar(dc.zona[2][0])
+	checar(pt.vermelhos[2] == v5 + 1, "cadeiras: tocar com a musica tocando tira pontos")
+	for k in 400:
+		dc.atualizar(0.02)
+		if not dc.musica:
+			break
+	var p0 = pt.pontos[0]
+	dc.ms_acendeu = OS.get_ticks_msec() - int(200 / Engine.time_scale)   # reflexo de 0,2 s
+	dc.tocar(dc.cadeira[0])
+	var p1 = pt.pontos[1]
+	dc.ms_acendeu = OS.get_ticks_msec() - int(700 / Engine.time_scale)   # reflexo de 0,7 s
+	dc.tocar(dc.cadeira[1])
+	checar(pt.pontos[0] - p0 > pt.pontos[1] - p1 and pt.pontos[1] > p1, "cadeiras: quem senta primeiro ganha mais (reflexo)")
+	# LAVA
+	var lv = Jogos.Lava.new(pt, 1)
+	lv.duracao = 20.0
+	lv.t = 3.0
+	var lava_cel = -1
+	for c in lv.zona[0]:
+		if lv.lava(c):
+			lava_cel = c
+			break
+	checar(lava_cel >= 0, "lava: a lava sobe pelas bordas")
+	if lava_cel >= 0:
+		var v6 = pt.vermelhos[0]
+		lv.tocar(lava_cel)
+		checar(pt.vermelhos[0] == v6 + 1, "lava: tocar na lava tira pontos")
+	# METEOROS
+	var mt = Jogos.Meteoros.new(pt, 1)
+	mt.duracao = 20.0
+	for k in 60:
+		mt.atualizar(0.03)
+	var est = mt.alvo_bom(0)
+	var pm = pt.pontos[0]
+	if est >= 0:
+		mt.tocar(est)
+	checar(est >= 0 and pt.pontos[0] > pm, "meteoros: pegar a estrela da pontos")
+	# BATATA QUENTE
+	var bq = Jogos.Batata.new(pt, 0)
+	bq.duracao = 20.0
+	var v7 = pt.vermelhos[0]
+	for k in 200:
+		bq.atualizar(0.02)
+	checar(pt.vermelhos[0] > v7, "batata quente: se demorar, ela explode e tira pontos")
+	var cel_b = bq.alvo_bom(1)
+	var pb = pt.pontos[1]
+	bq.tocar(cel_b)
+	checar(pt.pontos[1] > pb and bq.alvo_bom(1) != cel_b, "batata quente: bater nela da pontos e ela pula")
+	# PEGA-PEGA: o ponto vai para o dono da cor
+	var pp = Jogos.PegaPega.new(pt, 0)
+	pp.duracao = 20.0
+	for k in 60:
+		pp.atualizar(0.03)
+	var luz_p2 = pp.alvo_bom(2)
+	var antes2 = pt.pontos[2]
+	pp.tocar(luz_p2)
+	checar(luz_p2 >= 0 and pt.pontos[2] > antes2, "pega-pega: tocar a luz verde da ponto para o P3 (dono da cor)")
+	# REDEMOINHO
+	var rd = Jogos.Redemoinho.new(pt, 1)
+	rd.duracao = 20.0
+	var b0 = str(rd.celulas_obstaculo(0))
+	for k in 20:
+		rd.atualizar(0.05)
+	checar(not rd.celulas_obstaculo(0).empty() and str(rd.celulas_obstaculo(0)) != b0, "redemoinho: os bracos giram")
+	# SURPRESA: 3 jogos diferentes
+	var sp = Jogos.Partida.new([0, 1], Jogos.indice_jogo("surpresa"), 20.0)
+	checar(sp.sequencia.size() == 3 and sp.sequencia[0] != sp.sequencia[1] and sp.sequencia[1] != sp.sequencia[2]
+		and sp.sequencia[0] != sp.sequencia[2] and not sp.sequencia.has("surpresa"), "surpresa: 3 jogos sorteados diferentes")
 	# niveis cada vez mais rapidos
 	var l0 = Jogos.Luzes.new(pt, 0, false, false)
 	var l2 = Jogos.Luzes.new(pt, 2, true, true)
 	l0.gerar(0)
 	l2.gerar(0)
 	checar(float(l2.luzes[0]["total"]) < float(l0.luzes[0]["total"]), "nivel 3 tem luzes mais rapidas que o nivel 1")
+	# reta final: pontos em dobro
+	var rf = Jogos.Partida.new([0], 0, 20.0)
+	rf.reta_final = true
+	rf.ganhar(0, 100, 0)
+	checar(rf.pontos[0] == 200, "reta final: pontos em dobro")
+	# desempate: mesmos pontos, ganha quem acertou mais
+	var de = Jogos.Partida.new([0, 1], 0, 20.0)
+	de.pontos = [500, 500, 0, 0]
+	de.acertos = [9, 7, 0, 0]
+	checar(de.lider() == 0 and de.melhor_que(0, 1), "empate nos pontos: desempata pelos acertos")
 
 
 func _teste_fichas() -> void:
