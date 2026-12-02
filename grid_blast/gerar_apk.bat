@@ -3,15 +3,15 @@ rem ============================================================================
 rem  GRID BLAST - gera o APK para a TV Box (Windows)
 rem ============================================================================
 rem  Clique duas vezes neste arquivo. Ele:
-rem    1. acha o Godot 4.4.1 (ou pergunta onde ele esta, so na primeira vez);
+rem    1. acha o Godot 3.6 (ou pergunta onde ele esta, so na primeira vez);
 rem    2. confere se o Godot ja esta preparado para Android;
-rem    3. importa o projeto e gera  grid_blast\exportado\grid_blast.apk
+rem    3. gera  grid_blast\exportado\grid_blast.apk
 rem
 rem  Preparar o Godot UMA vez (veja o LEIAME, secao "Gerar o APK"):
-rem    - Editor > Gerenciar modelos de exportacao > Baixar e instalar
-rem    - JDK 17 e Android SDK (o jeito mais facil e instalar o Android Studio)
+rem    - Editor > Gerenciar modelos de exportacao > Baixar (Godot 3.6)
+rem    - Android SDK (o jeito mais facil e instalar o Android Studio)
 rem    - Editor > Configuracoes do Editor > Exportar > Android:
-rem      preencher "Java SDK Path" e "Android SDK Path"
+rem      preencher "Android Sdk Path" e "Debug Keystore" (veja o LEIAME)
 rem
 rem  Para usar outro Godot, apague o arquivo godot_caminho.txt desta pasta.
 rem ============================================================================
@@ -23,9 +23,9 @@ set "PROJETO=%PASTA%godot"
 set "SAIDA=%PASTA%exportado"
 set "APK=%SAIDA%\grid_blast.apk"
 set "LEMBRAR=%PASTA%godot_caminho.txt"
-set "VERSAO=4.4.1"
-set "MODELOS=%APPDATA%\Godot\export_templates\%VERSAO%.stable"
-set "CONFIG=%APPDATA%\Godot\editor_settings-4.4.tres"
+set "VERSAO=3.6"
+set "MODELOS=%APPDATA%\Godot\templates\%VERSAO%.stable"
+set "CONFIG=%APPDATA%\Godot\editor_settings-3.tres"
 set "GODOT="
 
 echo.
@@ -62,7 +62,7 @@ if not defined GODOT (
 if not exist "%GODOT%" (
   echo.
   echo  [ERRO] Arquivo do Godot nao encontrado: "%GODOT%"
-  echo  Baixe o Godot %VERSAO% ^(Windows, 64 bits^) em https://godotengine.org/download/archive/
+  echo  Baixe o Godot %VERSAO% ^(Windows, 64 bits, Standard^) em https://godotengine.org/download/archive/3.6-stable/
   goto :fim_erro
 )
 
@@ -83,7 +83,7 @@ if not exist "%MODELOS%\android_debug.apk" (
 )
 if not exist "%CONFIG%" (
   echo.
-  echo  [FALTA] Configuracoes do editor do Godot 4.4 ^(abra o Godot uma vez e feche^).
+  echo  [FALTA] Configuracoes do editor do Godot 3 ^(abra o Godot uma vez e feche^).
   set "FALTA=1"
 ) else (
   findstr /r /c:"export/android/android_sdk_path = \"..*\"" "%CONFIG%" >nul || (
@@ -92,10 +92,11 @@ if not exist "%CONFIG%" (
     echo          Godot ^> Editor ^> Configuracoes do Editor ^> Exportar ^> Android ^> Android SDK Path
     set "FALTA=1"
   )
-  findstr /r /c:"export/android/java_sdk_path = \"..*\"" "%CONFIG%" >nul || (
+  findstr /r /c:"export/android/debug_keystore = \"..*\"" "%CONFIG%" >nul || (
     echo.
-    echo  [FALTA] Caminho do Java ^(JDK 17^).
-    echo          Godot ^> Editor ^> Configuracoes do Editor ^> Exportar ^> Android ^> Java SDK Path
+    echo  [FALTA] Chave de depuracao ^(Debug Keystore^).
+    echo          Veja no LEIAME como criar o debug.keystore e preencha em
+    echo          Godot ^> Editor ^> Configuracoes do Editor ^> Exportar ^> Android ^> Debug Keystore
     set "FALTA=1"
   )
 )
@@ -110,17 +111,14 @@ if not exist "%SAIDA%" mkdir "%SAIDA%"
 if exist "%APK%" del /q "%APK%"
 
 echo.
-echo  [1/2] Importando o projeto ^(fontes, sons, imagens^)... pode levar 1 minuto.
-call :godot --headless --path "%PROJETO%" --import
-echo.
-echo  [2/2] Gerando o APK...
-call :godot --headless --path "%PROJETO%" --export-debug "Android (TV Box)" "%APK%"
+echo  Gerando o APK... na primeira vez pode levar 1 a 2 minutos.
+call :godot --no-window --path "%PROJETO%" --export-debug "Android (TV Box)" "%APK%"
 
 if not exist "%APK%" (
   echo.
   echo  [ERRO] O APK nao foi gerado. Leia as mensagens acima.
   echo  Causas comuns: modelos de exportacao de outra versao do Godot,
-  echo  Android SDK sem "build-tools" ou Java que nao e o JDK 17.
+  echo  Android SDK sem "build-tools" ou chave de depuracao nao configurada.
   goto :fim_erro
 )
 

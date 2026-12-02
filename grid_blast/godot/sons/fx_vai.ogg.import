@@ -1,19 +1,15 @@
 [remap]
 
-importer="oggvorbisstr"
-type="AudioStreamOggVorbis"
-uid="uid://ph8wyqtecvr1"
-path="res://.godot/imported/fx_vai.ogg-6a7198f0f88fb072836a8079c2671455.oggvorbisstr"
+importer="ogg_vorbis"
+type="AudioStreamOGGVorbis"
+path="res://.import/fx_vai.ogg-6a7198f0f88fb072836a8079c2671455.oggstr"
 
 [deps]
 
 source_file="res://sons/fx_vai.ogg"
-dest_files=["res://.godot/imported/fx_vai.ogg-6a7198f0f88fb072836a8079c2671455.oggvorbisstr"]
+dest_files=[ "res://.import/fx_vai.ogg-6a7198f0f88fb072836a8079c2671455.oggstr" ]
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
-bpm=0
-beat_count=0
-bar_beats=4

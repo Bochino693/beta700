@@ -1,43 +1,45 @@
-; GRID BLAST - projeto Godot 4 (testado no 4.4.1)
-; Renderizador "Compatibility" (OpenGL ES 3.0) em PC e Android: e o que roda
-; bem nas TV Box com GPU Mali (G31, G52, G57...). Mali-400/450 so tem
-; OpenGL ES 2.0 e NAO roda Godot 4.
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
-config_version=5
+config_version=4
 
 [application]
 
 config/name="GRID BLAST"
 config/description="Mesa arcade de quadrados de luz - placar na TV"
-config/icon="res://icon.png"
 run/main_scene="res://main.tscn"
-run/max_fps=60
-config/features=PackedStringArray("4.4", "GL Compatibility")
-boot_splash/bg_color=Color(0.0196, 0.0275, 0.0549, 1)
-boot_splash/show_image=true
 boot_splash/image="res://arte/abertura.png"
-boot_splash/fullsize=true
-boot_splash/use_filter=true
+boot_splash/bg_color=Color( 0.0196, 0.0275, 0.0549, 1 )
+config/icon="res://icon.png"
 
 [debug]
 
-gdscript/warnings/integer_division=0
-gdscript/warnings/narrowing_conversion=0
+settings/fps/force_fps=60
+gdscript/warnings/unused_variable=false
+gdscript/warnings/unused_argument=false
+gdscript/warnings/narrowing_conversion=false
+gdscript/warnings/integer_division=false
 
 [display]
 
-window/size/viewport_width=1920
-window/size/viewport_height=1080
-window/size/window_width_override=1280
-window/size/window_height_override=720
-window/stretch/mode="canvas_items"
+window/size/width=1920
+window/size/height=1080
+window/size/test_width=1280
+window/size/test_height=720
+window/handheld/orientation="sensor_landscape"
+window/stretch/mode="2d"
 window/stretch/aspect="keep"
-window/handheld/orientation=0
-window/energy_saving/keep_screen_on=true
 
 [rendering]
 
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
-textures/vram_compression/import_etc2_astc=true
-environment/defaults/default_clear_color=Color(0.0196, 0.0275, 0.0549, 1)
+quality/driver/driver_name="GLES2"
+quality/driver/fallback_to_gles2=true
+vram_compression/import_etc=true
+vram_compression/import_etc2=false
+environment/default_clear_color=Color( 0.0196, 0.0275, 0.0549, 1 )
+quality/2d/use_nvidia_rect_flicker_workaround=false

@@ -1,5 +1,4 @@
-.godot/
-/android/
+.import/
 export/
 *.apk
 *.aab
