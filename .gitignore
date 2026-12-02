@@ -10,3 +10,4 @@ build/
 grid_blast/exportado/
 *.apk
 *.aab
+grid_blast/godot_caminho.txt
