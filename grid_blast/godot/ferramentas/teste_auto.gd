@@ -75,7 +75,11 @@ func _process(delta: float) -> void:
 	var cen: Array = cenarios[mini(i_cen, cenarios.size() - 1)]
 	match m.estado:
 		Main.ATRACAO:
-			_capturar("1_vitrine", 0.5)
+			_capturar("1_vitrine", 2.0)
+			if capturas != "" and not capturado.has("1c_vitrine_recordes"):
+				_capturar("1b_vitrine_jogos", 11.0)
+				_capturar("1c_vitrine_recordes", 20.0)
+				return
 			if testou_timeout:
 				print("\n%s (%d falhas)" % ["TODOS OS TESTES PASSARAM" if falhas == 0 else "TESTES FALHARAM", falhas])
 				get_tree().quit(1 if falhas else 0)
@@ -84,7 +88,7 @@ func _process(delta: float) -> void:
 				tocou = true
 				toque(randi() % N)
 		Main.JOGADORES:
-			_capturar("2_jogadores", 0.5)
+			_capturar("2_jogadores", 0.75)
 			if i_cen >= cenarios.size():
 				if not tocou:
 					tocou = true
@@ -95,7 +99,7 @@ func _process(delta: float) -> void:
 				tocou = true
 				toque(faixa([1, 2, 4].find(cen[1])))
 		Main.ESCOLHA:
-			_capturar("3_escolha", 0.5)
+			_capturar("3_escolha", 0.75)
 			if t_fase > 0.8 and not tocou:
 				tocou = true
 				checar(m.n_jog == cen[1], "faixa escolheu %d jogador(es)" % cen[1])
@@ -117,7 +121,7 @@ func _process(delta: float) -> void:
 				await _capturar("7_mesa_virtual", 10.0)
 				m.mesa_virtual = false
 		Main.FIM:
-			_capturar("6_fim_%d_%dp" % [cen[0], cen[1]], 1.5)
+			_capturar("6_fim_%d_%dp" % [cen[0], cen[1]], 3.3)
 			if not registrado:
 				registrado = true
 				var j = m.jogo

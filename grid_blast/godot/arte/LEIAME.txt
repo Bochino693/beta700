@@ -1,0 +1,16 @@
+LOGO DA EMPRESA NA TV
+=====================
+
+O jogo mostra o logo da Lazer & Sport no canto de cima da TV (e na vitrine).
+Enquanto nao houver um arquivo de imagem, ele desenha o letreiro "L&S  LAZER & SPORT".
+
+Para usar o logo oficial:
+  1. Salve o logo como PNG com fundo transparente, de preferencia com uns
+     240 pixels de altura (largura livre), com o nome:  logo_empresa.png
+  2. Coloque o arquivo nesta pasta (grid_blast/godot/arte/).
+  3. Abra o projeto no Godot uma vez (ele importa a imagem sozinho) e gere o APK de novo.
+
+O logo aparece com 60 pixels de altura na tela de 1920 x 1080. Logos claros
+(branco ou colorido) ficam melhores, porque o fundo do jogo e escuro.
+
+abertura.png = tela de abertura do app (gerada por grid_blast/arte_fonte/gerar_arte.py).

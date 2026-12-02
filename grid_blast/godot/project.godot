@@ -13,8 +13,11 @@ config/icon="res://icon.png"
 run/main_scene="res://main.tscn"
 run/max_fps=60
 config/features=PackedStringArray("4.4", "GL Compatibility")
-boot_splash/bg_color=Color(0.027, 0.039, 0.078, 1)
-boot_splash/show_image=false
+boot_splash/bg_color=Color(0.0196, 0.0275, 0.0549, 1)
+boot_splash/show_image=true
+boot_splash/image="res://arte/abertura.png"
+boot_splash/fullsize=true
+boot_splash/use_filter=true
 
 [debug]
 
@@ -37,4 +40,4 @@ window/energy_saving/keep_screen_on=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
-environment/defaults/default_clear_color=Color(0.027, 0.039, 0.078, 1)
+environment/defaults/default_clear_color=Color(0.0196, 0.0275, 0.0549, 1)

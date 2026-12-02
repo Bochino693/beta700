@@ -1,5 +1,6 @@
 // Arduino falso para rodar o firmware da mesa no PC (testes)
 #pragma once
+#define SIMULADOR_PC 1
 #include <cstdint>
 #include <cstring>
 #include <cstdio>

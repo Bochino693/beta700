@@ -20,6 +20,8 @@ bool simChipPresente[12] = { true, true, true, true, true, true, true, true, tru
 
 #include "../grid_blast_mesa/grid_blast_mesa.ino"
 
+int simCelula(int chip, int eletrodo) { return celulaDe(chip, eletrodo); }
+
 #include <vector>
 #include <map>
 
@@ -77,6 +79,16 @@ static int testesFirmware() {
   CHECA(mascaraChips == 0x0FFF, "12 sensores MPR121 iniciados pelo multiplexador");
   CHECA(Wire.chip[3].reg[0x41] == LIMIAR_TOQUE && Wire.chip[3].reg[0x5E] == 0x8C, "limiar de toque e modo de varredura gravados no chip");
   CHECA(FastLED.segmentos == 4 && FastLED.total == 576, "576 LEDs em 4 saidas paralelas");
+  bool usado[144] = {false};
+  bool mapaOk = true;
+  for (int k = 0; k < 12; k++)
+    for (int e = 0; e < 12; e++) {
+      int c = celulaDe(k, e);
+      mapaOk = mapaOk && !usado[c] && chipDaCelula(c) == k && canalDoChip(k) == (c / 12) / 3;
+      usado[c] = true;
+    }
+  CHECA(mapaOk, "12 chips x 12 eletrodos cobrem os 144 quadrados, 1 bloco 4x3 por chip, 1 canal por faixa");
+  CHECA(celulaDe(4, 0) == 3 * 12 + 4 && celulaDe(4, 11) == 5 * 12 + 7, "chip 4 = faixa 1 (fileiras 3-5), colunas 4-7");
 
   TV tv;
   tv.manda({'P'});

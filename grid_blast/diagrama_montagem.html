@@ -1,0 +1,896 @@
+<title>Fiação da Mesa GRID BLAST</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: folha de montagem - cabecalho, tres figuras largas que rolam de lado no celular, tabelas em grade */
+:root {
+  --bg: #F1F3F7; --painel: #FFFFFF; --fg: #141A2B; --mut: #586277; --linha: #C7CEDA;
+  --acento: #0A7D9C; --faixa: rgba(10, 125, 156, 0.07); --faixa2: rgba(10, 125, 156, 0.13);
+  --w5v: #D02A3C; --w33: #C26600; --wsda: #1C62D6; --wscl: #7A3CCB; --wdados: #0F8A50; --wcu: #A85B16;
+  --f-tit: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --f-txt: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0B0F1A; --painel: #121A2C; --fg: #E6EAF4; --mut: #9AA6C4; --linha: #2C3753;
+  --acento: #22E1FF; --faixa: rgba(34, 225, 255, 0.05); --faixa2: rgba(34, 225, 255, 0.1);
+  --w5v: #FF5C6E; --w33: #F5A524; --wsda: #4E9BFF; --wscl: #B47CFF; --wdados: #3BE37A; --wcu: #E39A4B;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0B0F1A; --painel: #121A2C; --fg: #E6EAF4; --mut: #9AA6C4; --linha: #2C3753;
+  --acento: #22E1FF; --faixa: rgba(34, 225, 255, 0.05); --faixa2: rgba(34, 225, 255, 0.1);
+  --w5v: #FF5C6E; --w33: #F5A524; --wsda: #4E9BFF; --wscl: #B47CFF; --wdados: #3BE37A; --wcu: #E39A4B;
+  color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--f-txt); font-size: 15px; line-height: 1.55; }
+.pagina { max-width: 1240px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 48px; }
+header { display: flex; flex-direction: column; gap: 14px; }
+.sobre { font: 600 12px/1 var(--f-mono); letter-spacing: 0.14em; color: var(--acento); text-transform: uppercase; }
+h1 { font: 700 clamp(30px, 5vw, 46px)/1.08 var(--f-tit); margin: 0; text-wrap: balance; }
+h2 { font: 700 24px/1.2 var(--f-tit); margin: 0; text-wrap: balance; }
+h3 { font: 600 16px/1.3 var(--f-tit); margin: 0; }
+p { margin: 0; max-width: 72ch; }
+.lede { font-size: 17px; color: var(--fg); }
+.modulo { display: flex; flex-wrap: wrap; gap: 10px; }
+.modulo span { max-width: 100%; font: 500 13px/1.3 var(--f-mono); padding: 9px 12px; border: 1px solid var(--linha); border-radius: 8px; background: var(--painel); }
+.legenda { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--mut); }
+.legenda span { display: inline-flex; align-items: center; gap: 8px; }
+.legenda i { display: inline-block; width: 26px; height: 0; border-top: 3px solid; }
+.legenda .l5v { border-color: var(--w5v); } .legenda .l33 { border-color: var(--w33); }
+.legenda .lsda { border-color: var(--wsda); } .legenda .lscl { border-color: var(--wscl); }
+.legenda .ldados { border-color: var(--wdados); } .legenda .lcu { border-color: var(--wcu); }
+.legenda .lgnd { border-color: var(--fg); border-top-width: 2px; }
+section { display: flex; flex-direction: column; gap: 14px; }
+section > header { gap: 6px; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.rolagem { overflow-x: auto; background: var(--painel); border: 1px solid var(--linha); border-radius: 14px; padding: 12px; }
+.rolagem svg { display: block; width: 100%; height: auto; }
+figcaption { font-size: 14px; color: var(--mut); max-width: 90ch; }
+.dica-rolar { font-size: 12px; color: var(--mut); display: none; }
+@media (max-width: 760px) { .dica-rolar { display: block; } }
+
+/* SVG */
+svg .caixa { fill: var(--painel); stroke: var(--fg); stroke-width: 1.5; }
+svg .janela { fill: var(--bg); stroke: var(--linha); stroke-width: 1; }
+svg .faixa { fill: var(--faixa); stroke: none; } svg .faixa-alt { fill: var(--faixa2); }
+svg .bloco { fill: none; stroke: var(--wcu); stroke-width: 1.6; stroke-dasharray: 6 5; }
+svg .anel { fill: none; stroke: var(--wcu); stroke-width: 3; }
+svg .pilula { fill: var(--painel); stroke: var(--wcu); stroke-width: 1.2; }
+svg .t { fill: var(--fg); font-family: var(--f-txt); font-size: 14px; }
+svg .forte { font-weight: 700; }
+svg .t.forte { font-family: var(--f-tit); font-size: 15px; }
+svg .mut { fill: var(--mut); }
+svg .peq { font-size: 12px; }
+svg .mono { fill: var(--fg); font-family: var(--f-mono); font-size: 12.5px; }
+svg .mono.peq { font-size: 11px; }
+svg .mono.mut { fill: var(--mut); }
+svg .w5v { stroke: var(--w5v); stroke-width: 3.5; fill: none; }
+svg .w5vfino { stroke: var(--w5v); stroke-width: 2; fill: none; }
+svg .w33 { stroke: var(--w33); stroke-width: 2.5; fill: none; }
+svg .w33fino { stroke: var(--w33); stroke-width: 2; fill: none; }
+svg .wsda { stroke: var(--wsda); stroke-width: 2.5; fill: none; }
+svg .wscl { stroke: var(--wscl); stroke-width: 2.5; fill: none; }
+svg .wdados { stroke: var(--wdados); stroke-width: 2.5; fill: none; }
+svg .wcu { stroke: var(--wcu); stroke-width: 6; stroke-linecap: round; fill: none; }
+svg .gnd { stroke: var(--fg); stroke-width: 2; fill: none; }
+svg .cap { stroke: var(--fg); stroke-width: 3; }
+svg .resistor { fill: var(--painel); stroke: var(--wdados); stroke-width: 2; }
+svg .fusivel { fill: var(--painel); stroke: var(--w5v); stroke-width: 1.5; }
+svg .fino { stroke: var(--mut); stroke-width: 1.5; fill: none; }
+svg .tracejado { stroke-dasharray: 4 4; }
+svg .d5v { fill: var(--w5v); } svg .d33 { fill: var(--w33); } svg .dsda { fill: var(--wsda); } svg .dscl { fill: var(--wscl); }
+svg .mk { fill: var(--mut); } svg .mk-dados { fill: var(--wdados); }
+svg .caminho { stroke: var(--wdados); stroke-width: 1.6; fill: none; opacity: 0.75; stroke-linejoin: round; }
+svg .seta-led { stroke: var(--wdados); stroke-width: 1.6; fill: none; }
+svg .fim-led { fill: var(--painel); stroke: var(--wdados); stroke-width: 1.6; }
+
+/* tabelas e listas */
+.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 24px; }
+.cartao { background: var(--painel); border: 1px solid var(--linha); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tabela { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+th { font: 600 12px/1.3 var(--f-txt); color: var(--mut); text-transform: uppercase; letter-spacing: 0.06em; }
+code { font-family: var(--f-mono); font-size: 13px; overflow-wrap: anywhere; }
+tr:last-child td { border-bottom: none; }
+.fio { display: inline-block; width: 18px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+ul, ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.alerta { border-left: none; background: var(--painel); border: 1px solid var(--w5v); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.alerta h3 { color: var(--w5v); }
+footer { overflow-wrap: anywhere; font-size: 13px; color: var(--mut); border-top: 1px solid var(--linha); padding-top: 16px; }
+</style>
+<main class="pagina">
+<header>
+  <p class="sobre">GRID BLAST · eletrônica da mesa</p>
+  <h1>Fiação da mesa</h1>
+  <p class="lede">Um ESP32 lê os 144 sensores de toque e acende os 576 LEDs. A mesa é montada em <b>4 faixas iguais de 12 × 3 quadrados</b>, e cada faixa tem o mesmo kit:</p>
+  <div class="modulo"><span>1 canal do TCA9548A</span><span>3 × MPR121 (0x5A · 0x5B · 0x5C)</span><span>1 saída de LED (144 LEDs)</span><span>1 entrada de +5 V com fusível</span></div>
+  <p>Os pinos e endereços são os do firmware <code>grid_blast_mesa.ino</code>. Se mudar algum fio, mude o firmware junto.</p>
+  <div class="legenda" aria-label="Cores dos fios">
+    <span><i class="l5v"></i>+5 V da fonte</span><span><i class="lgnd"></i>GND (⏚ é sempre o mesmo fio)</span>
+    <span><i class="l33"></i>3,3 V do ESP32</span><span><i class="lsda"></i>SDA</span><span><i class="lscl"></i>SCL</span>
+    <span><i class="ldados"></i>dados dos LEDs</span><span><i class="lcu"></i>sensor (cobre)</span>
+  </div>
+</header>
+
+<section>
+  <header><h2>1. Ligação geral</h2></header>
+  <figure>
+    <div class="rolagem"><svg viewBox="0 70 1200 625" role="img" aria-label="Ligação geral: a fonte de 5 V alimenta as 4 faixas de LED, o 74AHCT125 e o ESP32; o ESP32 fala I2C com o TCA9548A, que tem um canal por faixa com 3 MPR121; os GPIO 25, 26, 27 e 32 passam pelo 74AHCT125 e por 330 ohms até o DIN de cada faixa." style="min-width:900px"><defs>
+<marker id="seta-dados" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-dados"/></marker>
+<marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker>
+</defs>
+<line x1="170" y1="150" x2="170" y2="126" class="fino tracejado" marker-end="url(#seta)"/>
+<text x="60" y="116" class="t mut" text-anchor="start">Wi‑Fi “GRIDBLAST” · UDP 4210 → TV Box</text>
+<rect x="60" y="150" width="220" height="410" rx="10" class="caixa" />
+<text x="170" y="178" class="t forte" text-anchor="middle">ESP32 DevKit</text>
+<text x="170" y="196" class="t mut peq" text-anchor="middle">(WROOM)</text>
+<text x="272" y="184" class="mono" text-anchor="end">3V3</text>
+<text x="272" y="254" class="mono" text-anchor="end">GPIO21 · SDA</text>
+<text x="272" y="284" class="mono" text-anchor="end">GPIO22 · SCL</text>
+<text x="272" y="434" class="mono" text-anchor="end">GPIO25</text>
+<text x="272" y="464" class="mono" text-anchor="end">GPIO26</text>
+<text x="272" y="494" class="mono" text-anchor="end">GPIO27</text>
+<text x="272" y="524" class="mono" text-anchor="end">GPIO32</text>
+<text x="170" y="345" class="t mut peq" text-anchor="middle">USB‑C: gravar o firmware</text>
+<text x="110" y="550" class="mono" text-anchor="middle">5V</text>
+<text x="250" y="550" class="mono" text-anchor="middle">GND</text>
+<rect x="430" y="140" width="200" height="200" rx="10" class="caixa" />
+<text x="530" y="164" class="t forte" text-anchor="middle">TCA9548A</text>
+<text x="530" y="182" class="t mut peq" text-anchor="middle">multiplexador I2C · 0x70</text>
+<text x="438" y="214" class="mono" text-anchor="start">VIN</text>
+<text x="438" y="254" class="mono" text-anchor="start">SDA</text>
+<text x="438" y="284" class="mono" text-anchor="start">SCL</text>
+<text x="438" y="314" class="mono" text-anchor="start">GND</text>
+<text x="622" y="209" class="mono" text-anchor="end">SD0/SC0</text>
+<text x="622" y="244" class="mono" text-anchor="end">SD1/SC1</text>
+<text x="622" y="279" class="mono" text-anchor="end">SD2/SC2</text>
+<text x="622" y="314" class="mono" text-anchor="end">SD3/SC3</text>
+<text x="530" y="332" class="t mut peq" text-anchor="middle">A0 A1 A2 → GND</text>
+<polyline points="280,180 350,180 350,210 430,210" class="w33" />
+<polyline points="350,180 350,96 1150,96 1150,304" class="w33" />
+<circle cx="350" cy="180" r="4" class="d33"/>
+<text x="760" y="88" class="t mut peq" text-anchor="middle">3,3 V do ESP32 → TCA9548A e os 12 MPR121</text>
+<line x1="280" y1="250" x2="430" y2="250" class="wsda" />
+<line x1="280" y1="280" x2="430" y2="280" class="wscl" />
+<line x1="430" y1="310" x2="410" y2="310" class="gnd" />
+<line x1="410" y1="310" x2="410" y2="318" class="gnd" />
+<line x1="401" y1="318" x2="419" y2="318" class="gnd" />
+<line x1="404" y1="322" x2="416" y2="322" class="gnd" />
+<line x1="407" y1="326" x2="413" y2="326" class="gnd" />
+<line x1="630" y1="201" x2="790" y2="201" class="wsda" />
+<line x1="630" y1="209" x2="790" y2="209" class="wscl" />
+<rect x="790" y="191" width="330" height="28" rx="6" class="caixa" />
+<text x="802" y="209" class="mono" text-anchor="start">Faixa 0 · MPR121 0x5A 0x5B 0x5C</text>
+<text x="1112" y="209" class="t mut peq" text-anchor="end">fil. 0–2</text>
+<line x1="1172" y1="211" x2="1120" y2="211" class="gnd" />
+<line x1="1150" y1="199" x2="1120" y2="199" class="w33fino" />
+<circle cx="1150" cy="199" r="4" class="d33"/>
+<line x1="630" y1="236" x2="790" y2="236" class="wsda" />
+<line x1="630" y1="244" x2="790" y2="244" class="wscl" />
+<rect x="790" y="226" width="330" height="28" rx="6" class="caixa" />
+<text x="802" y="244" class="mono" text-anchor="start">Faixa 1 · MPR121 0x5A 0x5B 0x5C</text>
+<text x="1112" y="244" class="t mut peq" text-anchor="end">fil. 3–5</text>
+<line x1="1172" y1="246" x2="1120" y2="246" class="gnd" />
+<line x1="1150" y1="234" x2="1120" y2="234" class="w33fino" />
+<circle cx="1150" cy="234" r="4" class="d33"/>
+<line x1="630" y1="271" x2="790" y2="271" class="wsda" />
+<line x1="630" y1="279" x2="790" y2="279" class="wscl" />
+<rect x="790" y="261" width="330" height="28" rx="6" class="caixa" />
+<text x="802" y="279" class="mono" text-anchor="start">Faixa 2 · MPR121 0x5A 0x5B 0x5C</text>
+<text x="1112" y="279" class="t mut peq" text-anchor="end">fil. 6–8</text>
+<line x1="1172" y1="281" x2="1120" y2="281" class="gnd" />
+<line x1="1150" y1="269" x2="1120" y2="269" class="w33fino" />
+<circle cx="1150" cy="269" r="4" class="d33"/>
+<line x1="630" y1="306" x2="790" y2="306" class="wsda" />
+<line x1="630" y1="314" x2="790" y2="314" class="wscl" />
+<rect x="790" y="296" width="330" height="28" rx="6" class="caixa" />
+<text x="802" y="314" class="mono" text-anchor="start">Faixa 3 · MPR121 0x5A 0x5B 0x5C</text>
+<text x="1112" y="314" class="t mut peq" text-anchor="end">fil. 9–11</text>
+<line x1="1172" y1="316" x2="1120" y2="316" class="gnd" />
+<line x1="1150" y1="304" x2="1120" y2="304" class="w33fino" />
+<circle cx="1150" cy="304" r="4" class="d33"/>
+<line x1="1172" y1="211" x2="1172" y2="316" class="gnd" />
+<line x1="1172" y1="316" x2="1172" y2="324" class="gnd" />
+<line x1="1163" y1="324" x2="1181" y2="324" class="gnd" />
+<line x1="1166" y1="328" x2="1178" y2="328" class="gnd" />
+<line x1="1169" y1="332" x2="1175" y2="332" class="gnd" />
+<rect x="430" y="370" width="200" height="185" rx="10" class="caixa" />
+<text x="530" y="392" class="t forte" text-anchor="middle">74AHCT125</text>
+<text x="530" y="409" class="t mut peq" text-anchor="middle">3,3 V → 5 V</text>
+<text x="438" y="434" class="mono" text-anchor="start">1A·2</text>
+<text x="622" y="434" class="mono" text-anchor="end">1Y·3</text>
+<text x="438" y="464" class="mono" text-anchor="start">2A·5</text>
+<text x="622" y="464" class="mono" text-anchor="end">2Y·6</text>
+<text x="438" y="494" class="mono" text-anchor="start">3A·9</text>
+<text x="622" y="494" class="mono" text-anchor="end">3Y·8</text>
+<text x="438" y="524" class="mono" text-anchor="start">4A·12</text>
+<text x="622" y="524" class="mono" text-anchor="end">4Y·11</text>
+<text x="530" y="545" class="t mut peq" text-anchor="middle">OE (1, 4, 10, 13) → GND</text>
+<text x="470" y="568" class="mono peq" text-anchor="end">VCC·14</text>
+<text x="598" y="568" class="mono peq" text-anchor="start">GND·7</text>
+<text x="682" y="545" class="t mut peq" text-anchor="middle">4 × 330 Ω</text>
+<text x="682" y="560" class="t mut peq" text-anchor="middle">perto da fita</text>
+<line x1="280" y1="430" x2="430" y2="430" class="wdados" />
+<line x1="630" y1="430" x2="664" y2="430" class="wdados" />
+<rect x="664" y="425" width="36" height="10" rx="2" class="resistor" />
+<line x1="700" y1="430" x2="790" y2="430" class="wdados" marker-end="url(#seta-dados)"/>
+<rect x="790" y="418" width="330" height="24" rx="6" class="caixa" />
+<text x="802" y="434" class="mono" text-anchor="start">Faixa 0 · DIN · LEDs 0–143</text>
+<text x="1112" y="434" class="t mut peq" text-anchor="end">fil. 0–2</text>
+<line x1="1172" y1="435" x2="1120" y2="435" class="gnd" />
+<line x1="1150" y1="425" x2="1120" y2="425" class="w5vfino" />
+<rect x="1127" y="422" width="15" height="6" rx="1" class="fusivel" />
+<circle cx="1150" cy="425" r="4" class="d5v"/>
+<line x1="280" y1="460" x2="430" y2="460" class="wdados" />
+<line x1="630" y1="460" x2="664" y2="460" class="wdados" />
+<rect x="664" y="455" width="36" height="10" rx="2" class="resistor" />
+<line x1="700" y1="460" x2="790" y2="460" class="wdados" marker-end="url(#seta-dados)"/>
+<rect x="790" y="448" width="330" height="24" rx="6" class="caixa" />
+<text x="802" y="464" class="mono" text-anchor="start">Faixa 1 · DIN · LEDs 144–287</text>
+<text x="1112" y="464" class="t mut peq" text-anchor="end">fil. 3–5</text>
+<line x1="1172" y1="465" x2="1120" y2="465" class="gnd" />
+<line x1="1150" y1="455" x2="1120" y2="455" class="w5vfino" />
+<rect x="1127" y="452" width="15" height="6" rx="1" class="fusivel" />
+<circle cx="1150" cy="455" r="4" class="d5v"/>
+<line x1="280" y1="490" x2="430" y2="490" class="wdados" />
+<line x1="630" y1="490" x2="664" y2="490" class="wdados" />
+<rect x="664" y="485" width="36" height="10" rx="2" class="resistor" />
+<line x1="700" y1="490" x2="790" y2="490" class="wdados" marker-end="url(#seta-dados)"/>
+<rect x="790" y="478" width="330" height="24" rx="6" class="caixa" />
+<text x="802" y="494" class="mono" text-anchor="start">Faixa 2 · DIN · LEDs 288–431</text>
+<text x="1112" y="494" class="t mut peq" text-anchor="end">fil. 6–8</text>
+<line x1="1172" y1="495" x2="1120" y2="495" class="gnd" />
+<line x1="1150" y1="485" x2="1120" y2="485" class="w5vfino" />
+<rect x="1127" y="482" width="15" height="6" rx="1" class="fusivel" />
+<circle cx="1150" cy="485" r="4" class="d5v"/>
+<line x1="280" y1="520" x2="430" y2="520" class="wdados" />
+<line x1="630" y1="520" x2="664" y2="520" class="wdados" />
+<rect x="664" y="515" width="36" height="10" rx="2" class="resistor" />
+<line x1="700" y1="520" x2="790" y2="520" class="wdados" marker-end="url(#seta-dados)"/>
+<rect x="790" y="508" width="330" height="24" rx="6" class="caixa" />
+<text x="802" y="524" class="mono" text-anchor="start">Faixa 3 · DIN · LEDs 432–575</text>
+<text x="1112" y="524" class="t mut peq" text-anchor="end">fil. 9–11</text>
+<line x1="1172" y1="525" x2="1120" y2="525" class="gnd" />
+<line x1="1150" y1="515" x2="1120" y2="515" class="w5vfino" />
+<rect x="1127" y="512" width="15" height="6" rx="1" class="fusivel" />
+<circle cx="1150" cy="515" r="4" class="d5v"/>
+<text x="1135" y="404" class="t mut peq" text-anchor="middle">fusível 10 A</text>
+<line x1="1172" y1="435" x2="1172" y2="526" class="gnd" />
+<line x1="1172" y1="526" x2="1172" y2="534" class="gnd" />
+<line x1="1163" y1="534" x2="1181" y2="534" class="gnd" />
+<line x1="1166" y1="538" x2="1178" y2="538" class="gnd" />
+<line x1="1169" y1="542" x2="1175" y2="542" class="gnd" />
+<rect x="60" y="600" width="220" height="80" rx="10" class="caixa" />
+<text x="170" y="632" class="t forte" text-anchor="middle">Fonte 5 V · 20 A</text>
+<text x="170" y="652" class="t mut peq" text-anchor="middle">(100 W)</text>
+<text x="272" y="624" class="mono" text-anchor="end">+5V</text>
+<text x="272" y="664" class="mono" text-anchor="end">−</text>
+<line x1="280" y1="620" x2="1150" y2="620" class="w5v" />
+<line x1="1150" y1="620" x2="1150" y2="425" class="w5v" />
+<text x="760" y="612" class="t mut peq" text-anchor="middle">+5 V · tronco 2,5 mm² (14 AWG)</text>
+<polyline points="110,560 110,588 330,588 330,620" class="w5v" />
+<circle cx="330" cy="620" r="4" class="d5v"/>
+<line x1="250" y1="560" x2="250" y2="564" class="gnd" />
+<line x1="241" y1="564" x2="259" y2="564" class="gnd" />
+<line x1="244" y1="568" x2="256" y2="568" class="gnd" />
+<line x1="247" y1="572" x2="253" y2="572" class="gnd" />
+<line x1="470" y1="555" x2="470" y2="620" class="w5vfino" />
+<circle cx="470" cy="620" r="4" class="d5v"/>
+<line x1="590" y1="555" x2="590" y2="560" class="gnd" />
+<line x1="590" y1="560" x2="590" y2="566" class="gnd" />
+<line x1="581" y1="566" x2="599" y2="566" class="gnd" />
+<line x1="584" y1="570" x2="596" y2="570" class="gnd" />
+<line x1="587" y1="574" x2="593" y2="574" class="gnd" />
+<line x1="280" y1="660" x2="300" y2="660" class="gnd" />
+<line x1="300" y1="660" x2="300" y2="668" class="gnd" />
+<line x1="291" y1="668" x2="309" y2="668" class="gnd" />
+<line x1="294" y1="672" x2="306" y2="672" class="gnd" />
+<line x1="297" y1="676" x2="303" y2="676" class="gnd" />
+<line x1="1060" y1="620" x2="1060" y2="636" class="w5vfino" />
+<circle cx="1060" cy="620" r="4" class="d5v"/>
+<line x1="1046" y1="636" x2="1074" y2="636" class="cap" />
+<line x1="1046" y1="643" x2="1074" y2="643" class="cap" />
+<line x1="1060" y1="643" x2="1060" y2="649" class="gnd" />
+<line x1="1051" y1="649" x2="1069" y2="649" class="gnd" />
+<line x1="1054" y1="653" x2="1066" y2="653" class="gnd" />
+<line x1="1057" y1="657" x2="1063" y2="657" class="gnd" />
+<text x="1036" y="644" class="t mut peq" text-anchor="end">1000 µF / 10 V no início de cada faixa</text>
+</svg></div>
+    <p class="dica-rolar">Arraste o desenho para o lado para ver tudo.</p>
+    <figcaption>A fonte de 5 V alimenta as fitas, o 74AHCT125 e o ESP32. Os sensores (TCA9548A e MPR121) usam o 3,3 V do ESP32. Cada saída de LED passa pelo 74AHCT125, que transforma os 3,3 V do ESP32 nos 5 V que a fita entende. Todo símbolo ⏚ volta para o “−” da fonte.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <header><h2>2. Uma faixa por dentro: os sensores</h2></header>
+  <figure>
+    <div class="rolagem"><svg viewBox="0 0 1200 560" role="img" aria-label="Faixa 0 por dentro: o canal 0 do TCA9548A liga 3 MPR121 (0x5A com ADDR no GND, 0x5B com ADDR no 3V3, 0x5C com ADDR no SDA); cada um lê um bloco de 4 por 3 quadrados, E0 a E3 na primeira fileira, E4 a E7 na segunda e E8 a E11 na terceira." style="min-width:900px">
+<text x="20" y="44" class="t mut peq" text-anchor="start">SD0 / SC0 do TCA9548A (canal da faixa)</text>
+<line x1="20" y1="60" x2="1182" y2="60" class="wsda" />
+<line x1="20" y1="68" x2="1182" y2="68" class="wscl" />
+<text x="1182" y="54" class="mono peq" text-anchor="end">SDA</text>
+<text x="1182" y="84" class="mono peq" text-anchor="end">SCL</text>
+<line x1="244.0" y1="60" x2="244.0" y2="110" class="wsda" />
+<line x1="256.0" y1="68" x2="256.0" y2="110" class="wscl" />
+<circle cx="244.0" cy="60" r="4" class="dsda"/>
+<circle cx="256.0" cy="68" r="4" class="dscl"/>
+<rect x="135.0" y="110" width="230" height="92" rx="10" class="caixa" />
+<text x="250.0" y="136" class="t forte" text-anchor="middle">MPR121 · 0x5A</text>
+<text x="250.0" y="156" class="t mut peq" text-anchor="middle">chip 0 · colunas 0–3</text>
+<text x="250.0" y="180" class="mono" text-anchor="middle">ADDR → GND</text>
+<line x1="365.0" y1="176" x2="385.0" y2="176" class="gnd" />
+<line x1="385.0" y1="176" x2="385.0" y2="182" class="gnd" />
+<line x1="376.0" y1="182" x2="394.0" y2="182" class="gnd" />
+<line x1="379.0" y1="186" x2="391.0" y2="186" class="gnd" />
+<line x1="382.0" y1="190" x2="388.0" y2="190" class="gnd" />
+<line x1="250.0" y1="202" x2="250.0" y2="266" class="wcu" />
+<text x="260.0" y="236" class="t mut peq" text-anchor="start">12 fios · menos de 15 cm</text>
+<text x="260.0" y="252" class="t mut peq" text-anchor="start">E0–E11 → anéis do bloco</text>
+<rect x="60" y="270" width="380" height="286" rx="10" class="bloco" />
+<rect x="65" y="275" width="88" height="88" rx="8" class="anel" />
+<rect x="70" y="280" width="78" height="78" rx="4" class="janela" />
+<text x="109.0" y="321.0" class="mono forte" text-anchor="middle">E0</text>
+<text x="109.0" y="339.0" class="t mut peq" text-anchor="middle">col 0</text>
+<rect x="159" y="275" width="88" height="88" rx="8" class="anel" />
+<rect x="164" y="280" width="78" height="78" rx="4" class="janela" />
+<text x="203.0" y="321.0" class="mono forte" text-anchor="middle">E1</text>
+<text x="203.0" y="339.0" class="t mut peq" text-anchor="middle">col 1</text>
+<rect x="253" y="275" width="88" height="88" rx="8" class="anel" />
+<rect x="258" y="280" width="78" height="78" rx="4" class="janela" />
+<text x="297.0" y="321.0" class="mono forte" text-anchor="middle">E2</text>
+<text x="297.0" y="339.0" class="t mut peq" text-anchor="middle">col 2</text>
+<rect x="347" y="275" width="88" height="88" rx="8" class="anel" />
+<rect x="352" y="280" width="78" height="78" rx="4" class="janela" />
+<text x="391.0" y="321.0" class="mono forte" text-anchor="middle">E3</text>
+<text x="391.0" y="339.0" class="t mut peq" text-anchor="middle">col 3</text>
+<rect x="65" y="369" width="88" height="88" rx="8" class="anel" />
+<rect x="70" y="374" width="78" height="78" rx="4" class="janela" />
+<text x="109.0" y="415.0" class="mono forte" text-anchor="middle">E4</text>
+<text x="109.0" y="433.0" class="t mut peq" text-anchor="middle">col 0</text>
+<rect x="159" y="369" width="88" height="88" rx="8" class="anel" />
+<rect x="164" y="374" width="78" height="78" rx="4" class="janela" />
+<text x="203.0" y="415.0" class="mono forte" text-anchor="middle">E5</text>
+<text x="203.0" y="433.0" class="t mut peq" text-anchor="middle">col 1</text>
+<rect x="253" y="369" width="88" height="88" rx="8" class="anel" />
+<rect x="258" y="374" width="78" height="78" rx="4" class="janela" />
+<text x="297.0" y="415.0" class="mono forte" text-anchor="middle">E6</text>
+<text x="297.0" y="433.0" class="t mut peq" text-anchor="middle">col 2</text>
+<rect x="347" y="369" width="88" height="88" rx="8" class="anel" />
+<rect x="352" y="374" width="78" height="78" rx="4" class="janela" />
+<text x="391.0" y="415.0" class="mono forte" text-anchor="middle">E7</text>
+<text x="391.0" y="433.0" class="t mut peq" text-anchor="middle">col 3</text>
+<rect x="65" y="463" width="88" height="88" rx="8" class="anel" />
+<rect x="70" y="468" width="78" height="78" rx="4" class="janela" />
+<text x="109.0" y="509.0" class="mono forte" text-anchor="middle">E8</text>
+<text x="109.0" y="527.0" class="t mut peq" text-anchor="middle">col 0</text>
+<rect x="159" y="463" width="88" height="88" rx="8" class="anel" />
+<rect x="164" y="468" width="78" height="78" rx="4" class="janela" />
+<text x="203.0" y="509.0" class="mono forte" text-anchor="middle">E9</text>
+<text x="203.0" y="527.0" class="t mut peq" text-anchor="middle">col 1</text>
+<rect x="253" y="463" width="88" height="88" rx="8" class="anel" />
+<rect x="258" y="468" width="78" height="78" rx="4" class="janela" />
+<text x="297.0" y="509.0" class="mono forte" text-anchor="middle">E10</text>
+<text x="297.0" y="527.0" class="t mut peq" text-anchor="middle">col 2</text>
+<rect x="347" y="463" width="88" height="88" rx="8" class="anel" />
+<rect x="352" y="468" width="78" height="78" rx="4" class="janela" />
+<text x="391.0" y="509.0" class="mono forte" text-anchor="middle">E11</text>
+<text x="391.0" y="527.0" class="t mut peq" text-anchor="middle">col 3</text>
+<line x1="620.0" y1="60" x2="620.0" y2="110" class="wsda" />
+<line x1="632.0" y1="68" x2="632.0" y2="110" class="wscl" />
+<circle cx="620.0" cy="60" r="4" class="dsda"/>
+<circle cx="632.0" cy="68" r="4" class="dscl"/>
+<rect x="511.0" y="110" width="230" height="92" rx="10" class="caixa" />
+<text x="626.0" y="136" class="t forte" text-anchor="middle">MPR121 · 0x5B</text>
+<text x="626.0" y="156" class="t mut peq" text-anchor="middle">chip 1 · colunas 4–7</text>
+<text x="626.0" y="180" class="mono" text-anchor="middle">ADDR → 3V3</text>
+<line x1="741.0" y1="176" x2="766.0" y2="176" class="w33fino" />
+<text x="770.0" y="180" class="mono" text-anchor="start">3V3</text>
+<line x1="626.0" y1="202" x2="626.0" y2="266" class="wcu" />
+<text x="636.0" y="236" class="t mut peq" text-anchor="start">12 fios · menos de 15 cm</text>
+<text x="636.0" y="252" class="t mut peq" text-anchor="start">E0–E11 → anéis do bloco</text>
+<rect x="436" y="270" width="380" height="286" rx="10" class="bloco" />
+<rect x="441" y="275" width="88" height="88" rx="8" class="anel" />
+<rect x="446" y="280" width="78" height="78" rx="4" class="janela" />
+<text x="485.0" y="321.0" class="mono forte" text-anchor="middle">E0</text>
+<text x="485.0" y="339.0" class="t mut peq" text-anchor="middle">col 4</text>
+<rect x="535" y="275" width="88" height="88" rx="8" class="anel" />
+<rect x="540" y="280" width="78" height="78" rx="4" class="janela" />
+<text x="579.0" y="321.0" class="mono forte" text-anchor="middle">E1</text>
+<text x="579.0" y="339.0" class="t mut peq" text-anchor="middle">col 5</text>
+<rect x="629" y="275" width="88" height="88" rx="8" class="anel" />
+<rect x="634" y="280" width="78" height="78" rx="4" class="janela" />
+<text x="673.0" y="321.0" class="mono forte" text-anchor="middle">E2</text>
+<text x="673.0" y="339.0" class="t mut peq" text-anchor="middle">col 6</text>
+<rect x="723" y="275" width="88" height="88" rx="8" class="anel" />
+<rect x="728" y="280" width="78" height="78" rx="4" class="janela" />
+<text x="767.0" y="321.0" class="mono forte" text-anchor="middle">E3</text>
+<text x="767.0" y="339.0" class="t mut peq" text-anchor="middle">col 7</text>
+<rect x="441" y="369" width="88" height="88" rx="8" class="anel" />
+<rect x="446" y="374" width="78" height="78" rx="4" class="janela" />
+<text x="485.0" y="415.0" class="mono forte" text-anchor="middle">E4</text>
+<text x="485.0" y="433.0" class="t mut peq" text-anchor="middle">col 4</text>
+<rect x="535" y="369" width="88" height="88" rx="8" class="anel" />
+<rect x="540" y="374" width="78" height="78" rx="4" class="janela" />
+<text x="579.0" y="415.0" class="mono forte" text-anchor="middle">E5</text>
+<text x="579.0" y="433.0" class="t mut peq" text-anchor="middle">col 5</text>
+<rect x="629" y="369" width="88" height="88" rx="8" class="anel" />
+<rect x="634" y="374" width="78" height="78" rx="4" class="janela" />
+<text x="673.0" y="415.0" class="mono forte" text-anchor="middle">E6</text>
+<text x="673.0" y="433.0" class="t mut peq" text-anchor="middle">col 6</text>
+<rect x="723" y="369" width="88" height="88" rx="8" class="anel" />
+<rect x="728" y="374" width="78" height="78" rx="4" class="janela" />
+<text x="767.0" y="415.0" class="mono forte" text-anchor="middle">E7</text>
+<text x="767.0" y="433.0" class="t mut peq" text-anchor="middle">col 7</text>
+<rect x="441" y="463" width="88" height="88" rx="8" class="anel" />
+<rect x="446" y="468" width="78" height="78" rx="4" class="janela" />
+<text x="485.0" y="509.0" class="mono forte" text-anchor="middle">E8</text>
+<text x="485.0" y="527.0" class="t mut peq" text-anchor="middle">col 4</text>
+<rect x="535" y="463" width="88" height="88" rx="8" class="anel" />
+<rect x="540" y="468" width="78" height="78" rx="4" class="janela" />
+<text x="579.0" y="509.0" class="mono forte" text-anchor="middle">E9</text>
+<text x="579.0" y="527.0" class="t mut peq" text-anchor="middle">col 5</text>
+<rect x="629" y="463" width="88" height="88" rx="8" class="anel" />
+<rect x="634" y="468" width="78" height="78" rx="4" class="janela" />
+<text x="673.0" y="509.0" class="mono forte" text-anchor="middle">E10</text>
+<text x="673.0" y="527.0" class="t mut peq" text-anchor="middle">col 6</text>
+<rect x="723" y="463" width="88" height="88" rx="8" class="anel" />
+<rect x="728" y="468" width="78" height="78" rx="4" class="janela" />
+<text x="767.0" y="509.0" class="mono forte" text-anchor="middle">E11</text>
+<text x="767.0" y="527.0" class="t mut peq" text-anchor="middle">col 7</text>
+<line x1="996.0" y1="60" x2="996.0" y2="110" class="wsda" />
+<line x1="1008.0" y1="68" x2="1008.0" y2="110" class="wscl" />
+<circle cx="996.0" cy="60" r="4" class="dsda"/>
+<circle cx="1008.0" cy="68" r="4" class="dscl"/>
+<rect x="887.0" y="110" width="230" height="92" rx="10" class="caixa" />
+<text x="1002.0" y="136" class="t forte" text-anchor="middle">MPR121 · 0x5C</text>
+<text x="1002.0" y="156" class="t mut peq" text-anchor="middle">chip 2 · colunas 8–11</text>
+<text x="1002.0" y="180" class="mono" text-anchor="middle">ADDR → SDA</text>
+<polyline points="1117.0,176 1137.0,176 1137.0,60" class="wsda" />
+<circle cx="1137.0" cy="60" r="4" class="dsda"/>
+<line x1="1002.0" y1="202" x2="1002.0" y2="266" class="wcu" />
+<text x="1012.0" y="236" class="t mut peq" text-anchor="start">12 fios · menos de 15 cm</text>
+<text x="1012.0" y="252" class="t mut peq" text-anchor="start">E0–E11 → anéis do bloco</text>
+<rect x="812" y="270" width="380" height="286" rx="10" class="bloco" />
+<rect x="817" y="275" width="88" height="88" rx="8" class="anel" />
+<rect x="822" y="280" width="78" height="78" rx="4" class="janela" />
+<text x="861.0" y="321.0" class="mono forte" text-anchor="middle">E0</text>
+<text x="861.0" y="339.0" class="t mut peq" text-anchor="middle">col 8</text>
+<rect x="911" y="275" width="88" height="88" rx="8" class="anel" />
+<rect x="916" y="280" width="78" height="78" rx="4" class="janela" />
+<text x="955.0" y="321.0" class="mono forte" text-anchor="middle">E1</text>
+<text x="955.0" y="339.0" class="t mut peq" text-anchor="middle">col 9</text>
+<rect x="1005" y="275" width="88" height="88" rx="8" class="anel" />
+<rect x="1010" y="280" width="78" height="78" rx="4" class="janela" />
+<text x="1049.0" y="321.0" class="mono forte" text-anchor="middle">E2</text>
+<text x="1049.0" y="339.0" class="t mut peq" text-anchor="middle">col 10</text>
+<rect x="1099" y="275" width="88" height="88" rx="8" class="anel" />
+<rect x="1104" y="280" width="78" height="78" rx="4" class="janela" />
+<text x="1143.0" y="321.0" class="mono forte" text-anchor="middle">E3</text>
+<text x="1143.0" y="339.0" class="t mut peq" text-anchor="middle">col 11</text>
+<rect x="817" y="369" width="88" height="88" rx="8" class="anel" />
+<rect x="822" y="374" width="78" height="78" rx="4" class="janela" />
+<text x="861.0" y="415.0" class="mono forte" text-anchor="middle">E4</text>
+<text x="861.0" y="433.0" class="t mut peq" text-anchor="middle">col 8</text>
+<rect x="911" y="369" width="88" height="88" rx="8" class="anel" />
+<rect x="916" y="374" width="78" height="78" rx="4" class="janela" />
+<text x="955.0" y="415.0" class="mono forte" text-anchor="middle">E5</text>
+<text x="955.0" y="433.0" class="t mut peq" text-anchor="middle">col 9</text>
+<rect x="1005" y="369" width="88" height="88" rx="8" class="anel" />
+<rect x="1010" y="374" width="78" height="78" rx="4" class="janela" />
+<text x="1049.0" y="415.0" class="mono forte" text-anchor="middle">E6</text>
+<text x="1049.0" y="433.0" class="t mut peq" text-anchor="middle">col 10</text>
+<rect x="1099" y="369" width="88" height="88" rx="8" class="anel" />
+<rect x="1104" y="374" width="78" height="78" rx="4" class="janela" />
+<text x="1143.0" y="415.0" class="mono forte" text-anchor="middle">E7</text>
+<text x="1143.0" y="433.0" class="t mut peq" text-anchor="middle">col 11</text>
+<rect x="817" y="463" width="88" height="88" rx="8" class="anel" />
+<rect x="822" y="468" width="78" height="78" rx="4" class="janela" />
+<text x="861.0" y="509.0" class="mono forte" text-anchor="middle">E8</text>
+<text x="861.0" y="527.0" class="t mut peq" text-anchor="middle">col 8</text>
+<rect x="911" y="463" width="88" height="88" rx="8" class="anel" />
+<rect x="916" y="468" width="78" height="78" rx="4" class="janela" />
+<text x="955.0" y="509.0" class="mono forte" text-anchor="middle">E9</text>
+<text x="955.0" y="527.0" class="t mut peq" text-anchor="middle">col 9</text>
+<rect x="1005" y="463" width="88" height="88" rx="8" class="anel" />
+<rect x="1010" y="468" width="78" height="78" rx="4" class="janela" />
+<text x="1049.0" y="509.0" class="mono forte" text-anchor="middle">E10</text>
+<text x="1049.0" y="527.0" class="t mut peq" text-anchor="middle">col 10</text>
+<rect x="1099" y="463" width="88" height="88" rx="8" class="anel" />
+<rect x="1104" y="468" width="78" height="78" rx="4" class="janela" />
+<text x="1143.0" y="509.0" class="mono forte" text-anchor="middle">E11</text>
+<text x="1143.0" y="527.0" class="t mut peq" text-anchor="middle">col 11</text>
+<text x="48" y="323.0" class="t mut peq" text-anchor="end">fil. 0</text>
+<text x="48" y="417.0" class="t mut peq" text-anchor="end">fil. 1</text>
+<text x="48" y="511.0" class="t mut peq" text-anchor="end">fil. 2</text>
+</svg></div>
+    <p class="dica-rolar">Arraste o desenho para o lado para ver tudo.</p>
+    <figcaption>Faixa 0 (fileiras 0–2), no canal 0 do TCA9548A. As faixas 1, 2 e 3 são iguais, nos canais 1, 2 e 3. Cada MPR121 fica no centro do seu bloco de 4 × 3 quadrados, por isso nenhum fio de anel passa de 15 cm. O anel de cobre fica embaixo da linha preta entre os quadrados, para não tapar a luz.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <header><h2>3. Vista de cima: faixas, sensores e o caminho dos LEDs</h2></header>
+  <figure>
+    <div class="rolagem"><svg viewBox="0 0 1100 790" role="img" aria-label="Vista de cima: a torre fica à esquerda; a mesa tem 4 faixas de 3 fileiras, cada uma com um DIN que entra pelo lado da torre e LEDs em zigue-zague; os 12 blocos tracejados são os MPR121 com endereços 0x5A, 0x5B e 0x5C em cada faixa." style="min-width:760px">
+<rect x="244" y="105" width="628" height="158" rx="8" class="faixa" />
+<rect x="244" y="261" width="628" height="158" rx="8" class="faixa faixa-alt" />
+<rect x="244" y="417" width="628" height="158" rx="8" class="faixa" />
+<rect x="244" y="573" width="628" height="158" rx="8" class="faixa faixa-alt" />
+<rect x="250" y="110" width="44" height="44" rx="4" class="janela" />
+<rect x="302" y="110" width="44" height="44" rx="4" class="janela" />
+<rect x="354" y="110" width="44" height="44" rx="4" class="janela" />
+<rect x="406" y="110" width="44" height="44" rx="4" class="janela" />
+<rect x="458" y="110" width="44" height="44" rx="4" class="janela" />
+<rect x="510" y="110" width="44" height="44" rx="4" class="janela" />
+<rect x="562" y="110" width="44" height="44" rx="4" class="janela" />
+<rect x="614" y="110" width="44" height="44" rx="4" class="janela" />
+<rect x="666" y="110" width="44" height="44" rx="4" class="janela" />
+<rect x="718" y="110" width="44" height="44" rx="4" class="janela" />
+<rect x="770" y="110" width="44" height="44" rx="4" class="janela" />
+<rect x="822" y="110" width="44" height="44" rx="4" class="janela" />
+<rect x="250" y="162" width="44" height="44" rx="4" class="janela" />
+<rect x="302" y="162" width="44" height="44" rx="4" class="janela" />
+<rect x="354" y="162" width="44" height="44" rx="4" class="janela" />
+<rect x="406" y="162" width="44" height="44" rx="4" class="janela" />
+<rect x="458" y="162" width="44" height="44" rx="4" class="janela" />
+<rect x="510" y="162" width="44" height="44" rx="4" class="janela" />
+<rect x="562" y="162" width="44" height="44" rx="4" class="janela" />
+<rect x="614" y="162" width="44" height="44" rx="4" class="janela" />
+<rect x="666" y="162" width="44" height="44" rx="4" class="janela" />
+<rect x="718" y="162" width="44" height="44" rx="4" class="janela" />
+<rect x="770" y="162" width="44" height="44" rx="4" class="janela" />
+<rect x="822" y="162" width="44" height="44" rx="4" class="janela" />
+<rect x="250" y="214" width="44" height="44" rx="4" class="janela" />
+<rect x="302" y="214" width="44" height="44" rx="4" class="janela" />
+<rect x="354" y="214" width="44" height="44" rx="4" class="janela" />
+<rect x="406" y="214" width="44" height="44" rx="4" class="janela" />
+<rect x="458" y="214" width="44" height="44" rx="4" class="janela" />
+<rect x="510" y="214" width="44" height="44" rx="4" class="janela" />
+<rect x="562" y="214" width="44" height="44" rx="4" class="janela" />
+<rect x="614" y="214" width="44" height="44" rx="4" class="janela" />
+<rect x="666" y="214" width="44" height="44" rx="4" class="janela" />
+<rect x="718" y="214" width="44" height="44" rx="4" class="janela" />
+<rect x="770" y="214" width="44" height="44" rx="4" class="janela" />
+<rect x="822" y="214" width="44" height="44" rx="4" class="janela" />
+<rect x="250" y="266" width="44" height="44" rx="4" class="janela" />
+<rect x="302" y="266" width="44" height="44" rx="4" class="janela" />
+<rect x="354" y="266" width="44" height="44" rx="4" class="janela" />
+<rect x="406" y="266" width="44" height="44" rx="4" class="janela" />
+<rect x="458" y="266" width="44" height="44" rx="4" class="janela" />
+<rect x="510" y="266" width="44" height="44" rx="4" class="janela" />
+<rect x="562" y="266" width="44" height="44" rx="4" class="janela" />
+<rect x="614" y="266" width="44" height="44" rx="4" class="janela" />
+<rect x="666" y="266" width="44" height="44" rx="4" class="janela" />
+<rect x="718" y="266" width="44" height="44" rx="4" class="janela" />
+<rect x="770" y="266" width="44" height="44" rx="4" class="janela" />
+<rect x="822" y="266" width="44" height="44" rx="4" class="janela" />
+<rect x="250" y="318" width="44" height="44" rx="4" class="janela" />
+<rect x="302" y="318" width="44" height="44" rx="4" class="janela" />
+<rect x="354" y="318" width="44" height="44" rx="4" class="janela" />
+<rect x="406" y="318" width="44" height="44" rx="4" class="janela" />
+<rect x="458" y="318" width="44" height="44" rx="4" class="janela" />
+<rect x="510" y="318" width="44" height="44" rx="4" class="janela" />
+<rect x="562" y="318" width="44" height="44" rx="4" class="janela" />
+<rect x="614" y="318" width="44" height="44" rx="4" class="janela" />
+<rect x="666" y="318" width="44" height="44" rx="4" class="janela" />
+<rect x="718" y="318" width="44" height="44" rx="4" class="janela" />
+<rect x="770" y="318" width="44" height="44" rx="4" class="janela" />
+<rect x="822" y="318" width="44" height="44" rx="4" class="janela" />
+<rect x="250" y="370" width="44" height="44" rx="4" class="janela" />
+<rect x="302" y="370" width="44" height="44" rx="4" class="janela" />
+<rect x="354" y="370" width="44" height="44" rx="4" class="janela" />
+<rect x="406" y="370" width="44" height="44" rx="4" class="janela" />
+<rect x="458" y="370" width="44" height="44" rx="4" class="janela" />
+<rect x="510" y="370" width="44" height="44" rx="4" class="janela" />
+<rect x="562" y="370" width="44" height="44" rx="4" class="janela" />
+<rect x="614" y="370" width="44" height="44" rx="4" class="janela" />
+<rect x="666" y="370" width="44" height="44" rx="4" class="janela" />
+<rect x="718" y="370" width="44" height="44" rx="4" class="janela" />
+<rect x="770" y="370" width="44" height="44" rx="4" class="janela" />
+<rect x="822" y="370" width="44" height="44" rx="4" class="janela" />
+<rect x="250" y="422" width="44" height="44" rx="4" class="janela" />
+<rect x="302" y="422" width="44" height="44" rx="4" class="janela" />
+<rect x="354" y="422" width="44" height="44" rx="4" class="janela" />
+<rect x="406" y="422" width="44" height="44" rx="4" class="janela" />
+<rect x="458" y="422" width="44" height="44" rx="4" class="janela" />
+<rect x="510" y="422" width="44" height="44" rx="4" class="janela" />
+<rect x="562" y="422" width="44" height="44" rx="4" class="janela" />
+<rect x="614" y="422" width="44" height="44" rx="4" class="janela" />
+<rect x="666" y="422" width="44" height="44" rx="4" class="janela" />
+<rect x="718" y="422" width="44" height="44" rx="4" class="janela" />
+<rect x="770" y="422" width="44" height="44" rx="4" class="janela" />
+<rect x="822" y="422" width="44" height="44" rx="4" class="janela" />
+<rect x="250" y="474" width="44" height="44" rx="4" class="janela" />
+<rect x="302" y="474" width="44" height="44" rx="4" class="janela" />
+<rect x="354" y="474" width="44" height="44" rx="4" class="janela" />
+<rect x="406" y="474" width="44" height="44" rx="4" class="janela" />
+<rect x="458" y="474" width="44" height="44" rx="4" class="janela" />
+<rect x="510" y="474" width="44" height="44" rx="4" class="janela" />
+<rect x="562" y="474" width="44" height="44" rx="4" class="janela" />
+<rect x="614" y="474" width="44" height="44" rx="4" class="janela" />
+<rect x="666" y="474" width="44" height="44" rx="4" class="janela" />
+<rect x="718" y="474" width="44" height="44" rx="4" class="janela" />
+<rect x="770" y="474" width="44" height="44" rx="4" class="janela" />
+<rect x="822" y="474" width="44" height="44" rx="4" class="janela" />
+<rect x="250" y="526" width="44" height="44" rx="4" class="janela" />
+<rect x="302" y="526" width="44" height="44" rx="4" class="janela" />
+<rect x="354" y="526" width="44" height="44" rx="4" class="janela" />
+<rect x="406" y="526" width="44" height="44" rx="4" class="janela" />
+<rect x="458" y="526" width="44" height="44" rx="4" class="janela" />
+<rect x="510" y="526" width="44" height="44" rx="4" class="janela" />
+<rect x="562" y="526" width="44" height="44" rx="4" class="janela" />
+<rect x="614" y="526" width="44" height="44" rx="4" class="janela" />
+<rect x="666" y="526" width="44" height="44" rx="4" class="janela" />
+<rect x="718" y="526" width="44" height="44" rx="4" class="janela" />
+<rect x="770" y="526" width="44" height="44" rx="4" class="janela" />
+<rect x="822" y="526" width="44" height="44" rx="4" class="janela" />
+<rect x="250" y="578" width="44" height="44" rx="4" class="janela" />
+<rect x="302" y="578" width="44" height="44" rx="4" class="janela" />
+<rect x="354" y="578" width="44" height="44" rx="4" class="janela" />
+<rect x="406" y="578" width="44" height="44" rx="4" class="janela" />
+<rect x="458" y="578" width="44" height="44" rx="4" class="janela" />
+<rect x="510" y="578" width="44" height="44" rx="4" class="janela" />
+<rect x="562" y="578" width="44" height="44" rx="4" class="janela" />
+<rect x="614" y="578" width="44" height="44" rx="4" class="janela" />
+<rect x="666" y="578" width="44" height="44" rx="4" class="janela" />
+<rect x="718" y="578" width="44" height="44" rx="4" class="janela" />
+<rect x="770" y="578" width="44" height="44" rx="4" class="janela" />
+<rect x="822" y="578" width="44" height="44" rx="4" class="janela" />
+<rect x="250" y="630" width="44" height="44" rx="4" class="janela" />
+<rect x="302" y="630" width="44" height="44" rx="4" class="janela" />
+<rect x="354" y="630" width="44" height="44" rx="4" class="janela" />
+<rect x="406" y="630" width="44" height="44" rx="4" class="janela" />
+<rect x="458" y="630" width="44" height="44" rx="4" class="janela" />
+<rect x="510" y="630" width="44" height="44" rx="4" class="janela" />
+<rect x="562" y="630" width="44" height="44" rx="4" class="janela" />
+<rect x="614" y="630" width="44" height="44" rx="4" class="janela" />
+<rect x="666" y="630" width="44" height="44" rx="4" class="janela" />
+<rect x="718" y="630" width="44" height="44" rx="4" class="janela" />
+<rect x="770" y="630" width="44" height="44" rx="4" class="janela" />
+<rect x="822" y="630" width="44" height="44" rx="4" class="janela" />
+<rect x="250" y="682" width="44" height="44" rx="4" class="janela" />
+<rect x="302" y="682" width="44" height="44" rx="4" class="janela" />
+<rect x="354" y="682" width="44" height="44" rx="4" class="janela" />
+<rect x="406" y="682" width="44" height="44" rx="4" class="janela" />
+<rect x="458" y="682" width="44" height="44" rx="4" class="janela" />
+<rect x="510" y="682" width="44" height="44" rx="4" class="janela" />
+<rect x="562" y="682" width="44" height="44" rx="4" class="janela" />
+<rect x="614" y="682" width="44" height="44" rx="4" class="janela" />
+<rect x="666" y="682" width="44" height="44" rx="4" class="janela" />
+<rect x="718" y="682" width="44" height="44" rx="4" class="janela" />
+<rect x="770" y="682" width="44" height="44" rx="4" class="janela" />
+<rect x="822" y="682" width="44" height="44" rx="4" class="janela" />
+<rect x="247" y="107" width="206" height="154" rx="6" class="bloco" />
+<rect x="324.0" y="173.0" width="52" height="22" rx="11" class="pilula" />
+<text x="350.0" y="188.0" class="mono peq forte" text-anchor="middle">0x5A</text>
+<rect x="455" y="107" width="206" height="154" rx="6" class="bloco" />
+<rect x="532.0" y="173.0" width="52" height="22" rx="11" class="pilula" />
+<text x="558.0" y="188.0" class="mono peq forte" text-anchor="middle">0x5B</text>
+<rect x="663" y="107" width="206" height="154" rx="6" class="bloco" />
+<rect x="740.0" y="173.0" width="52" height="22" rx="11" class="pilula" />
+<text x="766.0" y="188.0" class="mono peq forte" text-anchor="middle">0x5C</text>
+<rect x="247" y="263" width="206" height="154" rx="6" class="bloco" />
+<rect x="324.0" y="329.0" width="52" height="22" rx="11" class="pilula" />
+<text x="350.0" y="344.0" class="mono peq forte" text-anchor="middle">0x5A</text>
+<rect x="455" y="263" width="206" height="154" rx="6" class="bloco" />
+<rect x="532.0" y="329.0" width="52" height="22" rx="11" class="pilula" />
+<text x="558.0" y="344.0" class="mono peq forte" text-anchor="middle">0x5B</text>
+<rect x="663" y="263" width="206" height="154" rx="6" class="bloco" />
+<rect x="740.0" y="329.0" width="52" height="22" rx="11" class="pilula" />
+<text x="766.0" y="344.0" class="mono peq forte" text-anchor="middle">0x5C</text>
+<rect x="247" y="419" width="206" height="154" rx="6" class="bloco" />
+<rect x="324.0" y="485.0" width="52" height="22" rx="11" class="pilula" />
+<text x="350.0" y="500.0" class="mono peq forte" text-anchor="middle">0x5A</text>
+<rect x="455" y="419" width="206" height="154" rx="6" class="bloco" />
+<rect x="532.0" y="485.0" width="52" height="22" rx="11" class="pilula" />
+<text x="558.0" y="500.0" class="mono peq forte" text-anchor="middle">0x5B</text>
+<rect x="663" y="419" width="206" height="154" rx="6" class="bloco" />
+<rect x="740.0" y="485.0" width="52" height="22" rx="11" class="pilula" />
+<text x="766.0" y="500.0" class="mono peq forte" text-anchor="middle">0x5C</text>
+<rect x="247" y="575" width="206" height="154" rx="6" class="bloco" />
+<rect x="324.0" y="641.0" width="52" height="22" rx="11" class="pilula" />
+<text x="350.0" y="656.0" class="mono peq forte" text-anchor="middle">0x5A</text>
+<rect x="455" y="575" width="206" height="154" rx="6" class="bloco" />
+<rect x="532.0" y="641.0" width="52" height="22" rx="11" class="pilula" />
+<text x="558.0" y="656.0" class="mono peq forte" text-anchor="middle">0x5B</text>
+<rect x="663" y="575" width="206" height="154" rx="6" class="bloco" />
+<rect x="740.0" y="641.0" width="52" height="22" rx="11" class="pilula" />
+<text x="766.0" y="656.0" class="mono peq forte" text-anchor="middle">0x5C</text>
+<polyline points="261.0,121.0 855.0,121.0 855.0,143.0 261.0,143.0 261.0,173.0 855.0,173.0 855.0,195.0 261.0,195.0 261.0,225.0 855.0,225.0 855.0,247.0 261.0,247.0" class="caminho" />
+<line x1="548.0" y1="121.0" x2="564.0" y2="121.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="568.0" y1="143.0" x2="552.0" y2="143.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="548.0" y1="173.0" x2="564.0" y2="173.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="568.0" y1="195.0" x2="552.0" y2="195.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="548.0" y1="225.0" x2="564.0" y2="225.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="568.0" y1="247.0" x2="552.0" y2="247.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<circle cx="261.0" cy="247.0" r="3.5" class="fim-led"/>
+<polyline points="261.0,277.0 855.0,277.0 855.0,299.0 261.0,299.0 261.0,329.0 855.0,329.0 855.0,351.0 261.0,351.0 261.0,381.0 855.0,381.0 855.0,403.0 261.0,403.0" class="caminho" />
+<line x1="548.0" y1="277.0" x2="564.0" y2="277.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="568.0" y1="299.0" x2="552.0" y2="299.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="548.0" y1="329.0" x2="564.0" y2="329.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="568.0" y1="351.0" x2="552.0" y2="351.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="548.0" y1="381.0" x2="564.0" y2="381.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="568.0" y1="403.0" x2="552.0" y2="403.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<circle cx="261.0" cy="403.0" r="3.5" class="fim-led"/>
+<polyline points="261.0,433.0 855.0,433.0 855.0,455.0 261.0,455.0 261.0,485.0 855.0,485.0 855.0,507.0 261.0,507.0 261.0,537.0 855.0,537.0 855.0,559.0 261.0,559.0" class="caminho" />
+<line x1="548.0" y1="433.0" x2="564.0" y2="433.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="568.0" y1="455.0" x2="552.0" y2="455.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="548.0" y1="485.0" x2="564.0" y2="485.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="568.0" y1="507.0" x2="552.0" y2="507.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="548.0" y1="537.0" x2="564.0" y2="537.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="568.0" y1="559.0" x2="552.0" y2="559.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<circle cx="261.0" cy="559.0" r="3.5" class="fim-led"/>
+<polyline points="261.0,589.0 855.0,589.0 855.0,611.0 261.0,611.0 261.0,641.0 855.0,641.0 855.0,663.0 261.0,663.0 261.0,693.0 855.0,693.0 855.0,715.0 261.0,715.0" class="caminho" />
+<line x1="548.0" y1="589.0" x2="564.0" y2="589.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="568.0" y1="611.0" x2="552.0" y2="611.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="548.0" y1="641.0" x2="564.0" y2="641.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="568.0" y1="663.0" x2="552.0" y2="663.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="548.0" y1="693.0" x2="564.0" y2="693.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<line x1="568.0" y1="715.0" x2="552.0" y2="715.0" class="seta-led" marker-end="url(#seta-dados)"/>
+<circle cx="261.0" cy="715.0" r="3.5" class="fim-led"/>
+<rect x="20" y="300" width="54" height="250" rx="8" class="caixa" />
+<text x="47" y="425" class="t forte" text-anchor="middle" transform="rotate(-90 47 425)">TORRE · TV</text>
+<rect x="96" y="360" width="110" height="130" rx="8" class="caixa" />
+<text x="151" y="386" class="t forte" text-anchor="middle">ESP32</text>
+<text x="151" y="404" class="t mut peq" text-anchor="middle">TCA9548A</text>
+<text x="151" y="420" class="t mut peq" text-anchor="middle">74AHCT125</text>
+<text x="151" y="438" class="t mut peq" text-anchor="middle">fonte 5 V</text>
+<polyline points="206,452 222,452 222,121.0 248,121.0" class="wdados" marker-end="url(#seta-dados)"/>
+<polyline points="206,461 218,461 218,277.0 248,277.0" class="wdados" marker-end="url(#seta-dados)"/>
+<polyline points="206,470 214,470 214,433.0 248,433.0" class="wdados" marker-end="url(#seta-dados)"/>
+<polyline points="206,479 210,479 210,589.0 248,589.0" class="wdados" marker-end="url(#seta-dados)"/>
+<text x="916" y="176.0" class="t forte" text-anchor="start">Faixa 0</text>
+<text x="916" y="194.0" class="mono peq" text-anchor="start">canal 0 · GPIO25</text>
+<text x="916" y="210.0" class="t mut peq" text-anchor="start">LEDs 0–143</text>
+<text x="916" y="332.0" class="t forte" text-anchor="start">Faixa 1</text>
+<text x="916" y="350.0" class="mono peq" text-anchor="start">canal 1 · GPIO26</text>
+<text x="916" y="366.0" class="t mut peq" text-anchor="start">LEDs 144–287</text>
+<text x="916" y="488.0" class="t forte" text-anchor="start">Faixa 2</text>
+<text x="916" y="506.0" class="mono peq" text-anchor="start">canal 2 · GPIO27</text>
+<text x="916" y="522.0" class="t mut peq" text-anchor="start">LEDs 288–431</text>
+<text x="916" y="644.0" class="t forte" text-anchor="start">Faixa 3</text>
+<text x="916" y="662.0" class="mono peq" text-anchor="start">canal 3 · GPIO32</text>
+<text x="916" y="678.0" class="t mut peq" text-anchor="start">LEDs 432–575</text>
+<text x="880" y="136.0" class="mono peq mut" text-anchor="start">0</text>
+<text x="880" y="188.0" class="mono peq mut" text-anchor="start">1</text>
+<text x="880" y="240.0" class="mono peq mut" text-anchor="start">2</text>
+<text x="880" y="292.0" class="mono peq mut" text-anchor="start">3</text>
+<text x="880" y="344.0" class="mono peq mut" text-anchor="start">4</text>
+<text x="880" y="396.0" class="mono peq mut" text-anchor="start">5</text>
+<text x="880" y="448.0" class="mono peq mut" text-anchor="start">6</text>
+<text x="880" y="500.0" class="mono peq mut" text-anchor="start">7</text>
+<text x="880" y="552.0" class="mono peq mut" text-anchor="start">8</text>
+<text x="880" y="604.0" class="mono peq mut" text-anchor="start">9</text>
+<text x="880" y="656.0" class="mono peq mut" text-anchor="start">10</text>
+<text x="880" y="708.0" class="mono peq mut" text-anchor="start">11</text>
+<text x="272.0" y="98" class="mono peq mut" text-anchor="middle">0</text>
+<text x="324.0" y="98" class="mono peq mut" text-anchor="middle">1</text>
+<text x="376.0" y="98" class="mono peq mut" text-anchor="middle">2</text>
+<text x="428.0" y="98" class="mono peq mut" text-anchor="middle">3</text>
+<text x="480.0" y="98" class="mono peq mut" text-anchor="middle">4</text>
+<text x="532.0" y="98" class="mono peq mut" text-anchor="middle">5</text>
+<text x="584.0" y="98" class="mono peq mut" text-anchor="middle">6</text>
+<text x="636.0" y="98" class="mono peq mut" text-anchor="middle">7</text>
+<text x="688.0" y="98" class="mono peq mut" text-anchor="middle">8</text>
+<text x="740.0" y="98" class="mono peq mut" text-anchor="middle">9</text>
+<text x="792.0" y="98" class="mono peq mut" text-anchor="middle">10</text>
+<text x="844.0" y="98" class="mono peq mut" text-anchor="middle">11</text>
+<text x="402.0" y="70" class="t forte" text-anchor="middle">P1</text>
+<text x="714.0" y="70" class="t forte" text-anchor="middle">P2</text>
+<text x="558.0" y="48" class="t mut peq" text-anchor="middle">lado de cima (fileira 0)</text>
+<text x="402.0" y="760" class="t forte" text-anchor="middle">P3 · 1P</text>
+<text x="714.0" y="760" class="t forte" text-anchor="middle">P4</text>
+<text x="558.0" y="782" class="t mut peq" text-anchor="middle">lado de baixo (fileira 11)</text>
+</svg></div>
+    <p class="dica-rolar">Arraste o desenho para o lado para ver tudo.</p>
+    <figcaption>Cada faixa é um pedaço de fita separado (2 × 2 LEDs por quadrado). O DIN entra pelo lado da torre e a fita anda em zigue-zague: a fileira de LED de cima vai da esquerda para a direita, a de baixo volta. O círculo vazio marca o último LED de cada faixa. Os blocos tracejados são os 12 MPR121.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <header><h2>4. Tabelas de ligação</h2></header>
+  <div class="grade">
+    <div class="cartao">
+      <h3>ESP32 DevKit</h3>
+      <div class="tabela"><table>
+        <thead><tr><th>Pino</th><th>Vai para</th></tr></thead>
+        <tbody>
+          <tr><td><span class="fio" style="border-color:var(--w5v)"></span><code>5V</code></td><td>+5 V da fonte</td></tr>
+          <tr><td><span class="fio" style="border-color:var(--fg)"></span><code>GND</code></td><td>GND comum (− da fonte)</td></tr>
+          <tr><td><span class="fio" style="border-color:var(--w33)"></span><code>3V3</code></td><td>VIN do TCA9548A e VCC dos 12 MPR121</td></tr>
+          <tr><td><span class="fio" style="border-color:var(--wsda)"></span><code>GPIO21</code></td><td>SDA do TCA9548A</td></tr>
+          <tr><td><span class="fio" style="border-color:var(--wscl)"></span><code>GPIO22</code></td><td>SCL do TCA9548A</td></tr>
+          <tr><td><span class="fio" style="border-color:var(--wdados)"></span><code>GPIO25 26 27 32</code></td><td>entradas 1A, 2A, 3A, 4A do 74AHCT125 (faixas 0 a 3)</td></tr>
+          <tr><td><code>USB‑C</code></td><td>computador, só para gravar o firmware e ver o Monitor Serial</td></tr>
+        </tbody></table></div>
+    </div>
+    <div class="cartao">
+      <h3>Saídas de LED (74AHCT125 → 330 Ω → DIN)</h3>
+      <div class="tabela"><table>
+        <thead><tr><th>Faixa</th><th>ESP32</th><th>74AHCT125</th><th>Fileiras</th><th>Fileiras de LED</th><th>LEDs</th></tr></thead>
+        <tbody><tr><td><b>Faixa 0</b></td><td><code>GPIO25</code></td><td>pino 2 → pino 3</td><td>0–2</td><td>0–5</td><td>0–143</td></tr><tr><td><b>Faixa 1</b></td><td><code>GPIO26</code></td><td>pino 5 → pino 6</td><td>3–5</td><td>6–11</td><td>144–287</td></tr><tr><td><b>Faixa 2</b></td><td><code>GPIO27</code></td><td>pino 9 → pino 8</td><td>6–8</td><td>12–17</td><td>288–431</td></tr><tr><td><b>Faixa 3</b></td><td><code>GPIO32</code></td><td>pino 12 → pino 11</td><td>9–11</td><td>18–23</td><td>432–575</td></tr></tbody></table></div>
+      <p>No 74AHCT125: pino 14 no +5 V, pino 7 no GND e os pinos 1, 4, 10 e 13 (OE) no GND.</p>
+    </div>
+    <div class="cartao">
+      <h3>Os 12 MPR121</h3>
+      <div class="tabela"><table>
+        <thead><tr><th>Faixa</th><th>Canal TCA</th><th>0x5A<br>ADDR→GND<br>colunas 0–3</th><th>0x5B<br>ADDR→3V3<br>colunas 4–7</th><th>0x5C<br>ADDR→SDA<br>colunas 8–11</th></tr></thead>
+        <tbody><tr><td><b>Faixa 0</b> · fileiras 0–2</td><td><code>SD0/SC0</code></td><td>chip 0</td><td>chip 1</td><td>chip 2</td></tr><tr><td><b>Faixa 1</b> · fileiras 3–5</td><td><code>SD1/SC1</code></td><td>chip 3</td><td>chip 4</td><td>chip 5</td></tr><tr><td><b>Faixa 2</b> · fileiras 6–8</td><td><code>SD2/SC2</code></td><td>chip 6</td><td>chip 7</td><td>chip 8</td></tr><tr><td><b>Faixa 3</b> · fileiras 9–11</td><td><code>SD3/SC3</code></td><td>chip 9</td><td>chip 10</td><td>chip 11</td></tr></tbody></table></div>
+      <p>Eletrodos dentro do bloco: <code>E0–E3</code> na fileira de cima do bloco, <code>E4–E7</code> na do meio e <code>E8–E11</code> na de baixo, sempre da coluna menor para a maior.</p>
+    </div>
+    <div class="cartao">
+      <h3>Fonte e fios</h3>
+      <ul>
+        <li><b>Fonte 5 V · 20 A (100 W).</b> O firmware limita os LEDs a 15 A (<code>FONTE_5V_MA</code>).</li>
+        <li><b>Tronco +5 V e GND:</b> 2,5 mm² (14 AWG).</li>
+        <li><b>Cada faixa:</b> +5 V e GND em 1,5 mm² (16 AWG), fusível de 10 A no +5 V e capacitor de 1000 µF / 10 V entre + e − no começo da fita.</li>
+        <li><b>Dados:</b> fio curto do 74AHCT125 até o DIN, com o resistor de 330 Ω perto da fita.</li>
+        <li><b>Sensores:</b> fio do anel até o MPR121 com menos de 15 cm. Cruze os fios de LED em ângulo reto, nunca lado a lado.</li>
+        <li><b>I2C de cada faixa:</b> cabo curto (até ~50 cm), com SDA e SCL trançados junto com um GND.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="grade">
+    <div class="alerta">
+      <h3>Antes de ligar a fonte</h3>
+      <ul>
+        <li>O GND da fonte, do ESP32, do 74AHCT125, das 4 fitas e dos sensores está tudo ligado junto.</li>
+        <li>As fitas recebem +5 V direto da fonte, nunca pelo ESP32.</li>
+        <li>TCA9548A e MPR121 estão no <b>3,3 V</b>, não no 5 V.</li>
+        <li>Nas plaquinhas MPR121 mais baratas, o pino ADDR costuma vir ligado ao GND por uma trilha. Para os endereços 0x5B e 0x5C, corte essa trilha antes de ligar o ADDR no 3V3 ou no SDA.</li>
+        <li>Pinos OE do 74AHCT125 (1, 4, 10, 13) no GND. Soltos, o sinal não sai.</li>
+      </ul>
+    </div>
+    <div class="cartao">
+      <h3>Primeiro teste, sem a TV Box</h3>
+      <ol>
+        <li>Monte uma faixa só, grave o firmware e ligue.</li>
+        <li>A mesa mostra um arco-íris fraco: os LEDs e o 74AHCT125 estão certos.</li>
+        <li>Toque num quadrado: ele acende branco. Se acender outro, confira o bloco e a ordem dos eletrodos.</li>
+        <li>Um bloco 4 × 3 piscando vermelho é um MPR121 que não respondeu. Confira o canal, o ADDR e o 3V3 dele.</li>
+        <li>No Monitor Serial (115200), <code>i</code> mostra os sensores e <code>d</code> mostra a força de cada toque, para ajustar <code>LIMIAR_TOQUE</code>.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section>
+  <header>
+    <h2>5. Gravar o firmware no ESP32 (Arduino IDE)</h2>
+    <p>Um firmware só: <code>grid_blast/esp32/grid_blast_mesa/grid_blast_mesa.ino</code>. A mesa não usa LCD nem Arduino Mega.</p>
+  </header>
+  <div class="grade">
+    <div class="cartao">
+      <h3>Passo a passo</h3>
+      <ol>
+        <li><b>Arquivo → Preferências →</b> “URLs adicionais para Gerenciadores de Placas”: cole <code>https://espressif.github.io/arduino-esp32/package_esp32_index.json</code></li>
+        <li><b>Ferramentas → Placa → Gerenciador de Placas:</b> procure <b>esp32</b> e instale o da <b>Espressif Systems</b>. O pacote “Arduino ESP32 Boards” é outro.</li>
+        <li><b>Ferramentas → Gerenciar Bibliotecas:</b> instale a <b>FastLED</b>, na versão mais nova. WiFi, WiFiUdp e Wire já vêm com o ESP32.</li>
+        <li>Abra o arquivo <code>grid_blast_mesa.ino</code> pela pasta dele. A pasta tem que ter o mesmo nome do arquivo.</li>
+        <li><b>Ferramentas → Placa → esp32 → ESP32 Dev Module</b> e a <b>Porta</b> COM do ESP32.</li>
+        <li>Clique em <b>Carregar</b>. Se parar em <code>Connecting...</code>, segure o botão <b>BOOT</b> do ESP32 até começar a gravar.</li>
+        <li>Abra o <b>Monitor Serial em 115200</b>. Deve aparecer <code>GRID BLAST - mesa</code> e quantos sensores responderam.</li>
+      </ol>
+    </div>
+    <div class="alerta">
+      <h3>Se aparecer um destes erros</h3>
+      <ul>
+        <li><code>LiquidCrystal_I2C.h: No such file</code> ou <code>Sketch too big</code>: o código aberto é o da versão antiga (ARENA NEON). Abra o <code>grid_blast_mesa.ino</code>.</li>
+        <li><code>Este firmware e para ESP32</code>: a placa escolhida não é ESP32. Escolha <b>ESP32 Dev Module</b>.</li>
+        <li><code>Placa do pacote 'Arduino ESP32 Boards'</code> ou erros de <code>pinMode</code> dentro da FastLED: troque para o pacote <b>esp32 da Espressif</b> e a placa <b>ESP32 Dev Module</b>.</li>
+        <li><code>Failed to connect to ESP32</code>: segure o <b>BOOT</b> durante o “Connecting...” e use um cabo USB que passe dados.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>Conferido com <code>grid_blast/esp32/grid_blast_mesa/grid_blast_mesa.ino</code>. Vista de cima: a fileira 0 é o lado de P1/P2 e a coluna 0 é o lado da torre.</footer>
+</main>

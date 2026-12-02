@@ -9,4 +9,3 @@ Jogos: **PINTA TERRITÓRIO**, **CHUVA** e **PONG DE TOQUE**.
 | [`grid_blast/`](grid_blast/) | **o projeto atual** — leia o [guia](grid_blast/LEIAME.md) |
 | [`grid_blast/godot/`](grid_blast/godot/) | jogo + placar da TV (Godot 4, renderizador Compatibility para GPUs Mali) |
 | [`grid_blast/esp32/`](grid_blast/esp32/) | firmware da mesa (ESP32 + 12 × MPR121 + WS2812B) e o teste dele no PC |
-| [`arena_neon/`](arena_neon/), [`simulador_pc/`](simulador_pc/) | versão anterior: tudo num Arduino Mega com placar em LCD |
