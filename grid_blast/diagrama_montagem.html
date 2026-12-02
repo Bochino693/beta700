@@ -783,7 +783,7 @@ footer { overflow-wrap: anywhere; font-size: 13px; color: var(--mut); border-top
 <text x="402.0" y="70" class="t forte" text-anchor="middle">P1</text>
 <text x="714.0" y="70" class="t forte" text-anchor="middle">P2</text>
 <text x="558.0" y="48" class="t mut peq" text-anchor="middle">lado de cima (fileira 0)</text>
-<text x="402.0" y="760" class="t forte" text-anchor="middle">P3 · 1P</text>
+<text x="402.0" y="760" class="t forte" text-anchor="middle">P3</text>
 <text x="714.0" y="760" class="t forte" text-anchor="middle">P4</text>
 <text x="558.0" y="782" class="t mut peq" text-anchor="middle">lado de baixo (fileira 11)</text>
 </svg></div>
@@ -887,6 +887,8 @@ footer { overflow-wrap: anywhere; font-size: 13px; color: var(--mut); border-top
         <li><code>Este firmware e para ESP32</code>: a placa escolhida não é ESP32. Escolha <b>ESP32 Dev Module</b>.</li>
         <li><code>Placa do pacote 'Arduino ESP32 Boards'</code> ou erros de <code>pinMode</code> dentro da FastLED: troque para o pacote <b>esp32 da Espressif</b> e a placa <b>ESP32 Dev Module</b>.</li>
         <li><code>Failed to connect to ESP32</code>: segure o <b>BOOT</b> durante o “Connecting...” e use um cabo USB que passe dados.</li>
+        <li><code>'C:\Users\NOME' não é reconhecido</code> ou <code>O sistema não pode encontrar o caminho especificado</code>: o nome do usuário do Windows tem espaço (ex.: “LAZER GAMES”). Use um usuário sem espaço no nome.</li>
+        <li>Nenhuma porta COM nova ao ligar o ESP32: troque o cabo (tem que passar dados) e instale o driver do chip USB da placa (CH340, CH9102 ou CP2102).</li>
       </ul>
     </div>
   </div>

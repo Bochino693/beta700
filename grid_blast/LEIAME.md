@@ -25,6 +25,9 @@ Mesa arcade 12 × 12 com toque capacitivo para 1, 2 ou 4 jogadores. O **jogo rod
 | `esp32/grid_blast_mesa/` | firmware da mesa (Arduino IDE) — **o único firmware do projeto** |
 | `esp32/teste_pc/` | roda o firmware no PC, com sensores simulados, para testar sem hardware |
 | `diagrama_montagem.html` | diagrama de fiação da mesa (abra no navegador) |
+| `video_montagem.mp4` | vídeo de 1 min e meio: cada camada da mesa no seu lugar e a lógica do toque até os LEDs (gerado por `arte_fonte/gerar_video_montagem.py`) |
+| `video_fita_de_cobre.mp4` | vídeo de 1 min e meio só do sensor: onde fica o anel de cobre, o corte da mesa, a ligação dos 12 anéis na MPR121, como o quadrado acende e a distribuição na mesa (gerado por `arte_fonte/gerar_video_cobre.py`) |
+| `LISTA_DE_MATERIAIS.md` | o que comprar em 2 etapas: primeiro a metade de cima (P1 e P2, mesmo firmware e mesmo APK), depois a de baixo (P3 e P4) |
 
 ---
 
@@ -157,6 +160,16 @@ No Monitor Serial (115200):
 - Com o acrílico de 6 mm, comece com `LIMIAR_TOQUE 8` / `LIMIAR_SOLTA 4`. Não detecta? Baixe para 6/3. Toque fantasma? Suba.
 - **Palma em cima de vários quadrados:** o firmware gera **um toque só**, no quadrado de sinal mais forte. Os vizinhos ficam ignorados até a mão sair, então a mão saindo torta não gera toque fantasma. Consequência: dois dedos de pessoas diferentes em quadrados **encostados** contam como um só.
 - Toque perdido no Wi‑Fi: cada toque tem número de sequência e é reenviado por 0,5 s, e a TV ignora os repetidos.
+
+### Teste rápido só com o ESP32 (mesa 3 × 3)
+Para provar a ideia **sem MPR121, sem TCA9548A, sem 74AHCT125 e sem TV**: o firmware `esp32/mesa_teste_3x3/mesa_teste_3x3.ino` usa os **sensores de toque que já vêm dentro do ESP32** e roda o jogo inteiro no próprio chip (placar no Monitor Serial).
+
+- **Peças:** ESP32 DevKit, 9 quadradinhos de fita de cobre ou papel alumínio (~5 × 5 cm, com furo de ~2 cm no meio para a luz), 9 fios e 9 LEDs WS2812B (um pedaço de fita).
+- **Ligação** (desenho em `esp32/mesa_teste_3x3/ligacao_mesa_3x3.png`): quadrados 1 a 9 → GPIO 4, 2, 15, 13, 12, 14, 27, 33, 32. Fita: DIN → GPIO25, 5V → VIN, GND → GND. Fita em zigue-zague (a fileira do meio volta).
+- **Jogo:** toque em qualquer quadrado → 3, 2, 1 → **CAÇA-LUZES** (bata na luz azul; dourada vale 300) → **PINTA** (pinte de verde e salve os que piscam) → **FRENESI** (rápido). Em todas as fases o **vermelho tira pontos** (−100, −200 no frenesi).
+- **Monitor Serial 115200:** `d` mostra os valores dos sensores, `c` recalibra. Ao ligar, deixe a mão longe por 2 s (ele calibra sozinho).
+- Toque fantasma? Suba `SENSIBILIDADE` (padrão 25 %). Não pega o toque? Baixe para 15, encurte os fios.
+- Se a gravação falhar, solte o fio do GPIO12 (e do GPIO2) só durante o upload.
 
 ---
 
