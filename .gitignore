@@ -13,3 +13,6 @@ grid_blast/exportado/
 grid_blast/godot_caminho.txt
 __pycache__/
 *.pyc
+
+# copias de entrega (APK, firmware e fotos enviados ao cliente)
+grid_blast/entregas_*/
