@@ -43,3 +43,7 @@ vram_compression/import_etc=true
 vram_compression/import_etc2=false
 environment/default_clear_color=Color( 0.0196, 0.0275, 0.0549, 1 )
 quality/2d/use_nvidia_rect_flicker_workaround=false
+
+[autoload]
+
+Licenca="*res://autoload/Licenca.gd"
