@@ -18,6 +18,7 @@ FastLEDSim FastLED;
 int simForca[144];
 bool simChipPresente[12] = { true, true, true, true, true, true, true, true, true, true, true, true };
 void (*simInterrupcao)() = nullptr;
+int simPinos[64];
 
 #include "../grid_blast_mesa/grid_blast_mesa.ino"
 
@@ -129,6 +130,27 @@ static int testesFirmware() {
   CHECA(toquesNovos(tv.recebe(), visto).size() == 1, "soltou e bateu de novo: novo toque");
   soltarTudo();
   rodar(60);
+
+  // estado das maos chega rapido na TV (para a "mao no caminho" dos jogos)
+  tv.recebe();
+  simForca[2 * 12 + 9] = 40;
+  rodar(60);
+  bool viuMao = false;
+  for (auto &p : tv.recebe())
+    if (p[0] == 'H' && p.size() == 34) viuMao = viuMao || ((p[12 + (2 * 12 + 9) / 8] >> ((2 * 12 + 9) % 8)) & 1);
+  CHECA(viuMao, "mao em cima chega na TV em menos de 60 ms (batimento na hora)");
+  soltarTudo();
+  rodar(60);
+  tv.recebe();
+  visto = seqToque;
+
+  // modo de operacao vindo da TV
+  tv.manda({'M', 1, 5, 0});
+  rodar(30);
+  CHECA(modoTV == 1 && fichasTV == 5 && moedeiroLiberado, "modo FICHA vindo da TV: moedeiro liberado, 5 fichas guardadas");
+  tv.manda({'M', 0, 0, 0});
+  rodar(30);
+  CHECA(modoTV == 0 && !moedeiroLiberado, "modo LIVRE: moedeiro bloqueado (ninguem perde moeda)");
 
   // palma cobrindo 3x3, mais forte no centro (5,5)
   for (int dy = -1; dy <= 1; dy++)

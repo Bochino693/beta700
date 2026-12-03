@@ -336,6 +336,8 @@ func _teste_protocolo() -> void:
 	mesa.fichas_total = -1
 	_teste_areas()
 	_teste_mecanicas()
+	_teste_tecla_9()
+	_teste_letreiro()
 	_teste_fichas()
 	_teste_cadastro()
 	checar(Jogos.entrada_em(Jogos.celulas_entrada(3)[0]) == 3 and Jogos.entrada_em(5 * LADO + 5) == -1,
@@ -546,6 +548,76 @@ func _teste_mecanicas() -> void:
 	checar(de.lider() == 0 and de.melhor_que(0, 1), "empate nos pontos: desempata pelos acertos")
 
 
+func _teste_tecla_9() -> void:
+	print("=== tecla 9: configuracao ===")
+	var ev = InputEventKey.new()
+	ev.scancode = KEY_9
+	ev.pressed = true
+	m._unhandled_input(ev)
+	checar(m.menu.aberto, "a tecla 9 abre a configuracao")
+	m._unhandled_input(ev)
+	checar(not m.menu.aberto, "a tecla 9 fecha a configuracao")
+
+
+func _teste_letreiro() -> void:
+	print("=== letreiro da mesa ===")
+	var L = Main.Letreiro
+	var faltando = []
+	var textos = ["GRID BLAST", "TOQUE E JOGUE!", "INSIRA A FICHA", "JOGUE GRATIS!", "EMPATE!", "1250 PONTOS!"]
+	for jg in Jogos.JOGOS:
+		textos.append(jg["curto"])
+		textos.append(jg["nome"])
+	for txt in textos:
+		var s = String(txt).to_upper()
+		for i in s.length():
+			var ch = L.SEM_ACENTO.get(s[i], s[i])
+			if not L.FONTE.has(ch) and not ch in faltando:
+				faltando.append(ch)
+	checar(faltando.empty(), "a fonte da mesa tem todas as letras dos nomes " + str(faltando))
+	var cols = L.colunas("GRID BLAST")
+	var acesos = 0
+	var meio = L.duracao(cols, 2, 12.0) * 0.5
+	for c in N:
+		if L.brilho(cols, c % LADO, c / LADO, meio, 12.0, 1, 2, 0) > 0.5:
+			acesos += 1
+	checar(acesos > 20, "GRID BLAST passa grande na mesa (%d ladrilhos acesos)" % acesos)
+	var vazio = true
+	for c in N:
+		if L.brilho(cols, c % LADO, c / LADO, L.duracao(cols, 2, 12.0) + 0.5, 12.0, 1, 2, 0) > 0.0:
+			vazio = false
+	checar(vazio, "depois de passar, o letreiro sai da mesa")
+	var b0 = L.brilho(cols, 3, 2, meio, 12.0, 1, 2, 0)
+	var b2 = L.brilho(cols, 8, 9, meio, 12.0, 1, 2, 2)
+	checar(b0 == b2, "virado para o lado de cima: a mesma letra girada 180 graus")
+	var cf = m.config
+	cf.modo = "livre"
+	var ch_livre = m.chamada_vitrine()
+	cf.modo = "evento"
+	var ch_evento = m.chamada_vitrine()
+	cf.modo = "ficha"
+	cf.fichas = 0
+	var ch_sem = m.chamada_vitrine()
+	cf.fichas = 3
+	var ch_com = m.chamada_vitrine()
+	cf.modo = "livre"
+	checar(ch_livre == "TOQUE E JOGUE!" and ch_evento == "JOGUE GRATIS!" and ch_sem == "INSIRA A FICHA"
+		and ch_com == "TOQUE E JOGUE!", "a chamada da mesa segue o modo (livre/evento/ficha)")
+	checar(m.orient_jogador(0) == 2 and m.orient_jogador(3) == 0, "o vencedor le o letreiro do lado dele")
+	m._mudar(Main.ATRACAO)
+	var vistos = {}
+	for i in 1500:
+		m.t += 0.05
+		var cores = m._novo
+		m._pintar_vitrine(cores)
+		vistos[m._vit_seg["tipo"] + ":" + String(m._vit_seg.get("txt", ""))] = true
+	var tem_nome = vistos.has("texto:GRID BLAST") and vistos.has("texto:TOQUE E JOGUE!")
+	var tem_duplo = false
+	for k in vistos:
+		if String(k).begins_with("duplo:"):
+			tem_duplo = true
+	checar(tem_nome and tem_duplo, "vitrine da mesa: nome, chamada e jogos passando " + str(vistos.keys().size()))
+
+
 func _teste_fichas() -> void:
 	print("=== modo FICHA ===")
 	var cf = m.config
@@ -602,6 +674,33 @@ func _teste_cadastro() -> void:
 		"dados certos: %s, %s, %s, %s" % [c["nome"], c["idade"], c["telefone"], c["cidade"]])
 	checar(m.nomes[1] == "ANA", "o nome aparece no placar")
 	checar(cf.csv().find("Ana Luz") > 0 and cf._pagina().find("Ana Luz") > 0, "planilha e pagina do celular tem o cadastro")
+	# o mesmo telefone de novo: atualiza o lead, nao duplica
+	var n_antes = cf.cadastros.size()
+	var volta = cf.novo_cadastro("Ana Luz", "26", "(11) 98765-4321", "Santos")
+	checar(cf.cadastros.size() == n_antes and volta.get("voltou", false) and int(cf.cadastros.back()["partidas"]) == 2,
+		"mesmo telefone: o lead volta (sem duplicar) e conta 2 partidas")
+	# pendrive: grava, confere e nao repete
+	var guardados = cf.cadastros.duplicate(true)
+	var pasta = OS.get_user_data_dir().plus_file("pendrive_de_teste")
+	var dir = Directory.new()
+	dir.make_dir_recursive(pasta)
+	var arq = pasta.plus_file("GRID_BLAST/leads_gridblast.csv")
+	if dir.file_exists(arq):
+		dir.remove(arq)
+	cf.pendrive_forcado = pasta
+	cf.novo_cadastro("Bruno Reis", "30", "21999990000", "Rio")
+	var r1: Dictionary = cf.descarregar_pendrive()
+	checar(r1["ok"] and int(r1["novos"]) == cf.cadastros.size() and dir.file_exists(arq), "pendrive: %s" % r1["msg"])
+	cf.novo_cadastro("Carla Dias", "19", "31988887777", "BH")
+	var r2: Dictionary = cf.descarregar_pendrive()
+	checar(r2["ok"] and int(r2["novos"]) == 1 and int(r2["ja_tinha"]) == cf.cadastros.size() - 1,
+		"pendrive de novo: so o lead novo entra, os outros nao repetem (%s)" % r2["msg"])
+	checar(int(r2["total"]) == cf.cadastros.size(), "pendrive: a planilha tem cada lead uma vez so (%d linhas)" % int(r2["total"]))
+	cf.pendrive_forcado = pasta.plus_file("nao_existe_%d" % OS.get_ticks_usec())
+	var r3: Dictionary = cf.descarregar_pendrive()
+	checar(not r3["ok"], "sem pendrive gravavel: avisa e nao grava (%s)" % r3["msg"])
+	cf.pendrive_forcado = ""
+	cf.cadastros = guardados
 	cf.cadastros.pop_back()
 	cf.salvar_cadastros()
 	cf.modo = "livre"

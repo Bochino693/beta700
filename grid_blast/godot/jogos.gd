@@ -167,7 +167,7 @@ const NIVEIS := 3
 ## Fonte 3x5 dos numeros desenhados na mesa (bit 2 = coluna da esquerda)
 const DIGITOS := [[7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 7, 1, 7], [5, 5, 7, 1, 1],
 	[7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 1, 1, 1], [7, 5, 7, 5, 7], [7, 5, 7, 1, 7]]
-const COMO_JOGAR := 4.5  # antes do nivel 1: o cartao "como jogar"
+const COMO_JOGAR := 6.0  # antes do nivel 1: o cartao "como jogar"
 const APRESENTA := 2.5   # segundos mostrando o nome e a dica do nivel
 const CONTA := 3.0       # depois, 3, 2, 1
 const INTERVALO := 5.5   # APRESENTA + CONTA, antes de cada nivel

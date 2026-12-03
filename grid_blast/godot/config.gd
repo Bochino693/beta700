@@ -34,7 +34,7 @@ var mesa_tv = "plana"        # "plana" (de frente, como o jogo original) ou "3d"
 var _moedeiro_boot = -1
 var _moedeiro_total = 0
 
-var cadastros = []           # {"id","data","hora","nome","idade","telefone","cidade","jogo","pontos"}
+var cadastros = []           # {"id","data","hora","nome","idade","telefone","cidade","jogo","pontos","partidas"}
 
 var _http = TCP_Server.new()
 var _conexoes = []           # {"s": StreamPeerTCP, "t0": ms, "buf": String}
@@ -45,6 +45,11 @@ func _ready() -> void:
 	carregar()
 	_carregar_cadastros()
 	http_ok = _http.listen(PORTA_HTTP) == OK
+	for a in OS.get_cmdline_args():
+		if a.begins_with("--pendrive="):
+			pendrive_forcado = a.substr(11)
+	if OS.get_name() == "Android":
+		OS.request_permissions()   # leitura e gravacao do pendrive
 
 
 func carregar() -> void:
@@ -152,17 +157,55 @@ func atualizar_moedeiro(boot: int, total: int) -> int:
 
 
 # =============================================================================
-#  CADASTROS DO EVENTO
+#  CADASTROS DO EVENTO (LEADS)
 # =============================================================================
 
+## so os numeros do telefone: e a chave que evita lead repetido
+static func chave_telefone(tel: String) -> String:
+	var r = ""
+	for ch in tel:
+		if ch in "0123456789":
+			r += ch
+	if r.begins_with("55") and r.length() > 11:
+		r = r.substr(2)   # tira o +55 do Brasil
+	return r
+
+
+func buscar_telefone(tel: String) -> int:
+	var k = chave_telefone(tel)
+	for i in cadastros.size():
+		if chave_telefone(str(cadastros[i]["telefone"])) == k:
+			return i
+	return -1
+
+
+## cadastra; se o telefone ja existe, atualiza o mesmo lead (sem duplicar)
+## e marca "voltou" = true no dicionario devolvido
 func novo_cadastro(nome: String, idade: String, telefone: String, cidade: String) -> Dictionary:
 	var d = OS.get_datetime()
-	var c = {"id": cadastros.size() + 1, "data": "%02d/%02d/%04d" % [d["day"], d["month"], d["year"]],
-		"hora": "%02d:%02d" % [d["hour"], d["minute"]], "nome": nome.strip_edges(), "idade": idade,
-		"telefone": telefone, "cidade": cidade.strip_edges(), "jogo": "", "pontos": 0}
-	cadastros.append(c)
+	var data = "%02d/%02d/%04d" % [d["day"], d["month"], d["year"]]
+	var hora = "%02d:%02d" % [d["hour"], d["minute"]]
+	var i = buscar_telefone(telefone)
+	if i >= 0:
+		var c: Dictionary = cadastros[i]
+		c["nome"] = nome.strip_edges()
+		c["idade"] = idade
+		c["cidade"] = cidade.strip_edges()
+		c["data"] = data
+		c["hora"] = hora
+		c["partidas"] = int(c.get("partidas", 1)) + 1
+		salvar_cadastros()
+		var r = c.duplicate()
+		r["voltou"] = true
+		return r
+	var maior = 0
+	for c in cadastros:
+		maior = int(max(maior, int(c["id"])))
+	var novo = {"id": maior + 1, "data": data, "hora": hora, "nome": nome.strip_edges(), "idade": idade,
+		"telefone": chave_telefone(telefone), "cidade": cidade.strip_edges(), "jogo": "", "pontos": 0, "partidas": 1}
+	cadastros.append(novo)
 	salvar_cadastros()
-	return c
+	return novo
 
 
 func registrar_pontos(id: int, jogo: String, pontos: int) -> void:
@@ -185,15 +228,23 @@ func _maior(a: Dictionary, b: Dictionary) -> bool:
 
 
 static func _campo(s) -> String:
-	var t = str(s).replace("\"", "'").replace("\n", " ")
+	var t = str(s).replace("\"", "'").replace("\n", " ").replace(";", ",")
 	return "\"%s\"" % t
 
 
+const CABECALHO := "id;data;hora;nome;idade;telefone;cidade;jogo;pontos;partidas"
+
+
+func linha_csv(c: Dictionary) -> String:
+	return "%d;%s;%s;%s;%s;%s;%s;%s;%d;%d" % [int(c["id"]), c["data"], c["hora"], _campo(c["nome"]),
+		_campo(c["idade"]), _campo(c["telefone"]), _campo(c["cidade"]), _campo(c["jogo"]), int(c["pontos"]),
+		int(c.get("partidas", 1))]
+
+
 func csv() -> String:
-	var linhas = ["id;data;hora;nome;idade;telefone;cidade;jogo;pontos"]
+	var linhas = [CABECALHO]
 	for c in cadastros:
-		linhas.append("%d;%s;%s;%s;%s;%s;%s;%s;%d" % [int(c["id"]), c["data"], c["hora"], _campo(c["nome"]),
-			_campo(c["idade"]), _campo(c["telefone"]), _campo(c["cidade"]), _campo(c["jogo"]), int(c["pontos"])])
+		linhas.append(linha_csv(c))
 	return PoolStringArray(linhas).join("\n") + "\n"
 
 
@@ -204,11 +255,11 @@ func salvar_cadastros() -> void:
 		f.close()
 
 
-func _carregar_cadastros() -> void:
-	cadastros = []
+static func _ler_linhas_csv(caminho: String) -> Array:
+	var r = []
 	var f = File.new()
-	if f.open(ARQUIVO_CADASTROS, File.READ) != OK:
-		return
+	if f.open(caminho, File.READ) != OK:
+		return r
 	var primeira = true
 	while not f.eof_reached():
 		var l = f.get_line()
@@ -220,11 +271,18 @@ func _carregar_cadastros() -> void:
 		var v = []
 		for x in l.split(";"):
 			v.append(str(x).trim_prefix("\"").trim_suffix("\""))
-		if v.size() < 9:
-			continue
-		cadastros.append({"id": int(v[0]), "data": v[1], "hora": v[2], "nome": v[3], "idade": v[4],
-			"telefone": v[5], "cidade": v[6], "jogo": v[7], "pontos": int(v[8])})
+		if v.size() >= 9:
+			r.append(v)
 	f.close()
+	return r
+
+
+func _carregar_cadastros() -> void:
+	cadastros = []
+	for v in _ler_linhas_csv(ARQUIVO_CADASTROS):
+		cadastros.append({"id": int(v[0]), "data": v[1], "hora": v[2], "nome": v[3], "idade": v[4],
+			"telefone": v[5], "cidade": v[6], "jogo": v[7], "pontos": int(v[8]),
+			"partidas": int(v[9]) if v.size() > 9 else 1})
 
 
 func zerar_cadastros() -> void:
@@ -244,6 +302,131 @@ func exportar_downloads() -> String:
 	f.store_string(char(0xFEFF) + csv())
 	f.close()
 	return caminho
+
+
+# =============================================================================
+#  PENDRIVE: descarrega os leads sem repetir
+# =============================================================================
+## Procura o pendrive nas pastas onde as TV Box Android montam o USB
+## (/storage/XXXX-XXXX, /mnt/media_rw/..., /mnt/usb...), testa se da para
+## gravar (escreve, le de volta e apaga um arquivo de teste) e grava em
+## GRID_BLAST/leads_gridblast.csv. Se o arquivo ja existe no pendrive, so
+## entram os leads cujo telefone ainda nao esta la (nada fica duplicado).
+
+const PACOTE := "br.com.lazersport.gridblast"
+const ARQ_PENDRIVE := "leads_gridblast.csv"
+var pendrive_forcado = ""      # --pendrive=/pasta (PC e autoteste)
+
+
+static func _subpastas(base: String) -> Array:
+	var r = []
+	var d = Directory.new()
+	if d.open(base) != OK:
+		return r
+	d.list_dir_begin(true, true)
+	var n = d.get_next()
+	while n != "":
+		if d.current_is_dir():
+			r.append(base.plus_file(n))
+		n = d.get_next()
+	d.list_dir_end()
+	return r
+
+
+## pastas que podem ser um pendrive
+func volumes_usb() -> Array:
+	if pendrive_forcado != "":
+		return [pendrive_forcado] if Directory.new().dir_exists(pendrive_forcado) else []
+	var r = []
+	if OS.get_name() == "Android":
+		for v in _subpastas("/storage"):
+			var nome = v.get_file()
+			if nome in ["emulated", "self", "sdcard0", "enc_emulated"]:
+				continue
+			r.append(v)
+		for base in ["/mnt/media_rw", "/mnt/usb_storage", "/mnt/usbhost", "/mnt/usb"]:
+			for v in _subpastas(base):
+				if not r.has(v):
+					r.append(v)
+		for v in ["/storage/usbotg", "/mnt/usbdisk", "/mnt/sda1", "/mnt/udisk"]:
+			if Directory.new().dir_exists(v) and not r.has(v):
+				r.append(v)
+	else:
+		var usuario = OS.get_environment("USER")
+		for base in ["/media/" + usuario, "/run/media/" + usuario, "/Volumes"]:
+			for v in _subpastas(base):
+				r.append(v)
+	return r
+
+
+## testa se da para gravar de verdade na pasta (escreve, le e apaga)
+static func pasta_gravavel(pasta: String) -> bool:
+	var d = Directory.new()
+	if not d.dir_exists(pasta) and d.make_dir_recursive(pasta) != OK:
+		return false
+	var teste = pasta.plus_file(".teste_gridblast")
+	var f = File.new()
+	if f.open(teste, File.WRITE) != OK:
+		return false
+	f.store_string("ok")
+	f.close()
+	var ok = f.open(teste, File.READ) == OK and f.get_as_text() == "ok"
+	f.close()
+	d.remove(teste)
+	return ok
+
+
+## acha a pasta onde da para gravar no pendrive ("" = nenhum pendrive gravavel)
+func pasta_pendrive() -> String:
+	for v in volumes_usb():
+		for p in [v.plus_file("GRID_BLAST"), v.plus_file("Android/data/%s/files/GRID_BLAST" % PACOTE)]:
+			if pasta_gravavel(p):
+				return p
+	return ""
+
+
+## {"ok", "pasta", "novos", "ja_tinha", "total", "msg"}
+func descarregar_pendrive() -> Dictionary:
+	var vols = volumes_usb()
+	if vols.empty():
+		return {"ok": false, "msg": "Nenhum pendrive encontrado. Coloque o pendrive na TV Box e tente de novo."}
+	var pasta = pasta_pendrive()
+	if pasta == "":
+		return {"ok": false, "msg": "O pendrive foi encontrado, mas não dá para gravar nele (protegido ou sem permissão)."}
+	var arq = pasta.plus_file(ARQ_PENDRIVE)
+	var ja = {}
+	var existe = File.new().file_exists(arq)
+	if existe:
+		for v in _ler_linhas_csv(arq):
+			ja[chave_telefone(str(v[5]))] = true
+	var novos = []
+	var repetidos = 0
+	for c in cadastros:
+		var k = chave_telefone(str(c["telefone"]))
+		if ja.has(k):
+			repetidos += 1
+		else:
+			ja[k] = true
+			novos.append(c)
+	var f = File.new()
+	if existe:
+		if f.open(arq, File.READ_WRITE) != OK:
+			return {"ok": false, "msg": "Não deu para abrir a planilha no pendrive."}
+		f.seek_end()
+	else:
+		if f.open(arq, File.WRITE) != OK:
+			return {"ok": false, "msg": "Não deu para criar a planilha no pendrive."}
+		f.store_string(char(0xFEFF) + CABECALHO + "\n")
+	for c in novos:
+		f.store_string(linha_csv(c) + "\n")
+	f.close()
+	# confere: le de novo e conta
+	var total = _ler_linhas_csv(arq).size()
+	var msg = "%d lead%s novo%s gravado%s no pendrive" % [novos.size(), "s" if novos.size() != 1 else "",
+		"s" if novos.size() != 1 else "", "s" if novos.size() != 1 else ""]
+	if repetidos > 0:
+		msg += " · %d já estava%s lá" % [repetidos, "m" if repetidos != 1 else ""]
+	return {"ok": true, "pasta": pasta, "novos": novos.size(), "ja_tinha": repetidos, "total": total, "msg": msg}
 
 
 # =============================================================================

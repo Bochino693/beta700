@@ -11,6 +11,8 @@ extends Reference
 ## Protocolo (bytes, inteiros little-endian):
 ##   TV -> mesa  'P'                                     procura a mesa
 ##   TV -> mesa  'L' brilho  R G B x 144                 quadro de LEDs
+##   TV -> mesa  'M' modo(1) fichas(2)                   modo de operacao (0 livre,
+##                                                       1 ficha, 2 evento), 1x por s
 ##   mesa -> TV  'H' boot(4) seq(4) sensores(2) varreduras_s(1) tocados(18)
 ##                   [fichas(4)]   total de fichas do moedeiro desde que a
 ##                                 mesa ligou (firmware novo; o antigo nao manda)
@@ -36,6 +38,9 @@ var pacotes_recebidos = 0
 var quadros_enviados = 0
 var boot_mesa = -1               # numero de boot da mesa (muda quando ela reinicia)
 var fichas_total = -1            # fichas do moedeiro desde que a mesa ligou (-1 = sem moedeiro)
+var modo_operacao = 0            # o main.gd preenche: 0 livre, 1 ficha, 2 evento
+var fichas_guardadas = 0
+var _prox_modo_ms = 0
 
 var _toques = []
 var _boot = -1
@@ -97,6 +102,10 @@ func atualizar() -> void:
 		_enviar(PoolByteArray([0x50]), ip_mesa)  # 'P'
 		if not ip_fixo:
 			_enviar(PoolByteArray([0x50]), "255.255.255.255")
+	if agora >= _prox_modo_ms and (conectada() or ip_fixo):
+		_prox_modo_ms = agora + 1000
+		var fg = int(clamp(fichas_guardadas, 0, 65535))
+		_enviar(PoolByteArray([0x4D, modo_operacao, fg & 0xFF, (fg >> 8) & 0xFF]), ip_mesa)   # 'M'
 	if agora >= _prox_quadro_ms:
 		_prox_quadro_ms = agora + QUADRO_MS
 		if conectada() or ip_fixo:

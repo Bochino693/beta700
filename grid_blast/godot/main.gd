@@ -16,8 +16,8 @@ extends Node2D
 ##   -> cadastro -> menu do operador
 ## Tudo leve para TV Box: nada de shader nem efeito de tela cheia.
 ##
-## Controle remoto: MENU (ou segurar OK 2 s na vitrine) abre o menu do
-## operador. No PC: clique na mesa da TV para tocar; teclas 1-4 = ponto de
+## Controle remoto: tecla 9 (ou MENU, ou segurar OK 2 s na vitrine) abre e
+## fecha a configuracao do operador. No PC: clique na mesa da TV para tocar; teclas 1-4 = ponto de
 ## entrada de cada jogador; F = +1 ficha; M ou F1 = menu; V = mesa virtual;
 ## Esc = vitrine. Linha de comando (depois de --): --esp=IP --mesa-virtual
 ## --sem-musica
@@ -31,6 +31,7 @@ const Config = preload("res://config.gd")
 const MenuOperador = preload("res://menu_operador.gd")
 const Cadastro = preload("res://cadastro.gd")
 const FundoVivo = preload("res://fundo_vivo.gd")
+const Letreiro = preload("res://letreiro.gd")
 
 # ============================== AJUSTES =======================================
 ## Mesa 3D na TV (veja espelho.gd): 1 = torre do lado da coluna 0.
@@ -48,9 +49,7 @@ const H := 1080.0
 const LADO := 12
 const N := 144
 const DURACAO_TRANSICAO := 0.8
-const LETRAS := {"G": [7, 4, 5, 5, 7], "R": [6, 5, 6, 5, 5], "I": [7, 2, 2, 2, 7], "D": [6, 5, 5, 5, 6],
-	"B": [6, 5, 6, 5, 6], "L": [4, 4, 4, 4, 7], "A": [2, 5, 7, 5, 5], "S": [7, 4, 7, 1, 7], "T": [7, 2, 2, 2, 2],
-	" ": [0, 0, 0, 0, 0]}
+const VEL_LETREIRO := 12.0   # ladrilhos por segundo do letreiro grande da mesa
 const PALETA := [Color("#22E1FF"), Color("#2F8BFF"), Color("#8B5CFF"), Color("#FF3EA5")]
 const CANTOS := [0, 11, 143, 132]   # toque secreto na vitrine: abre o menu do operador
 
@@ -113,7 +112,11 @@ var _confete = []
 var _fogos = []
 var _prox_fogo = 0.0
 var _ondas_menu = []
-var _letreiro = []
+var _vit_i = -1         # vitrine da mesa: trecho atual da sequencia
+var _vit_seg = {}
+var _vit_t0 = 0.0
+var _vit_ant = {}       # trecho anterior (troca suave)
+var _vit_ant_t0 = 0.0
 var _previa = []        # cores das miniaturas da vitrine (reaproveitado)
 var _aviso = {}         # faixa de aviso na TV: {"txt", "cor", "t0"}
 var _prox_chamariz = 30.0
@@ -154,7 +157,6 @@ func _ready() -> void:
 		_calor.append(0)
 	for i in 64:
 		_previa.append(Color(0, 0, 0))
-	_montar_letreiro("GRID BLAST  ")
 	_aditivo.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	c_fundo = _camada("_d_fundo")
 	fundo = FundoVivo.new()
@@ -250,6 +252,9 @@ func _process(delta: float) -> void:
 		partida.eventos.clear()
 	_atualizar_visual(delta)
 	_atualizar_fundo(delta)
+	menu.mesa_ok = mesa.conectada()
+	mesa.modo_operacao = config.MODOS.find(config.modo)
+	mesa.fichas_guardadas = config.fichas
 	if _t_ok >= 0.0 and t - _t_ok > 2.0 and estado == ATRACAO and not menu.aberto:
 		_t_ok = -1.0
 		menu.abrir()
@@ -295,6 +300,7 @@ func _mudar(e: int) -> void:
 		ATRACAO:
 			partida = null
 			cadastro.fechar()
+			_vit_i = -1   # a vitrine da mesa recomeca pelo nome do jogo
 			_fila_cadastro = []
 			som.musica("vitrine")
 		ENTRADA:
@@ -448,7 +454,10 @@ func _cadastro_ok(p: int, dados: Dictionary) -> void:
 	cadastro_id[p] = int(c["id"])
 	nomes[p] = str(dados["nome"]).split(" ")[0].to_upper()
 	som.tocar("selecionar")
-	avisar("BEM-VINDO, %s!" % nomes[p], Jogos.CORES_JOG[p])
+	if c.get("voltou", false):
+		avisar("BEM-VINDO DE VOLTA, %s!" % nomes[p], Jogos.CORES_JOG[p])
+	else:
+		avisar("BEM-VINDO, %s!" % nomes[p], Jogos.CORES_JOG[p])
 	espera = max(espera, 5.0)
 	_abrir_proximo_cadastro()
 
@@ -708,6 +717,8 @@ func _pintar_mesa(delta: float) -> void:
 			_pintar_escolha(cores)
 		JOGO:
 			partida.pintar(cores)
+			if partida.em_como_jogar():
+				_pintar_nome_do_jogo(cores)
 		FIM:
 			_pintar_fim(cores, delta)
 	if estado == ATRACAO and t - _t_chamariz < 6.5:
@@ -732,32 +743,106 @@ func _paleta(u: float) -> Color:
 	return a.linear_interpolate(b, u - i)
 
 
-func _montar_letreiro(s: String) -> void:
-	_letreiro = []
-	for i in s.length():
-		var g: Array = LETRAS.get(s[i], LETRAS[" "])
-		for col in 3:
-			var bits = 0
-			for r in 5:
-				if (int(g[r]) >> (2 - col)) & 1:
-					bits |= 1 << r
-			_letreiro.append(bits)
-		_letreiro.append(0)
+# ---- vitrine da mesa ----------------------------------------------------------------
+# Quem passa olha para a MESA. A vitrine e uma sequencia de trechos: o nome
+# GRID BLAST em letras gigantes (a mesa inteira, lido de um lado e depois do
+# outro), a chamada do modo (TOQUE E JOGUE / INSIRA A FICHA / JOGUE GRATIS),
+# nomes de jogos passando para os dois lados ao mesmo tempo e animacoes.
+
+func _sequencia_vitrine() -> Array:
+	return [
+		{"tipo": "texto", "txt": "GRID BLAST", "orient": 0},
+		{"tipo": "padrao", "k": 1, "dur": 6.0},
+		{"tipo": "texto", "txt": "@chamada", "orient": 2},
+		{"tipo": "duplo", "txt": "@jogos"},
+		{"tipo": "texto", "txt": "GRID BLAST", "orient": 2},
+		{"tipo": "padrao", "k": 3, "dur": 6.0},
+		{"tipo": "texto", "txt": "@chamada", "orient": 0},
+		{"tipo": "padrao", "k": 0, "dur": 5.0},
+	]
 
 
-## vitrine da mesa: 4 animacoes que se revezam (troca suave a cada 8 s)
+## frase da chamada conforme o modo de operacao
+func chamada_vitrine() -> String:
+	if config.modo_ficha():
+		return "TOQUE E JOGUE!" if config.pode_entrar() else "INSIRA A FICHA"
+	if config.modo_evento():
+		return "JOGUE GRATIS!"
+	return "TOQUE E JOGUE!"
+
+
+func _novo_trecho(i: int) -> Dictionary:
+	var seq = _sequencia_vitrine()
+	var sg: Dictionary = seq[i % seq.size()].duplicate()
+	var txt: String = sg.get("txt", "")
+	if txt == "@chamada":
+		txt = chamada_vitrine()
+	elif txt == "@jogos":
+		var idx = range(Jogos.JOGOS.size() - 1)   # sem a SURPRESA
+		idx.shuffle()
+		var nomes_j = []
+		for k in 3:
+			nomes_j.append(Jogos.JOGOS[idx[k]]["curto"])
+		txt = PoolStringArray(nomes_j).join(" - ")
+	sg["txt"] = txt
+	match sg["tipo"]:
+		"texto":
+			sg["cols"] = Letreiro.colunas(txt)
+			sg["dur"] = Letreiro.duracao(sg["cols"], 2, VEL_LETREIRO) + 0.4
+		"duplo":
+			sg["cols"] = Letreiro.colunas(txt)
+			sg["dur"] = Letreiro.duracao(sg["cols"], 1, VEL_LETREIRO) + 0.4
+	return sg
+
+
 func _pintar_vitrine(cores: Array) -> void:
-	var ciclo = 8.0
-	var k = int(t / ciclo) % 4
-	var f = fmod(t, ciclo)
-	var mistura: float = clamp(f - (ciclo - 1.0), 0.0, 1.0)
+	if _vit_i < 0 or t - _vit_t0 >= float(_vit_seg.get("dur", 0.0)):
+		_vit_ant = _vit_seg
+		_vit_ant_t0 = _vit_t0
+		_vit_i = 0 if _vit_i < 0 else _vit_i + 1
+		_vit_seg = _novo_trecho(_vit_i)
+		_vit_t0 = t
+	var e = t - _vit_t0
+	var mistura: float = clamp(e / 0.6, 0.0, 1.0)
 	for c in N:
-		var a = _padrao(k, c)
-		if mistura > 0.0:
-			a = a.linear_interpolate(_padrao((k + 1) % 4, c), mistura)
+		var a = _cor_trecho(_vit_seg, e, c)
+		if mistura < 1.0 and not _vit_ant.empty():
+			a = _cor_trecho(_vit_ant, t - _vit_ant_t0, c).linear_interpolate(a, mistura)
 		cores[c] = a
-	if randf() < get_process_delta_time() * 1.6:
+	# ondas soltas so nas animacoes: atras das letras elas atrapalham a leitura
+	if _vit_seg.get("tipo", "") == "padrao" and randf() < get_process_delta_time() * 1.6:
 		_ondas_menu.append({"c": randi() % N, "t0": t, "cor": _paleta(randf())})
+
+
+func _cor_trecho(sg: Dictionary, e: float, c: int) -> Color:
+	var x = c % LADO
+	var y = c / LADO
+	match sg.get("tipo", ""):
+		"texto":
+			var b = Letreiro.brilho(sg["cols"], x, y, e, VEL_LETREIRO, 1, 2, int(sg["orient"]))
+			if y == 0 or y == LADO - 1:
+				# lampadas correndo nas bordas, como letreiro de cinema
+				var lado_x = x if y == LADO - 1 else LADO - 1 - x
+				var acesa = (lado_x + int(t * 9.0)) % 3 == 0
+				return Jogos.escala(_paleta(x * 0.04 + t * 0.2), 0.42 if acesa else 0.03)
+			return _cor_letra(b, x, y, 0.03)
+		"duplo":
+			if y == 0 or y == LADO - 1:
+				return Color(0.01, 0.01, 0.02)
+			var b = Letreiro.brilho_duplo(sg["cols"], x, y, e, VEL_LETREIRO)
+			return _cor_letra(b, x, y, 0.025)
+		"padrao":
+			return _padrao(int(sg["k"]), c)
+	return Color(0, 0, 0)
+
+
+## letra do letreiro: arco-iris andando, com fundo bem escuro
+func _cor_letra(b: float, x: int, y: int, fundo_v: float) -> Color:
+	var fundo_k = Jogos.escala(_paleta(t * 0.05 + (x + y) * 0.03), fundo_v * (0.7 + 0.3 * sin(t * 2.0 + x * 0.6)))
+	if b <= 0.0:
+		return fundo_k
+	var k = _paleta(x * 0.05 - t * 0.18).linear_interpolate(Color(1, 1, 1), 0.18)
+	return fundo_k.linear_interpolate(Jogos.escala(k, 0.95), b)
 
 
 func _padrao(k: int, c: int) -> Color:
@@ -772,16 +857,6 @@ func _padrao(k: int, c: int) -> Color:
 			var ang = atan2(d.y, d.x)
 			var v = 0.5 + 0.5 * sin(ang * 3.0 + d.length() * 0.9 - t * 3.0)
 			return Jogos.escala(_paleta(d.length() * 0.06 - t * 0.08), 0.04 + 0.3 * pow(v, 3.0))
-		2:  # letreiro GRID BLAST (lido dos dois lados da mesa)
-			var o = int(t * 7.0)
-			var tam = _letreiro.size()
-			if y >= 6 and y <= 10:
-				if (int(_letreiro[(x + o) % tam]) >> (y - 6)) & 1:
-					return Jogos.escala(_paleta(x * 0.06 + t * 0.1), 0.55)
-			elif y >= 1 and y <= 5:
-				if (int(_letreiro[((LADO - 1 - x) + o) % tam]) >> (5 - y)) & 1:
-					return Jogos.escala(_paleta(0.5 + x * 0.06 + t * 0.1), 0.55)
-			return Jogos.escala(Arte.VIOLETA, 0.025 + 0.015 * sin(t * 2.0 + x * 0.5))
 		_:  # chuva de estrelas
 			var fase = fmod(t * (0.35 + 0.05 * (x % 3)) + x * 0.37, 1.0)
 			var cabeca = fase * 14.0 - 1.0
@@ -789,6 +864,26 @@ func _padrao(k: int, c: int) -> Color:
 			if dist >= 0.0 and dist < 4.0:
 				return Jogos.escala(_paleta(x * 0.08), 0.5 * pow(1.0 - dist / 4.0, 1.6))
 			return Color(0.01, 0.012, 0.025)
+
+
+## letreiro por cima do que ja esta na mesa: escurece o fundo e escreve.
+## orient -1 = duplo (os dois lados leem ao mesmo tempo)
+func _sobrepor_letreiro(cores: Array, cols: Array, e: float, vel: float, orient: int, k: Color, escurece: float) -> void:
+	for c in N:
+		var x = c % LADO
+		var y = c / LADO
+		var b = 0.0
+		if orient < 0:
+			b = Letreiro.brilho_duplo(cols, x, y, e, vel)
+		else:
+			b = Letreiro.brilho(cols, x, y, e, vel, 1, 2, orient)
+		var base = Jogos.escala(cores[c], escurece)
+		cores[c] = base.linear_interpolate(k, b) if b > 0.0 else base
+
+
+## lado da mesa de onde o jogador le (pontos de entrada: P1/P2 em cima, P3/P4 embaixo)
+func orient_jogador(p: int) -> int:
+	return 2 if int((Jogos.PONTOS_ENTRADA[p] as Vector2).y) == 0 else 0
 
 
 func _pintar_ondas_menu(cores: Array) -> void:
@@ -853,7 +948,33 @@ func _pintar_entrada(cores: Array) -> void:
 				cores[cel] = Jogos.escala(k, 0.08)   # sem ficha: ponto apagado
 
 
-## fim: a cor de quem venceu toma a mesa inteira, com fogos
+## antes do nivel 1: o nome do jogo escolhido passa na mesa, para os dois
+## lados ao mesmo tempo, na cor do jogo (quem joga nao precisa olhar a TV)
+func _pintar_nome_do_jogo(cores: Array) -> void:
+	var jg: Dictionary = Jogos.JOGOS[partida.jogo]
+	var cols = Letreiro.colunas(jg["curto"])
+	var janela = Jogos.COMO_JOGAR - 0.3
+	var vel = max(VEL_LETREIRO, (cols.size() + LADO) / janela)
+	var e = (Jogos.INTERVALO + Jogos.COMO_JOGAR) - partida.intervalo
+	var k: Color = (jg["cor"] as Color).linear_interpolate(Color(1, 1, 1), 0.2)
+	_sobrepor_letreiro(cores, cols, e, vel, -1, k, 0.3)
+
+
+## texto do fim que passa na mesa
+func texto_fim_mesa() -> String:
+	if ranking.empty():
+		return ""
+	if ranking.size() == 1:
+		return "%d PONTOS!" % partida.pontos[ranking[0]]
+	if empate:
+		return "EMPATE!"
+	var nome: String = rotulo_jogador(ranking[0]).strip_edges()
+	nome = nome.split(" ")[0] if nome != "" else "P%d" % (ranking[0] + 1)
+	return "%s VENCEU!" % nome.substr(0, 10)
+
+
+## fim: a cor de quem venceu toma a mesa inteira, com fogos e o letreiro
+## "P2 VENCEU!" passando virado para o lado de quem ganhou
 func _pintar_fim(cores: Array, delta: float) -> void:
 	var k: Color = Color(1, 1, 1) if empate else Jogos.CORES_JOG[ranking[0]]
 	for c in N:
@@ -863,6 +984,15 @@ func _pintar_fim(cores: Array, delta: float) -> void:
 		var cheio: float = clamp(t_estado * 6.0 - d, 0.0, 1.0)
 		var v = 0.12 + (0.45 + 0.15 * sin(t * 4.0 - d * 0.8)) * cheio
 		cores[c] = Jogos.escala(k, v)
+	var txt = texto_fim_mesa()
+	if t_estado > 1.2 and txt != "" and partida != null:
+		var cols = Letreiro.colunas(txt)
+		var orient = -1 if empate else orient_jogador(ranking[0])
+		var esc = 1 if orient < 0 else 2
+		var dur = Letreiro.duracao(cols, esc, VEL_LETREIRO) + 0.6
+		var e = fmod(t_estado - 1.2, dur)
+		var letra = Color(1, 1, 1) if empate else k.linear_interpolate(Color(1, 1, 1), 0.55)
+		_sobrepor_letreiro(cores, cols, e, VEL_LETREIRO, orient, letra, 0.35)
 	_prox_fogo -= delta
 	if _prox_fogo <= 0.0 and t_estado < 10.0 and t_estado > 1.2:
 		_prox_fogo = 0.35
@@ -1024,12 +1154,10 @@ func _alvo_espelho() -> Array:
 			return [Vector2(960, 770), 760.0, 560.0, 400.0, 1.0]
 		JOGO:
 			if plana:
-				return [Vector2(960, 770), 500.0, 500.0, 500.0, 1.0]
+				return [Vector2(960, 772), 520.0, 520.0, 520.0, 1.0]
 			return [Vector2(960, 770), 760.0, 560.0, 400.0, 1.0]
 		ESCOLHA:
-			if plana:
-				return [Vector2(440, 590), 720.0, 720.0, 720.0, 1.0]
-			return [Vector2(440, 640), 780.0, 620.0, 560.0, 1.0]
+			return [Vector2(530, 1500), 600.0, 600.0, 600.0, 0.0]   # a grade de cartoes faz o papel da mesa
 	return [Vector2(960, 1500), 700.0, 520.0, 420.0, 0.0]
 
 
@@ -1065,7 +1193,8 @@ func _d_ui() -> void:
 			_ui_fim()
 	if not (estado == ATRACAO and _cena_vitrine() == 0):
 		arte.logo_linha(c_ui, Vector2(72, 44), 60)
-	arte.logo_empresa(c_ui, Vector2(W - 72, 44), 60)
+	if estado != ESCOLHA:
+		arte.logo_empresa(c_ui, Vector2(W - 72, 44), 60)
 	_rodape()
 
 
@@ -1456,9 +1585,13 @@ func _cartao_como_jogar(ci: CanvasItem, r: Rect2, j: int, a: float, extra_surpre
 		Arte.com_alfa(Arte.clarear(k, 0.35), a))
 	# demonstracao ao vivo (6 x 6)
 	var grande: bool = r.size.x > 1100.0
+	var vertical: bool = r.size.y > r.size.x * 0.8
 	var lado = min(420.0 if grande else 320.0, r.size.y - 300.0)
 	var tam_regra = 28 if grande else 22
 	var q = Rect2(x, r.position.y + 182, lado, lado)
+	if vertical:
+		lado = min(230.0, r.size.x - 72.0)
+		q = Rect2(r.position.x + (r.size.x - lado) * 0.5, r.position.y + 180, lado, lado)
 	arte.caixa(ci, q.grow(8), Color(0.01, 0.012, 0.025, 0.95 * a), 12, 2, Arte.com_alfa(k, 0.5 * a))
 	var passo = lado / 6.0
 	for yy in 6:
@@ -1466,14 +1599,19 @@ func _cartao_como_jogar(ci: CanvasItem, r: Rect2, j: int, a: float, extra_surpre
 			var kk: Color = Jogos.demo(jg["id"], xx, yy, 6, 6, t, kp)
 			var cel = Rect2(q.position + Vector2(xx, yy) * passo + Vector2(3, 3), Vector2(passo - 6, passo - 6))
 			ci.draw_rect(cel, Color(pow(kk.r, 0.7), pow(kk.g, 0.7), pow(kk.b, 0.7), a))
-	arte.txt(ci, "leve", Vector2(q.position.x + lado * 0.5, q.end.y + 34), "demonstração", 16, Arte.com_alfa(Arte.TEXTO3, a), 0)
+	arte.txt(ci, "leve", Vector2(q.position.x + lado * 0.5, q.end.y + 30), "demonstração", 16, Arte.com_alfa(Arte.TEXTO3, a), 0)
 	# as 3 regras: o que bater (cor do jogador), o que evitar (vermelho), como ganhar mais
 	var rx = q.end.x + 36
 	var larg = r.end.x - 36 - rx - 56
+	if vertical:
+		rx = x
+		larg = r.size.x - 72.0 - 56.0
 	var icones = [kp, Jogos.COR_BOMBA, Arte.OURO]
 	var titulos = ["BATA", "EVITE", "GANHE MAIS"]
 	for i in 3:
 		var y = q.position.y + 8 + i * (lado / 3.0)
+		if vertical:
+			y = q.end.y + 46 + i * 78.0
 		ci.draw_rect(Rect2(rx, y + 4, 34, 34), Arte.com_alfa(icones[i], a))
 		if i == 2:
 			arte.estrela(ci, Vector2(rx + 17, y + 21), 12, Arte.com_alfa(Arte.FUNDO, a), t)
@@ -1506,58 +1644,88 @@ func _texto_quebrado(ci: CanvasItem, fonte: String, pos: Vector2, s: String, tam
 	arte.txt(ci, fonte, pos + Vector2(0, tam + 2 - 12), resto, arte.tam_que_cabe(fonte, resto, tam, larg), k)
 
 
+## a grade da tela espelha os paineis da mesa: 3 colunas x 4 linhas
+func _rect_cartao_escolha(i: int) -> Rect2:
+	var x0 = 56.0
+	var y0 = 150.0
+	var w = (960.0 - 2 * 16.0) / 3.0
+	var h = (850.0 - 3 * 14.0) / 4.0
+	return Rect2(x0 + (i % 3) * (w + 16.0), y0 + (i / 3) * (h + 14.0), w, h)
+
+
 func _ui_escolha() -> void:
 	var ci = c_ui
 	var a = Arte.sai(t_estado / 0.4)
-	arte.neon(ci, "titulo", Vector2(840, 150), "ESCOLHAM O JOGO!", 54, Arte.com_alfa(Arte.TEXTO, a), Arte.com_alfa(Arte.OURO, a), -1, 0.6)
-	arte.txt(ci, "texto", Vector2(842, 198), "Toque no painel do jogo na mesa. O mais votado começa.", 26, Arte.com_alfa(Arte.TEXTO2, a))
-	# tempo
-	var centro = Vector2(W - 130, 176)
-	arte.caixa(ci, Rect2(centro - Vector2(62, 62), Vector2(124, 124)), Color(0.05, 0.07, 0.13, 0.95), 62, 2, Color(1, 1, 1, 0.08))
-	arte.anel(ci, centro, 50, 7, espera / TEMPO_ESCOLHA, Arte.OURO)
-	arte.txt_meio(ci, "numero", centro + Vector2(0, -2), str(int(ceil(espera))), 48, Color(1, 1, 1), 0)
-	# votos
+	arte.txt(ci, "rotulo", Vector2(60, 132), "TOQUE NA MESA O PAINEL NA MESMA POSIÇÃO DA TELA", 19, Arte.com_alfa(Arte.CIANO, a))
+	var foco = _jogo_em_foco()
+	var kd: Color = Jogos.CORES_JOG[_primeiro_ativo()]
+	for i in Jogos.JOGOS.size():
+		var jg: Dictionary = Jogos.JOGOS[i]
+		var k: Color = jg["cor"]
+		var r = _rect_cartao_escolha(i)
+		var aj = Arte.sai((t_estado - 0.04 * i) / 0.4) * a
+		var em_foco = i == foco
+		var vs = _votos_em(i)
+		if em_foco:
+			var pulso = 0.5 + 0.5 * sin(t * 5.0)
+			arte.caixa(ci, r.grow(4), Color(0, 0, 0, 0), 22, 4, Arte.com_alfa(k, (0.7 + 0.3 * pulso) * aj), 26,
+				Arte.com_alfa(k, 0.35 * aj))
+		arte.painel(ci, r, k, 0.75 if em_foco else (0.35 if not vs.empty() else 0.1), 18, aj)
+		# demonstracao 4 x 3 (igual ao painel da mesa)
+		var q = Rect2(r.position + Vector2(16, 18), Vector2(116, 87))
+		arte.caixa(ci, q.grow(4), Color(0.01, 0.012, 0.025, 0.95 * aj), 8)
+		for yy in 3:
+			for xx in 4:
+				var kk: Color = Jogos.demo(jg["id"], xx, yy, 4, 3, t + i * 0.37, kd)
+				ci.draw_rect(Rect2(q.position + Vector2(xx * 29 + 1, yy * 29 + 1), Vector2(27, 27)),
+					Color(0.05 + pow(kk.r, 0.7), 0.06 + pow(kk.g, 0.7), 0.09 + pow(kk.b, 0.7), aj))
+		# nome em ate 2 linhas
+		var nome: String = jg["curto"]
+		var larg_nome = r.size.x - 164.0
+		var palavras = nome.split(" ")
+		if palavras.size() > 1 and arte.larg("titulo", nome, 22) > larg_nome:
+			var meio = int(ceil(palavras.size() / 2.0))
+			var l1 = PoolStringArray(Array(palavras).slice(0, meio - 1)).join(" ")
+			var l2 = PoolStringArray(Array(palavras).slice(meio, palavras.size() - 1)).join(" ")
+			var tn = int(min(arte.tam_que_cabe("titulo", l1, 22, larg_nome), arte.tam_que_cabe("titulo", l2, 22, larg_nome)))
+			arte.txt(ci, "titulo", r.position + Vector2(148, 52), l1, tn, Arte.com_alfa(Arte.TEXTO, aj))
+			arte.txt(ci, "titulo", r.position + Vector2(148, 80), l2, tn, Arte.com_alfa(Arte.TEXTO, aj))
+		else:
+			arte.txt(ci, "titulo", r.position + Vector2(148, 64), nome, arte.tam_que_cabe("titulo", nome, 22, larg_nome),
+				Arte.com_alfa(Arte.TEXTO, aj))
+		for e2 in 3:
+			ci.draw_circle(r.position + Vector2(154 + e2 * 18, 102), 6,
+				Arte.com_alfa(k if e2 < int(jg["estrelas"]) else Color(1, 1, 1, 0.15), aj))
+		# chamada
+		_texto_quebrado(ci, "texto", r.position + Vector2(18, 140), jg["chamada"], 18, r.size.x - 36,
+			Arte.com_alfa(Arte.clarear(k, 0.35) if em_foco else Arte.TEXTO2, aj))
+		# votos
+		var xv = r.position.x + 18
+		for p in vs:
+			var cr: Rect2 = arte.chip(ci, Vector2(xv, r.end.y - 34), rotulo_jogador(p).substr(0, 8), 15, Jogos.CORES_JOG[p],
+				Arte.FUNDO, "titulo")
+			xv = cr.end.x + 8
+	# coluna da direita: titulo, tempo, votos e o cartao COMO JOGAR
+	var xd = 1056.0
+	arte.neon(ci, "titulo", Vector2(xd, 128), "ESCOLHAM O JOGO!", 48, Arte.com_alfa(Arte.TEXTO, a), Arte.com_alfa(Arte.OURO, a), -1, 0.6)
+	var centro = Vector2(W - 104, 158)
+	arte.caixa(ci, Rect2(centro - Vector2(52, 52), Vector2(104, 104)), Color(0.05, 0.07, 0.13, 0.95), 52, 2, Color(1, 1, 1, 0.08))
+	arte.anel(ci, centro, 42, 6, espera / TEMPO_ESCOLHA, Arte.OURO)
+	arte.txt_meio(ci, "numero", centro + Vector2(0, -2), str(int(ceil(espera))), 40, Color(1, 1, 1), 0)
 	var n_v = 0
 	for p in 4:
 		if not entrou[p]:
 			continue
 		var k: Color = Jogos.CORES_JOG[p]
 		var voto = "escolhendo..." if votos[p] < 0 else Jogos.JOGOS[votos[p]]["curto"]
-		var pos_v = Vector2(842 + (n_v % 2) * 420, 228 + (n_v / 2) * 40)
-		arte.chip(ci, pos_v, rotulo_jogador(p) + " · " + voto, 17,
+		arte.chip(ci, Vector2(xd + (n_v % 2) * 360, 176 + (n_v / 2) * 38), rotulo_jogador(p) + " · " + voto, 16,
 			k if votos[p] >= 0 else Color(0.05, 0.07, 0.13, 0.9), Arte.FUNDO if votos[p] >= 0 else k, "forte")
 		n_v += 1
-	# o jogo em destaque: cartao "como jogar" completo
-	_cartao_como_jogar(ci, Rect2(840, 316, 1000, 660), _jogo_em_foco(), a)
+	_cartao_como_jogar(ci, Rect2(xd, 262, W - 56 - xd, 738), foco, a)
 
 
 func _frente_escolha() -> void:
-	var ci = c_frente
-	for i in Jogos.JOGOS.size():
-		var jg: Dictionary = Jogos.JOGOS[i]
-		var x0 = (i % 3) * 4
-		var y0 = (i / 3) * 3
-		var pos: Vector2 = espelho.tela_de_mesa(Vector2((x0 + 2.0) / LADO, (y0 + 1.5) / LADO))
-		var larg = abs((espelho.tela_de_mesa(Vector2((x0 + 3.7) / LADO, (y0 + 1.5) / LADO)) - espelho.tela_de_mesa(
-			Vector2((x0 + 0.3) / LADO, (y0 + 1.5) / LADO))).length())
-		var nome: String = jg["curto"]
-		var linhas = [nome]
-		var tam = arte.tam_que_cabe("titulo", nome, 22, max(80.0, larg))
-		if tam < 18 and nome.find(" ") > 0:
-			linhas = [nome.substr(0, nome.find(" ")), nome.substr(nome.find(" ") + 1)]
-			tam = int(min(arte.tam_que_cabe("titulo", linhas[0], 20, larg), arte.tam_que_cabe("titulo", linhas[1], 20, larg)))
-		var foco = i == _jogo_em_foco()
-		var alt_caixa = 44.0 if linhas.size() == 1 else 66.0
-		arte.caixa(ci, Rect2(pos - Vector2(larg * 0.5 + 6, alt_caixa * 0.5), Vector2(larg + 12, alt_caixa)),
-			Color(0.02, 0.03, 0.07, 0.8 if foco else 0.62), 12, 3 if foco else 1, Arte.com_alfa(jg["cor"], 0.95 if foco else 0.5))
-		for li in linhas.size():
-			var dy = 0.0 if linhas.size() == 1 else (li - 0.5) * 24.0
-			arte.txt_meio(ci, "titulo", pos + Vector2(0, dy), linhas[li], tam, Arte.TEXTO if foco else Arte.TEXTO2, 0)
-		var vs = _votos_em(i)
-		var xx = pos.x - 18.0 * (vs.size() - 1)
-		for p in vs:
-			arte.chip(ci, Vector2(xx, pos.y + alt_caixa * 0.5 + 6), "P%d" % (p + 1), 14, Jogos.CORES_JOG[p], Arte.FUNDO, "titulo", 0)
-			xx += 36.0
+	pass
 
 
 func _votos_em(i: int) -> Array:
@@ -1916,7 +2084,7 @@ func _rodape() -> void:
 			if not algum:
 				dica = "Volta para o início em %ds" % int(ceil(25.0 - t_estado))
 		JOGO:
-			dica = partida.dica()
+			dica = ""   # a dica do nivel ja aparece no painel ao lado da mesa
 	if dica != "":
 		arte.txt_meio(ci, "texto", Vector2(80, y), dica, arte.tam_que_cabe("texto", dica, 24, 980), Arte.TEXTO3, -1)
 	var modo = ""
@@ -2007,7 +2175,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if menu.aberto:
 			if acao != "":
 				menu.tecla(acao)
-			elif event.scancode in [KEY_MENU, KEY_F1, KEY_M]:
+			elif event.scancode in [KEY_9, KEY_KP_9, KEY_MENU, KEY_F1, KEY_M]:
 				menu.fechar()
 			return
 		if cadastro.aberto:
@@ -2020,7 +2188,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				som.tocar("tecla")
 			return
 		match event.scancode:
-			KEY_MENU, KEY_F1, KEY_M:
+			KEY_9, KEY_KP_9, KEY_MENU, KEY_F1, KEY_M:
 				menu.abrir()
 				return
 			KEY_F:
@@ -2078,6 +2246,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		mesa.injetar_toque(c)
 		return
 	match estado:
+		ESCOLHA:
+			for i in Jogos.JOGOS.size():
+				if _rect_cartao_escolha(i).has_point(pos):
+					mesa.injetar_toque(Jogos.celulas_painel(i)[5])
 		ENTRADA:
 			var rs = _rects_placar()
 			for p in 4:

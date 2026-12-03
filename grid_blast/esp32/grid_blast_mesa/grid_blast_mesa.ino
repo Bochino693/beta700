@@ -25,10 +25,20 @@
    Protocolo UDP (bytes; inteiros little-endian):
      TV -> mesa  'P'                                  procura a mesa
      TV -> mesa  'L' brilho R G B x 144               cores dos quadrados
+     TV -> mesa  'M' modo(1) fichas(2)                modo de operacao (0 livre,
+                                                      1 ficha, 2 evento) e fichas
+                                                      guardadas, 1 vez por segundo
      mesa -> TV  'H' boot(4) seq(4) sensores(2) varreduras(1) tocados(18) fichas(4)
      mesa -> TV  'E' boot(4) seq(4) n(1) celula x n   ultimos n toques
    Cada toque recebe um numero (seq) e e reenviado por meio segundo:
    um pacote perdido no Wi-Fi nao perde o toque, e a TV ignora repetidos.
+   Quando muda quem esta com a mao em cima, o batimento sai na hora (ate 20
+   por segundo): a TV usa isso na "mao no caminho" do laser, da lava etc.
+
+   MODOS (vem da TV): LIVRE, FICHA ou EVENTO. No modo FICHA, com a TV
+   ligada, o moedeiro aceita moedas; nos outros modos (ou sem TV) a mesa
+   pode BLOQUEAR o moedeiro (fio de bloqueio/INHIBIT, se o seu tiver), para
+   ninguem perder dinheiro.
   ============================================================================
 */
 
@@ -112,6 +122,10 @@ void escreveLog(const char *fmt, ...) {
 #define PINO_FICHA 33          // -1 = sem moedeiro
 #define PULSOS_POR_FICHA 1     // quantos pulsos o moedeiro da por ficha
 #define FICHA_PULSO_MIN_MS 15  // ignora ruido menor que isso entre pulsos
+// Fio de bloqueio do moedeiro (INHIBIT/SET, nos modelos que tem): -1 = sem.
+// A mesa libera o moedeiro so no modo FICHA com a TV conectada.
+#define PINO_BLOQUEIO_MOEDA -1
+#define BLOQUEIO_EM_NIVEL_ALTO 1   // 1 = nivel alto bloqueia; 0 = nivel baixo bloqueia
 
 // ============================== DERIVADOS ====================================
 
@@ -166,6 +180,13 @@ uint32_t varreduras = 0, varredurasPorSeg = 0, proxContagemMs = 0;
 volatile uint32_t pulsosFicha = 0;
 volatile uint32_t ultimoPulsoUs = 0;
 uint32_t fichasEnviadas = 0;
+uint8_t modoTV = 0;            // 0 livre, 1 ficha, 2 evento (vem da TV)
+uint16_t fichasTV = 0;         // fichas guardadas na TV
+uint32_t ultimoModoMs = 0;
+uint32_t assinaturaToques = 0; // muda quando muda quem esta com a mao em cima
+uint32_t ultimoEstadoMs = 0;
+bool moedeiroLiberado = true;
+const char *NOME_MODO[] = {"LIVRE", "FICHA", "EVENTO"};
 uint32_t ultimoShowMs = 0;
 
 // ============================== PROTOTIPOS ===================================
@@ -379,6 +400,30 @@ void IRAM_ATTR pulsoFicha() {
 
 uint32_t fichasTotal() { return pulsosFicha / PULSOS_POR_FICHA; }
 
+// Libera o moedeiro so no modo FICHA com a TV conectada
+void atualizarMoedeiro() {
+  bool tv = temTV && millis() - ultimoModoMs < 3000;
+  bool liberar = tv && modoTV == 1;
+#if PINO_BLOQUEIO_MOEDA >= 0
+  bool bloquear = !liberar;
+  digitalWrite(PINO_BLOQUEIO_MOEDA, (bloquear == (BLOQUEIO_EM_NIVEL_ALTO == 1)) ? HIGH : LOW);
+#endif
+  if (liberar != moedeiroLiberado) escreveLog(liberar ? "Moedeiro liberado\n" : "Moedeiro bloqueado\n");
+  moedeiroLiberado = liberar;
+}
+
+// Quem esta com a mao em cima mudou? Avisa a TV na hora (no maximo 20x/s)
+void avisarMaos() {
+  uint32_t h = 2166136261u;
+  for (uint8_t c = 0; c < N_QUADRADOS; c++)
+    if (tocado[c]) h = (h ^ c) * 16777619u;
+  if (h != assinaturaToques && millis() - ultimoEstadoMs >= 50) {
+    assinaturaToques = h;
+    ultimoEstadoMs = millis();
+    enviarBatimento();
+  }
+}
+
 void enviarBatimento() {
   uint8_t pkt[34];
   pkt[0] = 'H';
@@ -415,6 +460,12 @@ void lerUdp() {
       quadroNovo = true;
     } else if (buf[0] == 'P') {
       enviarBatimento();
+    } else if (buf[0] == 'M' && n >= 4) {
+      uint8_t novo = buf[1] > 2 ? 0 : buf[1];
+      if (novo != modoTV) escreveLog("Modo de operacao: %s\n", NOME_MODO[novo]);
+      modoTV = novo;
+      fichasTV = buf[2] | (buf[3] << 8);
+      ultimoModoMs = millis();
     }
   }
 }
@@ -483,6 +534,8 @@ void comandoSerial() {
       escreveLog("sensores %d/%d | varreduras/s %u | toques %u | TV %s\n", __builtin_popcount(mascaraChips),
                     NUM_CHIPS, (unsigned)varredurasPorSeg, (unsigned)seqToque,
                     temTV ? ipTV.toString().c_str() : "nao conectada");
+      escreveLog("modo %s | fichas na TV %u | moedeiro %s | fichas desde que ligou %u\n", NOME_MODO[modoTV],
+                    (unsigned)fichasTV, moedeiroLiberado ? "liberado" : "bloqueado", (unsigned)fichasTotal());
     } else if (ch == 'd') {
       for (uint8_t y = 0; y < LADO; y++) {
         for (uint8_t x = 0; x < LADO; x++) {
@@ -521,6 +574,9 @@ void setup() {
   FastLED.setMaxPowerInVoltsAndMilliamps(5, FONTE_5V_MA);
   FastLED.clear(true);
 
+#if PINO_BLOQUEIO_MOEDA >= 0
+  pinMode(PINO_BLOQUEIO_MOEDA, OUTPUT);
+#endif
 #if PINO_FICHA >= 0
   pinMode(PINO_FICHA, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(PINO_FICHA), pulsoFicha, FALLING);
@@ -538,6 +594,8 @@ void loop() {
 
   if (agora - ultimoToqueMs < 500 && (int32_t)(agora - proxReenvioMs) >= 0) enviarToques();
   if ((int32_t)(agora - proxBatimentoMs) >= 0) enviarBatimento();
+  avisarMaos();
+  atualizarMoedeiro();
   if (fichasTotal() != fichasEnviadas) {  // ficha nova: avisa a TV na hora
     escreveLog("Ficha! total desde que ligou: %u\n", (unsigned)fichasTotal());
     enviarBatimento();

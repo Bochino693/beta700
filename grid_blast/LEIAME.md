@@ -43,13 +43,31 @@ Mesa arcade 12 × 12 com toque capacitivo para 1, 2 ou 4 jogadores. O **jogo rod
 | **FICHA** | cada jogador gasta **1 ficha** (ajustável) ao bater no seu ponto. A ficha é que libera o ponto: sem ficha, os pontos ficam apagados e a TV pede **INSIRA A FICHA**. Pôs 5 fichas e só 3 jogaram? As **2 que sobram ficam guardadas** para os próximos, mesmo se a TV Box ou a mesa desligarem. As fichas vêm do **moedeiro** ligado na mesa (seção 3) ou do menu |
 | **EVENTO** | quem entra preenche **nome, idade, telefone e cidade** na TV (teclado na tela, pelo controle remoto ou teclado USB). O nome aparece no placar e no resultado, a vitrine mostra o **ranking do evento** e os cadastros ficam salvos com os pontos |
 
-**Menu do operador:** botão **MENU** do controle remoto, ou **segurar OK por 2 s** na vitrine, ou tocar os **4 cantos da mesa** em sequência na vitrine (cima-esquerda → cima-direita → baixo-direita → baixo-esquerda). No PC: **M** ou **F1**. Ajusta: modo, fichas por jogador, fichas guardadas, tempo de cada nível, volumes da música e dos efeitos, pontos por ticket, chamariz, mesa na TV (plana ou 3D), exportar/zerar cadastros e zerar recordes.
+**Configuração (menu do operador): tecla 9 do controle remoto** abre e fecha. Também abre com o botão MENU, segurando OK por 2 s na vitrine ou tocando os **4 cantos da mesa** em sequência na vitrine (cima-esquerda → cima-direita → baixo-direita → baixo-esquerda). No PC: **9**, **M** ou **F1**. No alto, 5 cartões mostram a situação: modo, fichas guardadas, leads na TV Box, pendrive e mesa. As opções ficam em seções:
 
-**Cadastros no celular:** com o celular na mesma rede Wi‑Fi da TV Box, abra o endereço que o menu mostra (`http://IP-DA-TV-BOX:8080`): aparece a lista e o botão **Baixar planilha (.csv)**, que abre no Excel. O menu também tenta salvar a planilha na pasta Download da TV Box.
+| Seção | Opções |
+|-------|--------|
+| **OPERAÇÃO** | modo (LIVRE · FICHA · EVENTO), fichas por jogador, fichas guardadas (ajuste manual) |
+| **JOGO** | tempo de cada nível, pontos por ticket, chamariz na vitrine |
+| **SOM E TELA** | volume da música, volume dos efeitos, mesa na TV (plana ou 3D) |
+| **LEADS DO EVENTO** | **descarregar no pendrive**, ver no celular, apagar todos os leads |
+| **MANUTENÇÃO** | zerar recordes, salvar e sair |
+
+Controle: cima/baixo escolhe, esquerda/direita muda, OK confirma, 9 ou VOLTAR salva e sai. Apagar leads e zerar recordes pedem OK duas vezes.
+
+**Leads no pendrive:** coloque o pendrive na TV Box e escolha **Descarregar leads no pendrive**. O jogo:
+1. procura o pendrive onde as TV Box montam o USB (`/storage/XXXX-XXXX`, `/mnt/media_rw/…`, `/mnt/usb…`);
+2. **confere se dá para gravar** (escreve, lê de volta e apaga um arquivo de teste);
+3. grava `GRID_BLAST/leads_gridblast.csv` (abre no Excel). Se a planilha já existe no pendrive, **só entram os leads cujo telefone ainda não está lá: nada fica duplicado**;
+4. confere a planilha de novo e mostra quantos entraram e quantos já estavam lá.
+
+Se o pendrive não aparecer ou estiver protegido, a mensagem diz isso e nada é gravado. Em algumas TV Box com Android novo, a gravação vai para `Android/data/br.com.lazersport.gridblast/files/GRID_BLAST` dentro do pendrive. **Cadastro sem repetição:** quem se cadastra de novo com o mesmo telefone não vira um lead novo; o lead é atualizado, conta mais uma partida e a TV diz "BEM-VINDO DE VOLTA".
+
+**Leads no celular:** com o celular na mesma rede Wi‑Fi da TV Box, abra o endereço que a configuração mostra (`http://IP-DA-TV-BOX:8080`): aparece a lista e o botão **Baixar planilha (.csv)**.
 
 ### Escolha do jogo
 
-A mesa vira **12 painéis** (3 × 4), cada um com uma **demonstração animada** do jogo. A TV mostra a mesa com os nomes e, ao lado, o cartão **COMO JOGAR** do jogo em destaque: de onde você conhece, a demonstração ao vivo, as 3 regras (BATA na sua cor · EVITE o vermelho · GANHE MAIS) e a dificuldade. Cada jogador **toca no painel** (o voto conta para o dono do quadrante tocado). Em 12 s, ou quando todos votarem, começa o mais votado (empate: sorteio). O operador também escolhe pelo controle (setas + OK). Antes do nível 1 o cartão COMO JOGAR aparece de novo, em tela cheia.
+A mesa vira **12 painéis** (3 × 4), cada um com uma **demonstração animada** do jogo. A TV mostra uma **grade de 12 cartões na mesma posição dos painéis da mesa** (nome, demonstração, chamada, dificuldade e quem votou) e, ao lado, o cartão **COMO JOGAR** do jogo em destaque: de onde você conhece, a demonstração ao vivo, as 3 regras (BATA na sua cor · EVITE o vermelho · GANHE MAIS) e a dificuldade. Cada jogador **toca no painel** (o voto conta para o dono do quadrante tocado). Em 12 s, ou quando todos votarem, começa o mais votado (empate: sorteio). O operador também escolhe pelo controle (setas + OK). Antes do nível 1 o cartão COMO JOGAR aparece de novo, em tela cheia.
 
 **Regra de ouro das cores:** cada luz acende na **cor do seu jogador**; só o **vermelho** é diferente: ele é sempre o "contra".
 
@@ -101,6 +119,18 @@ A Arcade Haus é um piso e paredes de LED para grupos **cooperativos** (todos so
 - **Sons modernos e macios:** sinos FM, plucks e arpejos com eco; o acerto sobe uma nota da escala a cada acerto seguido (vira melodia); ficha com o "plim plim" clássico; "VAI!" com impacto; subir de nível com arpejo. Trilha **synthwave** (vitrine 100 BPM, partida 120 BPM) com bateria macia.
 - **Chamariz:** na vitrine, a cada 45 s (ajustável), toca uma vinheta, a mesa faz um show de luzes e a TV chama **VEM JOGAR!** (no modo ficha: **INSIRA A FICHA!**).
 - **Fundo vivo:** brilhos coloridos passeando, feixes de luz, partículas e um piso neon que pulsam na batida da música e ganham a cor de quem está ganhando.
+
+### O que aparece na MESA (quem joga olha para a mesa, não para a TV)
+
+Os textos importantes passam nos próprios ladrilhos, como um **letreiro de LED gigante** usando a mesa inteira (fonte própria de 5 linhas, alfabeto completo, cada letra com 10 ladrilhos de altura):
+
+| Momento | Letreiro na mesa |
+|---------|------------------|
+| **Vitrine** | sequência em laço: **GRID BLAST** gigante lido por quem está embaixo → espiral → a **chamada do modo** lida por quem está em cima → **3 nomes de jogos** passando para os dois lados ao mesmo tempo → **GRID BLAST** para quem está em cima → chuva de estrelas → chamada para quem está embaixo → aurora. Enquanto as letras passam, as bordas viram **lâmpadas de cinema correndo** |
+| **Chamada** | LIVRE: **TOQUE E JOGUE!** · FICHA: **INSIRA A FICHA** (com ficha guardada: TOQUE E JOGUE!) · EVENTO: **JOGUE GRÁTIS!** |
+| **Jogo escolhido** | antes do nível 1 (6 s) o **nome do jogo** passa na cor dele, para os dois lados ao mesmo tempo |
+| **Nível** | o número do nível e o **3, 2, 1** aparecem grandes na área de cada jogador, virados para ele |
+| **Fim** | **P2 VENCEU!** (no evento, o primeiro nome) passa em letras gigantes **virado para o lado de quem ganhou**; empate: EMPATE! para os dois lados; 1 jogador: os pontos |
 
 ### O que aparece na TV
 
@@ -194,6 +224,11 @@ A mesa é montada em **4 faixas iguais de 12 × 3 quadrados**, e cada faixa tem 
 - Nas plaquinhas MPR121 mais baratas, o ADDR costuma vir ligado ao GND por uma trilha: corte essa trilha nos chips 0x5B e 0x5C.
 - Orientação: a fileira 0 é o **lado de cima** (P1/P2) e a coluna 0 é o **lado da torre**.
 - LEDs com `MAPA_LEDS 0`: cada faixa é um pedaço de fita separado (matriz de 24 × 6 LEDs) que entra pelo lado da torre e vai em zigue-zague: fileira de LED par da esquerda para a direita, ímpar de volta. Se cada quadrado tiver a sua plaquinha de 4 LEDs ligados em sequência, use `MAPA_LEDS 1`.
+
+### Modos de operação na mesa
+A TV manda para a mesa, 1 vez por segundo, o **modo** (LIVRE, FICHA ou EVENTO) e as fichas guardadas. A mesa usa isso para o moedeiro: **só aceita moedas no modo FICHA com a TV ligada**. Se o seu moedeiro tiver o fio de bloqueio (INHIBIT/SET), ligue-o num pino livre e configure `PINO_BLOQUEIO_MOEDA` (e `BLOQUEIO_EM_NIVEL_ALTO`): nos outros modos, ou sem TV, ele recusa a moeda e ninguém perde dinheiro. O comando `i` do Monitor Serial mostra o modo, as fichas e se o moedeiro está liberado.
+
+Quando muda quem está com a mão em cima, a mesa avisa a TV **na hora** (até 20 vezes por segundo): é isso que faz a "mão no caminho" do laser, da lava, do redemoinho e da cobra funcionar sem atraso.
 
 ### Moedeiro (modo FICHA)
 - Fio **COIN** do moedeiro no **GPIO33**; **GND** do moedeiro no GND comum; o moedeiro tem a sua fonte de **12 V · 1 A**.

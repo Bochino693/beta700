@@ -20,7 +20,12 @@ inline uint32_t micros() { return millis() * 1000u + 1000000u; }  // como no ESP
 #define IRAM_ATTR
 #define INPUT_PULLUP 2
 #define FALLING 2
+#define OUTPUT 1
+#define HIGH 1
+#define LOW 0
 inline void pinMode(int, int) {}
+extern int simPinos[64];
+inline void digitalWrite(int p, int v) { if (p >= 0 && p < 64) simPinos[p] = v; }
 inline int digitalPinToInterrupt(int p) { return p; }
 extern void (*simInterrupcao)();
 inline void attachInterrupt(int, void (*f)(), int) { simInterrupcao = f; }
