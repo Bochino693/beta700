@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha técnica GRID BLAST</title>
+<style>
+@font-face { font-family: Sora; src: url("godot/fontes/Sora-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: Sora; src: url("godot/fontes/Sora-SemiBold.ttf"); font-weight: 600; }
+@font-face { font-family: Sora; src: url("godot/fontes/Sora-ExtraBold.ttf"); font-weight: 800; }
+@font-face { font-family: Unbounded; src: url("godot/fontes/Unbounded-Black.ttf"); font-weight: 800; }
+:root { --tinta: #14161f; --ciano: #0FB5D6; --rosa: #E8338C; --cinza: #5b6275; --linha: #e3e6ee; }
+@page { size: A4; margin: 12mm 12mm 12mm 12mm; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; color: var(--tinta); font-family: Sora, sans-serif; font-size: 10.5pt; line-height: 1.4; }
+.pagina { page-break-after: always; }
+.pagina:last-child { page-break-after: auto; }
+header { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 3px solid var(--tinta); padding-bottom: 6px; margin-bottom: 12px; }
+h1 { font-family: Unbounded; font-weight: 800; font-size: 24pt; margin: 0; letter-spacing: -0.5px; }
+h1 .b { background: linear-gradient(90deg, #22E1FF, #8B5CFF, #FF3EA5); -webkit-background-clip: text; color: transparent; }
+header .sub { font-size: 10pt; color: var(--cinza); text-align: right; }
+h2 { font-family: Unbounded; font-weight: 800; font-size: 12pt; margin: 11px 0 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+h2 small { font-family: Sora; font-weight: 400; text-transform: none; color: var(--cinza); font-size: 9pt; letter-spacing: 0; margin-left: 6px; }
+.nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 4px; }
+.num { border: 1px solid var(--linha); border-left: 4px solid var(--ciano); border-radius: 6px; padding: 6px 10px; }
+.num:nth-child(even) { border-left-color: var(--rosa); }
+.num b { display: block; font-family: Unbounded; font-size: 15pt; font-weight: 800; }
+.num span { font-size: 8.5pt; color: var(--cinza); }
+svg { display: block; width: 100%; height: auto; }
+.fig { border: 1px solid var(--linha); border-radius: 8px; padding: 6px; }
+.leg { font-size: 8.5pt; color: var(--cinza); margin-top: 4px; }
+.leg i { display: inline-block; width: 18px; height: 0; border-top: 2px dashed var(--ciano); vertical-align: middle; margin: 0 4px 0 10px; }
+.leg i.r { border-top: 2.5px solid var(--rosa); }
+table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+th { text-align: left; background: #f3f5f9; font-weight: 600; padding: 3px 6px; border-bottom: 1px solid var(--linha); }
+td { padding: 3px 6px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.duas { display: grid; grid-template-columns: 1fr 1.15fr; gap: 10px; align-items: start; }
+.nota { background: #fff6e8; border-left: 4px solid #f0a020; padding: 6px 10px; font-size: 9pt; border-radius: 4px; margin-top: 8px; }
+.pos td:last-child { font-variant-numeric: tabular-nums; font-size: 8.5pt; }
+.p2 table { font-size: 8.6pt; }
+.p2 td { padding: 2px 6px; }
+.corte svg { width: 86%; margin: 0 auto; }
+.quad svg { width: 88%; margin: 0 auto; }
+footer { margin-top: 8px; font-size: 8pt; color: var(--cinza); text-align: right; }
+</style></head><body>
+
+<section class="pagina">
+<header><h1>GRID <span class="b">BLAST</span></h1>
+<div class="sub"><b>Ficha técnica da mesa</b><br>Lazer &amp; Sport · medidas em milímetros</div></header>
+<div class="nums"><div class="num"><b>910 × 910</b><span>mm · tampo</span></div><div class="num"><b>12 × 12</b><span>144 ladrilhos</span></div><div class="num"><b>66,7</b><span>mm · ladrilho (centro a centro)</span></div><div class="num"><b>56,7</b><span>mm · janela de luz</span></div><div class="num"><b>46</b><span>mm · altura do tampo</span></div><div class="num"><b>576</b><span>LEDs WS2812B (2 × 2 por ladrilho)</span></div></div>
+<h2>Vista de cima <small>tampo de 910 mm com a área de jogo centralizada</small></h2>
+<div class="fig"><svg viewBox="-115 -95 1395 1185" xmlns="http://www.w3.org/2000/svg" font-family="Sora">
+<defs>
+<marker id="seta" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,1 L10,5 L0,9 z" fill="#333"/></marker>
+<marker id="setaC" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,1 L10,5 L0,9 z" fill="#0FB5D6"/></marker>
+</defs>
+<rect x="0" y="0" width="910.0" height="910.0" rx="6" fill="#14161f"/>
+<rect x="60.00" y="60.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="126.67" y="60.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="193.33" y="60.00" width="56.67" height="56.67" rx="3" fill="#2F8BFF" opacity="0.95"/>
+<rect x="260.00" y="60.00" width="56.67" height="56.67" rx="3" fill="#2F8BFF" opacity="0.95"/>
+<rect x="326.67" y="60.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="393.33" y="60.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="460.00" y="60.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="526.67" y="60.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="593.33" y="60.00" width="56.67" height="56.67" rx="3" fill="#FF8A1F" opacity="0.95"/>
+<rect x="660.00" y="60.00" width="56.67" height="56.67" rx="3" fill="#FF8A1F" opacity="0.95"/>
+<rect x="726.67" y="60.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="793.33" y="60.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="60.00" y="126.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="126.67" y="126.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="193.33" y="126.67" width="56.67" height="56.67" rx="3" fill="#2F8BFF" opacity="0.95"/>
+<rect x="260.00" y="126.67" width="56.67" height="56.67" rx="3" fill="#2F8BFF" opacity="0.95"/>
+<rect x="326.67" y="126.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="393.33" y="126.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="460.00" y="126.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="526.67" y="126.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="593.33" y="126.67" width="56.67" height="56.67" rx="3" fill="#FF8A1F" opacity="0.95"/>
+<rect x="660.00" y="126.67" width="56.67" height="56.67" rx="3" fill="#FF8A1F" opacity="0.95"/>
+<rect x="726.67" y="126.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="793.33" y="126.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="60.00" y="193.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="126.67" y="193.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="193.33" y="193.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="260.00" y="193.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="326.67" y="193.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="393.33" y="193.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="460.00" y="193.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="526.67" y="193.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="593.33" y="193.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="660.00" y="193.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="726.67" y="193.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="793.33" y="193.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="60.00" y="260.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="126.67" y="260.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="193.33" y="260.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="260.00" y="260.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="326.67" y="260.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="393.33" y="260.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="460.00" y="260.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="526.67" y="260.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="593.33" y="260.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="660.00" y="260.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="726.67" y="260.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="793.33" y="260.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="60.00" y="326.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="126.67" y="326.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="193.33" y="326.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="260.00" y="326.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="326.67" y="326.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="393.33" y="326.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="460.00" y="326.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="526.67" y="326.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="593.33" y="326.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="660.00" y="326.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="726.67" y="326.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="793.33" y="326.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="60.00" y="393.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="126.67" y="393.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="193.33" y="393.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="260.00" y="393.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="326.67" y="393.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="393.33" y="393.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="460.00" y="393.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="526.67" y="393.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="593.33" y="393.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="660.00" y="393.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="726.67" y="393.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="793.33" y="393.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="60.00" y="460.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="126.67" y="460.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="193.33" y="460.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="260.00" y="460.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="326.67" y="460.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="393.33" y="460.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="460.00" y="460.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="526.67" y="460.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="593.33" y="460.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="660.00" y="460.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="726.67" y="460.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="793.33" y="460.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="60.00" y="526.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="126.67" y="526.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="193.33" y="526.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="260.00" y="526.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="326.67" y="526.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="393.33" y="526.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="460.00" y="526.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="526.67" y="526.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="593.33" y="526.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="660.00" y="526.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="726.67" y="526.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="793.33" y="526.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="60.00" y="593.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="126.67" y="593.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="193.33" y="593.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="260.00" y="593.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="326.67" y="593.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="393.33" y="593.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="460.00" y="593.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="526.67" y="593.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="593.33" y="593.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="660.00" y="593.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="726.67" y="593.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="793.33" y="593.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="60.00" y="660.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="126.67" y="660.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="193.33" y="660.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="260.00" y="660.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="326.67" y="660.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="393.33" y="660.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="460.00" y="660.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="526.67" y="660.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="593.33" y="660.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="660.00" y="660.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="726.67" y="660.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="793.33" y="660.00" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="60.00" y="726.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="126.67" y="726.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="193.33" y="726.67" width="56.67" height="56.67" rx="3" fill="#2FBF6A" opacity="0.95"/>
+<rect x="260.00" y="726.67" width="56.67" height="56.67" rx="3" fill="#2FBF6A" opacity="0.95"/>
+<rect x="326.67" y="726.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="393.33" y="726.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="460.00" y="726.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="526.67" y="726.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="593.33" y="726.67" width="56.67" height="56.67" rx="3" fill="#C44BEA" opacity="0.95"/>
+<rect x="660.00" y="726.67" width="56.67" height="56.67" rx="3" fill="#C44BEA" opacity="0.95"/>
+<rect x="726.67" y="726.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="793.33" y="726.67" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="60.00" y="793.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="126.67" y="793.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="193.33" y="793.33" width="56.67" height="56.67" rx="3" fill="#2FBF6A" opacity="0.95"/>
+<rect x="260.00" y="793.33" width="56.67" height="56.67" rx="3" fill="#2FBF6A" opacity="0.95"/>
+<rect x="326.67" y="793.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="393.33" y="793.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="460.00" y="793.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="526.67" y="793.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="593.33" y="793.33" width="56.67" height="56.67" rx="3" fill="#C44BEA" opacity="0.95"/>
+<rect x="660.00" y="793.33" width="56.67" height="56.67" rx="3" fill="#C44BEA" opacity="0.95"/>
+<rect x="726.67" y="793.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="793.33" y="793.33" width="56.67" height="56.67" rx="3" fill="#E6EEF8" opacity="1"/>
+<rect x="57.0" y="57.0" width="262.7" height="196.0" fill="none" stroke="#0FB5D6" stroke-width="2" stroke-dasharray="10 7" opacity="0.85"/>
+<rect x="323.7" y="57.0" width="262.7" height="196.0" fill="none" stroke="#0FB5D6" stroke-width="2" stroke-dasharray="10 7" opacity="0.85"/>
+<rect x="590.3" y="57.0" width="262.7" height="196.0" fill="none" stroke="#0FB5D6" stroke-width="2" stroke-dasharray="10 7" opacity="0.85"/>
+<rect x="57.0" y="257.0" width="262.7" height="196.0" fill="none" stroke="#0FB5D6" stroke-width="2" stroke-dasharray="10 7" opacity="0.85"/>
+<rect x="323.7" y="257.0" width="262.7" height="196.0" fill="none" stroke="#0FB5D6" stroke-width="2" stroke-dasharray="10 7" opacity="0.85"/>
+<rect x="590.3" y="257.0" width="262.7" height="196.0" fill="none" stroke="#0FB5D6" stroke-width="2" stroke-dasharray="10 7" opacity="0.85"/>
+<rect x="57.0" y="457.0" width="262.7" height="196.0" fill="none" stroke="#0FB5D6" stroke-width="2" stroke-dasharray="10 7" opacity="0.85"/>
+<rect x="323.7" y="457.0" width="262.7" height="196.0" fill="none" stroke="#0FB5D6" stroke-width="2" stroke-dasharray="10 7" opacity="0.85"/>
+<rect x="590.3" y="457.0" width="262.7" height="196.0" fill="none" stroke="#0FB5D6" stroke-width="2" stroke-dasharray="10 7" opacity="0.85"/>
+<rect x="57.0" y="657.0" width="262.7" height="196.0" fill="none" stroke="#0FB5D6" stroke-width="2" stroke-dasharray="10 7" opacity="0.85"/>
+<rect x="323.7" y="657.0" width="262.7" height="196.0" fill="none" stroke="#0FB5D6" stroke-width="2" stroke-dasharray="10 7" opacity="0.85"/>
+<rect x="590.3" y="657.0" width="262.7" height="196.0" fill="none" stroke="#0FB5D6" stroke-width="2" stroke-dasharray="10 7" opacity="0.85"/>
+<line x1="43.0" y1="255.0" x2="867.0" y2="255.0" stroke="#E8338C" stroke-width="2.5" opacity="0.8"/>
+<line x1="43.0" y1="455.0" x2="867.0" y2="455.0" stroke="#E8338C" stroke-width="2.5" opacity="0.8"/>
+<line x1="43.0" y1="655.0" x2="867.0" y2="655.0" stroke="#E8338C" stroke-width="2.5" opacity="0.8"/>
+<text x="88.3" y="41.0" text-anchor="middle" font-size="15" fill="#8C93A8">0</text>
+<text x="41.0" y="93.3" text-anchor="end" font-size="15" fill="#8C93A8">0</text>
+<text x="155.0" y="41.0" text-anchor="middle" font-size="15" fill="#8C93A8">1</text>
+<text x="41.0" y="160.0" text-anchor="end" font-size="15" fill="#8C93A8">1</text>
+<text x="221.7" y="41.0" text-anchor="middle" font-size="15" fill="#8C93A8">2</text>
+<text x="41.0" y="226.7" text-anchor="end" font-size="15" fill="#8C93A8">2</text>
+<text x="288.3" y="41.0" text-anchor="middle" font-size="15" fill="#8C93A8">3</text>
+<text x="41.0" y="293.3" text-anchor="end" font-size="15" fill="#8C93A8">3</text>
+<text x="355.0" y="41.0" text-anchor="middle" font-size="15" fill="#8C93A8">4</text>
+<text x="41.0" y="360.0" text-anchor="end" font-size="15" fill="#8C93A8">4</text>
+<text x="421.7" y="41.0" text-anchor="middle" font-size="15" fill="#8C93A8">5</text>
+<text x="41.0" y="426.7" text-anchor="end" font-size="15" fill="#8C93A8">5</text>
+<text x="488.3" y="41.0" text-anchor="middle" font-size="15" fill="#8C93A8">6</text>
+<text x="41.0" y="493.3" text-anchor="end" font-size="15" fill="#8C93A8">6</text>
+<text x="555.0" y="41.0" text-anchor="middle" font-size="15" fill="#8C93A8">7</text>
+<text x="41.0" y="560.0" text-anchor="end" font-size="15" fill="#8C93A8">7</text>
+<text x="621.7" y="41.0" text-anchor="middle" font-size="15" fill="#8C93A8">8</text>
+<text x="41.0" y="626.7" text-anchor="end" font-size="15" fill="#8C93A8">8</text>
+<text x="688.3" y="41.0" text-anchor="middle" font-size="15" fill="#8C93A8">9</text>
+<text x="41.0" y="693.3" text-anchor="end" font-size="15" fill="#8C93A8">9</text>
+<text x="755.0" y="41.0" text-anchor="middle" font-size="15" fill="#8C93A8">10</text>
+<text x="41.0" y="760.0" text-anchor="end" font-size="15" fill="#8C93A8">10</text>
+<text x="821.7" y="41.0" text-anchor="middle" font-size="15" fill="#8C93A8">11</text>
+<text x="41.0" y="826.7" text-anchor="end" font-size="15" fill="#8C93A8">11</text>
+<rect x="221.0" y="-67" width="68" height="38" rx="19" fill="#2F8BFF"/>
+<text x="255.0" y="-40" text-anchor="middle" font-size="24" font-weight="800" fill="#fff" font-family="Unbounded">P1</text>
+<rect x="621.0" y="-67" width="68" height="38" rx="19" fill="#FF8A1F"/>
+<text x="655.0" y="-40" text-anchor="middle" font-size="24" font-weight="800" fill="#fff" font-family="Unbounded">P2</text>
+<rect x="221.0" y="945.0" width="68" height="38" rx="19" fill="#2FBF6A"/>
+<text x="255.0" y="972.0" text-anchor="middle" font-size="24" font-weight="800" fill="#fff" font-family="Unbounded">P3</text>
+<rect x="621.0" y="945.0" width="68" height="38" rx="19" fill="#C44BEA"/>
+<text x="655.0" y="972.0" text-anchor="middle" font-size="24" font-weight="800" fill="#fff" font-family="Unbounded">P4</text>
+<text x="455.0" y="-48" text-anchor="middle" font-size="17" fill="#555">lado de cima · fileira 0</text>
+<text x="455.0" y="966.0" text-anchor="middle" font-size="17" fill="#555">lado de baixo · fileira 11</text>
+<g transform="translate(-62,455.0) rotate(-90)"><text x="0" y="0" text-anchor="middle" font-size="22" font-weight="800" fill="#E8338C" font-family="Unbounded">TORRE · TV</text><text x="0" y="24" text-anchor="middle" font-size="15" fill="#555">lado da coluna 0 (entrada das fitas de LED)</text></g>
+<path d="M928.0,59.0 h10 V251.0 h-10" fill="none" stroke="#E8338C" stroke-width="2.2"/>
+<text x="948.0" y="147.0" font-size="19" font-weight="700" fill="#14161f">faixa 0</text>
+<text x="948.0" y="169.0" font-size="14" fill="#555">fileiras 0–2</text>
+<text x="948.0" y="188.0" font-size="14" fill="#555">GPIO25 · canal 0</text>
+<path d="M928.0,259.0 h10 V451.0 h-10" fill="none" stroke="#E8338C" stroke-width="2.2"/>
+<text x="948.0" y="347.0" font-size="19" font-weight="700" fill="#14161f">faixa 1</text>
+<text x="948.0" y="369.0" font-size="14" fill="#555">fileiras 3–5</text>
+<text x="948.0" y="388.0" font-size="14" fill="#555">GPIO26 · canal 1</text>
+<path d="M928.0,459.0 h10 V651.0 h-10" fill="none" stroke="#E8338C" stroke-width="2.2"/>
+<text x="948.0" y="547.0" font-size="19" font-weight="700" fill="#14161f">faixa 2</text>
+<text x="948.0" y="569.0" font-size="14" fill="#555">fileiras 6–8</text>
+<text x="948.0" y="588.0" font-size="14" fill="#555">GPIO27 · canal 2</text>
+<path d="M928.0,659.0 h10 V851.0 h-10" fill="none" stroke="#E8338C" stroke-width="2.2"/>
+<text x="948.0" y="747.0" font-size="19" font-weight="700" fill="#14161f">faixa 3</text>
+<text x="948.0" y="769.0" font-size="14" fill="#555">fileiras 9–11</text>
+<text x="948.0" y="788.0" font-size="14" fill="#555">GPIO32 · canal 3</text>
+<line x1="0" y1="910.0" x2="0" y2="1064.0" stroke="#333" stroke-width="0.8"/>
+<line x1="910.0" y1="910.0" x2="910.0" y2="1064.0" stroke="#333" stroke-width="0.8"/>
+<line x1="0" y1="1060.0" x2="910.0" y2="1060.0" stroke="#333" stroke-width="1.2" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<text x="455.0" y="1054.0" text-anchor="middle" font-size="19" fill="#333" font-weight="600">910 mm (tampo)</text>
+<line x1="55.0" y1="855.0" x2="55.0" y2="1022.0" stroke="#0FB5D6" stroke-width="0.8"/>
+<line x1="855.0" y1="855.0" x2="855.0" y2="1022.0" stroke="#0FB5D6" stroke-width="0.8"/>
+<line x1="55.0" y1="1018.0" x2="855.0" y2="1018.0" stroke="#0FB5D6" stroke-width="1.2" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<text x="455.0" y="1012.0" text-anchor="middle" font-size="17" fill="#0FB5D6" font-weight="600">800 mm (área de jogo · 12 × 66,7 mm)</text>
+<line x1="0" y1="910.0" x2="0" y2="1022.0" stroke="#333" stroke-width="0.8"/>
+<line x1="55.0" y1="855.0" x2="55.0" y2="1022.0" stroke="#333" stroke-width="0.8"/>
+<line x1="0" y1="1018.0" x2="55.0" y2="1018.0" stroke="#333" stroke-width="1.2" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<text x="27.5" y="1012.0" text-anchor="middle" font-size="17" fill="#333" font-weight="600"></text>
+<text x="27.5" y="1042.0" text-anchor="middle" font-size="15" fill="#333" font-weight="600">55</text>
+<line x1="855.0" y1="855.0" x2="855.0" y2="1022.0" stroke="#333" stroke-width="0.8"/>
+<line x1="910.0" y1="910.0" x2="910.0" y2="1022.0" stroke="#333" stroke-width="0.8"/>
+<line x1="855.0" y1="1018.0" x2="910.0" y2="1018.0" stroke="#333" stroke-width="1.2" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<text x="882.5" y="1012.0" text-anchor="middle" font-size="17" fill="#333" font-weight="600"></text>
+<text x="882.5" y="1042.0" text-anchor="middle" font-size="15" fill="#333" font-weight="600">55</text>
+<line x1="910.0" y1="0" x2="1139.0" y2="0" stroke="#333" stroke-width="0.8"/>
+<line x1="910.0" y1="910.0" x2="1139.0" y2="910.0" stroke="#333" stroke-width="0.8"/>
+<line x1="1135.0" y1="0" x2="1135.0" y2="910.0" stroke="#333" stroke-width="1.2" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<text x="1143.0" y="460.95" text-anchor="start" font-size="17" fill="#333" font-weight="600"></text>
+<g transform="translate(1157.0,455.0) rotate(90)"><text x="0" y="0" text-anchor="middle" font-size="19" font-weight="600" fill="#333">910 mm</text></g>
+</svg>
+<div class="leg">Quadrados coloridos: pontos de entrada de cada jogador (2 × 2).<i></i>bloco de 4 × 3 ladrilhos = 1 MPR121<i class="r"></i>divisão das 4 faixas (LEDs e sensores)</div></div>
+</section>
+
+<section class="pagina p2">
+<header><h1>GRID <span class="b">BLAST</span></h1><div class="sub"><b>Ficha técnica da mesa</b><br>ladrilho e camadas</div></header>
+<div class="duas">
+<div><h2>Um ladrilho <small>visto de cima</small></h2>
+<div class="fig quad"><svg viewBox="-36 -34 162.66666666666669 132.66666666666669" xmlns="http://www.w3.org/2000/svg" font-family="Sora">
+<defs>
+<marker id="seta" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+<path d="M0,1 L10,5 L0,9 z" fill="#333"/></marker>
+<marker id="setaC" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+<path d="M0,1 L10,5 L0,9 z" fill="#0FB5D6"/></marker>
+</defs>
+<rect x="-12" y="-12" width="90.66666666666667" height="90.66666666666667" fill="#14161f"/>
+<rect x="3.0" y="3.0" width="60.66666666666667" height="60.66666666666667" fill="none" stroke="#C8743A" stroke-width="4.0" opacity="0.9"/>
+<rect x="5.0" y="5.0" width="56.66666666666667" height="56.66666666666667" rx="1" fill="#E6EEF8"/>
+<rect x="14.166666666666668" y="14.166666666666668" width="5" height="5" fill="#fff" stroke="#888" stroke-width="0.3"/>
+<circle cx="16.666666666666668" cy="16.666666666666668" r="1.6" fill="#0FB5D6"/>
+<rect x="14.166666666666668" y="47.5" width="5" height="5" fill="#fff" stroke="#888" stroke-width="0.3"/>
+<circle cx="16.666666666666668" cy="50.0" r="1.6" fill="#0FB5D6"/>
+<rect x="47.5" y="14.166666666666668" width="5" height="5" fill="#fff" stroke="#888" stroke-width="0.3"/>
+<circle cx="50.0" cy="16.666666666666668" r="1.6" fill="#0FB5D6"/>
+<rect x="47.5" y="47.5" width="5" height="5" fill="#fff" stroke="#888" stroke-width="0.3"/>
+<circle cx="50.0" cy="50.0" r="1.6" fill="#0FB5D6"/>
+<line x1="0" y1="-12" x2="0" y2="78.66666666666667" stroke="#999" stroke-width="0.4" stroke-dasharray="1.5 1"/>
+<line x1="-12" y1="0" x2="78.66666666666667" y2="0" stroke="#999" stroke-width="0.4" stroke-dasharray="1.5 1"/>
+<line x1="66.66666666666667" y1="-12" x2="66.66666666666667" y2="78.66666666666667" stroke="#999" stroke-width="0.4" stroke-dasharray="1.5 1"/>
+<line x1="-12" y1="66.66666666666667" x2="78.66666666666667" y2="66.66666666666667" stroke="#999" stroke-width="0.4" stroke-dasharray="1.5 1"/>
+<circle cx="9.0" cy="9.0" r="1.5" fill="none" stroke="#E8338C" stroke-width="0.7"/>
+<line x1="0" y1="-12" x2="0" y2="-24" stroke="#333" stroke-width="0.8"/>
+<line x1="66.66666666666667" y1="-12" x2="66.66666666666667" y2="-24" stroke="#333" stroke-width="0.8"/>
+<line x1="0" y1="-20" x2="66.66666666666667" y2="-20" stroke="#333" stroke-width="1.2" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<text x="33.333333333333336" y="-26" text-anchor="middle" font-size="5.6" fill="#333" font-weight="600">66,7 mm</text>
+<line x1="5.0" y1="61.66666666666667" x2="5.0" y2="89.66666666666667" stroke="#0A7F99" stroke-width="0.8"/>
+<line x1="61.66666666666667" y1="61.66666666666667" x2="61.66666666666667" y2="89.66666666666667" stroke="#0A7F99" stroke-width="0.8"/>
+<line x1="5.0" y1="85.66666666666667" x2="61.66666666666667" y2="85.66666666666667" stroke="#0A7F99" stroke-width="1.2" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<text x="33.333333333333336" y="93.26666666666667" text-anchor="middle" font-size="5.6" fill="#0A7F99" font-weight="600">janela 56,7 mm</text>
+<line x1="53.0" y1="16.666666666666668" x2="88.66666666666667" y2="16.666666666666668" stroke="#0A7F99" stroke-width="0.8"/>
+<line x1="53.0" y1="50.0" x2="88.66666666666667" y2="50.0" stroke="#0A7F99" stroke-width="0.8"/>
+<line x1="84.66666666666667" y1="16.666666666666668" x2="84.66666666666667" y2="50.0" stroke="#0A7F99" stroke-width="1.2" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<text x="92.66666666666667" y="35.29333333333334" text-anchor="start" font-size="5.6" fill="#0A7F99" font-weight="600">33,3 mm</text>
+<line x1="-12" y1="0" x2="-22" y2="0" stroke="#333" stroke-width="0.8"/>
+<line x1="-12" y1="5.0" x2="-22" y2="5.0" stroke="#333" stroke-width="0.8"/>
+<line x1="-18" y1="0" x2="-18" y2="5.0" stroke="#333" stroke-width="1.2" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<text x="-26" y="4.46" text-anchor="end" font-size="5.6" fill="#333" font-weight="600"></text>
+<text x="-25" y="4.5" text-anchor="end" font-size="5.6" fill="#333" font-weight="600">5</text>
+</svg>
+<div class="leg">Cobre: anel escondido sob a linha preta · azul: os 4 LEDs · círculo rosa: furo do fio · tracejado: eixo da parede.</div></div></div>
+<div><h2>Medidas do ladrilho</h2>
+<table>
+<tr><td>Centro a centro</td><td>66,7 mm (2 LEDs da fita de 30 LEDs/m)</td></tr>
+<tr><td>Janela de luz</td><td>56,7 × 56,7 mm</td></tr>
+<tr><td>Linha preta</td><td>10 mm (5 mm de cada lado)</td></tr>
+<tr><td>Anel de cobre</td><td>4 mm de largura, a 1 mm do eixo da linha; ~25 cm de fita por anel</td></tr>
+<tr><td>Folga entre anéis</td><td>2 mm (não podem encostar)</td></tr>
+<tr><td>LEDs</td><td>2 × 2, a 16,7 mm da borda e 33,3 mm entre eles</td></tr>
+<tr><td>Distância LED → difusor</td><td>25 mm (altura da grade: a luz se espalha e o ladrilho acende por igual)</td></tr>
+</table>
+<div class="nota"><b>Por que 66,7 mm?</b> A fita de 30 LEDs/m tem um LED a cada 33,3 mm. Com 2 LEDs por ladrilho, a fita passa <b>inteira, sem cortes</b> de um ladrilho para o outro: cada fileira é um pedaço de 24 LEDs = 80 cm.</div>
+</div></div>
+<h2>Corte lateral <small>altura real, 2 ladrilhos a partir da borda</small></h2>
+<div class="fig corte"><svg viewBox="-4 -16 390.33333333333337 90.0" xmlns="http://www.w3.org/2000/svg" font-family="Sora">
+<defs>
+<marker id="seta" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.5" markerHeight="3.5" orient="auto-start-reverse">
+<path d="M0,1 L10,5 L0,9 z" fill="#333"/></marker>
+<marker id="setaC" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.5" markerHeight="3.5" orient="auto-start-reverse">
+<path d="M0,1 L10,5 L0,9 z" fill="#0FB5D6"/></marker>
+</defs>
+<rect x="0" y="31.0" width="200.33333333333334" height="15.0" fill="#C9A77C" stroke="#8a6a44" stroke-width="0.4"/>
+<rect x="49.0" y="30.4" width="151.33333333333334" height="0.6" fill="#ddd"/>
+<path d="M60.66666666666667,28.8 L71.66666666666667,11.0 L82.66666666666667,28.8 z" fill="#0FB5D6" opacity="0.13"/>
+<rect x="69.16666666666667" y="28.8" width="5" height="1.6" fill="#fff" stroke="#777" stroke-width="0.25"/>
+<path d="M94.0,28.8 L105.0,11.0 L116.0,28.8 z" fill="#0FB5D6" opacity="0.13"/>
+<rect x="102.5" y="28.8" width="5" height="1.6" fill="#fff" stroke="#777" stroke-width="0.25"/>
+<path d="M127.33333333333334,28.8 L138.33333333333334,11.0 L149.33333333333334,28.8 z" fill="#0FB5D6" opacity="0.13"/>
+<rect x="135.83333333333334" y="28.8" width="5" height="1.6" fill="#fff" stroke="#777" stroke-width="0.25"/>
+<path d="M160.66666666666669,28.8 L171.66666666666669,11.0 L182.66666666666669,28.8 z" fill="#0FB5D6" opacity="0.13"/>
+<rect x="169.16666666666669" y="28.8" width="5" height="1.6" fill="#fff" stroke="#777" stroke-width="0.25"/>
+<rect x="53.5" y="6.0" width="3.0" height="25.0" fill="#B8936A" stroke="#8a6a44" stroke-width="0.3"/>
+<rect x="120.16666666666667" y="6.0" width="3.0" height="25.0" fill="#B8936A" stroke="#8a6a44" stroke-width="0.3"/>
+<rect x="186.83333333333334" y="6.0" width="3.0" height="25.0" fill="#B8936A" stroke="#8a6a44" stroke-width="0.3"/>
+<rect x="0" y="6.0" width="53.5" height="25.0" fill="#d9c3a3" opacity="0.55"/>
+<rect x="56.0" y="6.0" width="4.0" height="0.9" fill="#C8743A"/>
+<rect x="116.66666666666667" y="6.0" width="4.0" height="0.9" fill="#C8743A"/>
+<rect x="122.66666666666667" y="6.0" width="4.0" height="0.9" fill="#C8743A"/>
+<rect x="183.33333333333334" y="6.0" width="4.0" height="0.9" fill="#C8743A"/>
+<rect x="189.33333333333334" y="6.0" width="4.0" height="0.9" fill="#C8743A"/>
+<rect x="0" y="3.0" width="200.33333333333334" height="3.0" fill="#F2F4F7" stroke="#bbb" stroke-width="0.3"/>
+<rect x="0" y="0.0" width="60.0" height="3.0" fill="#14161f"/>
+<rect x="116.66666666666667" y="0.0" width="10.0" height="3.0" fill="#14161f"/>
+<rect x="183.33333333333334" y="0.0" width="17.0" height="3.0" fill="#14161f"/>
+<line x1="208.33333333333334" y1="46.0" x2="208.33333333333334" y2="31.0" stroke="#333" stroke-width="0.5" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<line x1="200.33333333333334" y1="31.0" x2="211.33333333333334" y2="31.0" stroke="#999" stroke-width="0.25"/>
+<text x="213.33333333333334" y="40.67" font-size="6.2" fill="#333">15 base MDF</text>
+<line x1="208.33333333333334" y1="31.0" x2="208.33333333333334" y2="6.0" stroke="#333" stroke-width="0.5" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<line x1="200.33333333333334" y1="6.0" x2="211.33333333333334" y2="6.0" stroke="#999" stroke-width="0.25"/>
+<text x="213.33333333333334" y="20.67" font-size="6.2" fill="#333">25 grade (câmara de luz)</text>
+<line x1="208.33333333333334" y1="6.0" x2="208.33333333333334" y2="3.0" stroke="#333" stroke-width="0.5" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<line x1="200.33333333333334" y1="3.0" x2="211.33333333333334" y2="3.0" stroke="#999" stroke-width="0.25"/>
+<text x="213.33333333333334" y="11.67" font-size="6.2" fill="#333">3 acrílico leitoso</text>
+<line x1="208.33333333333334" y1="3.0" x2="208.33333333333334" y2="0.0" stroke="#333" stroke-width="0.5" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<line x1="200.33333333333334" y1="0.0" x2="211.33333333333334" y2="0.0" stroke="#999" stroke-width="0.25"/>
+<text x="213.33333333333334" y="-2.33" font-size="6.2" fill="#333">3 máscara preta</text>
+<line x1="200.33333333333334" y1="46.0" x2="211.33333333333334" y2="46.0" stroke="#999" stroke-width="0.25"/>
+<line x1="336.33333333333337" y1="46.0" x2="336.33333333333337" y2="0.0" stroke="#E8338C" stroke-width="0.8" marker-start="url(#seta)" marker-end="url(#seta)"/>
+<text x="341.33333333333337" y="24.0" font-size="9.3" font-weight="800" fill="#E8338C">46</text>
+<text x="341.33333333333337" y="33.0" font-size="6.2" fill="#555">mm tampo</text>
+<line x1="71.66666666666667" y1="29.6" x2="57.66666666666667" y2="54.0" stroke="#777" stroke-width="0.35"/>
+<text x="57.66666666666667" y="60.2" text-anchor="middle" font-size="6.2" fill="#333">LEDs</text>
+<line x1="124.66666666666667" y1="5.600000000000001" x2="140.66666666666669" y2="54.0" stroke="#777" stroke-width="0.35"/>
+<text x="140.66666666666669" y="60.2" text-anchor="middle" font-size="6.2" fill="#333">anel de cobre</text>
+<line x1="188.33333333333334" y1="23.5" x2="222.33333333333334" y2="54.0" stroke="#777" stroke-width="0.35"/>
+<text x="222.33333333333334" y="60.2" text-anchor="middle" font-size="6.2" fill="#333">parede 3 mm</text>
+<text x="27.5" y="20.5" text-anchor="middle" font-size="6.2" fill="#6b5536">borda 55</text>
+<text x="100.16666666666667" y="-7" text-anchor="middle" font-size="6.2" fill="#555">medidas em mm · eletrônica e fonte presas embaixo da base</text>
+</svg></div>
+<h2>Camadas, de baixo para cima</h2>
+<table>
+<tr><td>1 · Eletrônica</td><td>ESP32, TCA9548A, 12 MPR121, 74AHCT125 e fonte 5 V presos embaixo da base</td></tr>
+<tr><td>2 · Base</td><td>MDF 15 mm, 910 × 910 mm</td></tr>
+<tr><td>3 · LEDs</td><td>fita WS2812B colada na base, 24 fileiras de 24 LEDs</td></tr>
+<tr><td>4 · Grade</td><td>tiras de MDF 3 mm × 25 mm de altura: cada ladrilho vira uma caixinha e a luz não vaza para o vizinho</td></tr>
+<tr><td>5 · Anéis de cobre</td><td>colados embaixo do difusor, alinhados com as linhas pretas; 1 fio de cada anel desce pelo furo da base até a MPR121</td></tr>
+<tr><td>6 · Difusor</td><td>acrílico leitoso 3 mm</td></tr>
+<tr><td>7 · Máscara</td><td>acrílico preto 3 mm com as 144 janelas</td></tr>
+</table>
+<h2>Elétrica e eletrônica</h2>
+<table>
+<tr><td>Controle e tela</td><td>ESP32 DevKit (Wi-Fi próprio com a TV Box) · TV 20" Full HD com TV Box Android, na torre</td></tr>
+<tr><td>Toque</td><td>144 anéis de cobre · 12 × MPR121 (1 por bloco de 4 × 3) · multiplexador TCA9548A · fio do anel ≤ 15 cm</td></tr>
+<tr><td>LEDs</td><td>576 × WS2812B 5 V em 4 faixas de 144 (GPIO 25, 26, 27 e 32 via 74AHCT125 + 330 Ω)</td></tr>
+<tr><td>Fonte</td><td>5 V · 20 A · fusível 10 A + capacitor 1000 µF por faixa · o firmware limita o consumo a 15 A (75 W)</td></tr>
+<tr><td>Moedeiro (opcional)</td><td>CH-926 no GPIO33, fonte própria de 12 V · 1 A; só aceita moeda no modo FICHA</td></tr>
+</table>
+</section>
+
+<section class="pagina">
+<header><h1>GRID <span class="b">BLAST</span></h1><div class="sub"><b>Ficha técnica da mesa</b><br>marcenaria, corte a laser e elétrica</div></header>
+<h2>Resumo</h2>
+<table>
+<tr><td>Tampo</td><td>910 × 910 mm, quadrado</td></tr>
+<tr><td>Área de jogo</td><td>800 × 800 mm, centralizada (borda de 55 mm em volta)</td></tr>
+<tr><td>Altura do tampo</td><td>46 mm = base 15 + grade 25 + difusor 3 + máscara 3</td></tr>
+<tr><td>Superfície de toque</td><td>6 mm de acrílico sobre o anel de cobre (o sensor sente a mão através dele)</td></tr>
+<tr><td>Jogadores</td><td>1 a 4 · P1 e P2 no lado de cima, P3 e P4 no lado de baixo; a torre com a TV fica no lado da coluna 0</td></tr>
+<tr><td>Áreas</td><td>1 jogador: mesa inteira · 2: metades (6 × 12 ou 12 × 6) · 3: quadrantes 6 × 6 (o 4º desligado) · 4: quadrantes 6 × 6</td></tr>
+<tr><td>Peso estimado do tampo</td><td>~18 kg (MDF 9,3 kg + acrílicos 5,9 kg + grade 1,2 kg + eletrônica)</td></tr>
+</table>
+<h2>Lista de corte <small>mesa inteira (4 jogadores)</small></h2>
+<table>
+<tr><th>Qtd</th><th>Material</th><th>Medida</th><th>Observação</th></tr>
+<tr><td>1</td><td>MDF 15 mm</td><td>910 × 910 mm</td><td>base; furo de 3 mm em cada ladrilho, no canto, para o fio do anel descer</td></tr>
+<tr><td>26</td><td>MDF 3 mm (tiras)</td><td>803 × 25 mm</td><td>grade: 13 tiras em cada direção, encaixe meia-madeira (3,2 × 12,5 mm) a cada 66,7 mm</td></tr>
+<tr><td></td><td></td><td></td><td>as 13 tiras que cruzam a fita de LED levam 24 rebaixos de 14 × 4 mm na base, onde a fita passa</td></tr>
+<tr><td>1</td><td>Acrílico leitoso 3 mm</td><td>910 × 910 mm</td><td>difusor, peça inteira (ou 2 de 910 × 455 com a emenda sobre a linha do meio)</td></tr>
+<tr><td>1</td><td>Acrílico preto 3 mm</td><td>910 × 910 mm</td><td>máscara: 144 janelas de 56,7 × 56,7 mm cortadas a laser</td></tr>
+<tr><td>~40 m</td><td>Fita de cobre 5 mm</td><td>144 anéis de ~25 cm</td><td>anel de 4 mm, colado embaixo do difusor sob a linha preta; 2 mm de folga entre anéis vizinhos</td></tr>
+<tr><td>4 rolos</td><td>Fita WS2812B 30 LEDs/m</td><td>24 pedaços de 24 LEDs (80 cm)</td><td>6 pedaços por faixa, em zigue-zague, entrando pelo lado da torre</td></tr>
+</table>
+<h2>Posições para o corte a laser e a montagem <small>a partir da borda do tampo, iguais em x e em y</small></h2>
+<div class="pos"><table>
+<tr><th>Medida a partir da borda do tampo (mm)</th><th>Posições</th></tr>
+<tr><td>Começo das janelas (x e y)</td><td>60 · 126,7 · 193,3 · 260 · 326,7 · 393,3 · 460 · 526,7 · 593,3 · 660 · 726,7 · 793,3</td></tr>
+<tr><td>Eixo das paredes da grade</td><td>55 · 121,7 · 188,3 · 255 · 321,7 · 388,3 · 455 · 521,7 · 588,3 · 655 · 721,7 · 788,3 · 855</td></tr>
+<tr><td>Eixo dos LEDs (x e y)</td><td>71,7 · 105 · 138,3 · 171,7 · 205 · 238,3 · 271,7 · 305 · 338,3 · 371,7 · 405 · 438,3 · …</td></tr>
+<tr><td></td><td>… 471,7 · 505 · 538,3 · 571,7 · 605 · 638,3 · 671,7 · 705 · 738,3 · 771,7 · 805 · 838,3</td></tr>
+</table></div>
+<div class="nota"><b>A definir com o marceneiro:</b> a altura das pernas ou do gabinete (o projeto não fixa; mesas de toque em pé costumam ficar entre 75 e 85 cm do chão), o espaço livre embaixo da base para a fonte e as placas (mínimo ~8 cm) e a moldura em volta do tampo. Deixe ventilação para a fonte e uma tampa de acesso embaixo.</div>
+<footer>GRID BLAST · Lazer &amp; Sport · gerado por arte_fonte/gerar_ficha_tecnica.py</footer>
+</section>
+</body></html>
