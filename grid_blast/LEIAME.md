@@ -185,7 +185,7 @@ O preset já vem pronto: pacote `br.com.lazersport.gridblast` (versão 2.0, atua
 O mesmo jogo também sai como um **`.exe` único** (o jogo vai dentro dele): é só copiar para o PC e clicar duas vezes. Serve para testar e demonstrar no computador ou para ligar a TV num PC em vez da TV Box.
 
 - Abre **direto, sem o ativador por serial**, e **em tela cheia**. **F11** ou **Alt+Enter** alternam entre tela cheia e janela; **Alt+F4** fecha. O APK da TV Box continua com o ativador, como sempre.
-- Sem a mesa, jogue pelos atalhos de PC (seção 1): clique na mesa 3D, **1 a 4** para entrar, **V** para a mesa virtual plana.
+- Sem a mesa, jogue pelos atalhos de PC (seção 1): clique na mesa da TV para tocar, **1 a 4** para entrar, **F** põe uma ficha, **9** abre a configuração, **V** mostra a mesa virtual.
 - Com a mesa: ligue o PC no Wi‑Fi **GRIDBLAST** e, se o Windows perguntar, **permita o GRID BLAST no firewall** (redes privadas). O rodapé mostra **"MESA OK"** quando a mesa conecta.
 - Na primeira vez, o Windows pode mostrar *"O Windows protegeu o computador"* (o `.exe` não tem assinatura digital): clique em **Mais informações → Executar assim mesmo**.
 - Os recordes do PC ficam em `%APPDATA%\Godot\app_userdata\GRID BLAST\grid_blast.cfg`.
