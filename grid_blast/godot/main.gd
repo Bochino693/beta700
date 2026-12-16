@@ -10,7 +10,8 @@ extends Node2D
 ## Tudo leve para TV Box: nada de shader nem efeito de tela cheia.
 ##
 ## No PC: clique na mesa 3D da TV para tocar. Teclas 1-4 = ponto de entrada
-## de cada jogador, Espaco = toque, V = mesa virtual plana, Esc = vitrine.
+## de cada jogador, Espaco = toque, V = mesa virtual plana, Esc = vitrine,
+## F11 ou Alt+Enter = tela cheia / janela (o .exe do Windows abre em tela cheia).
 ## Linha de comando (depois de --): --esp=IP  --mesa-virtual  --sem-musica
 
 const Mesa = preload("res://mesa.gd")
@@ -1240,6 +1241,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				mesa.injetar_toque(Jogos.celulas_entrada(p)[0])
 			KEY_SPACE:
 				mesa.injetar_toque(randi() % N)
+			KEY_F11:
+				_alternar_tela_cheia()
+			KEY_ENTER, KEY_KP_ENTER:
+				if event.alt:
+					_alternar_tela_cheia()
 		return
 	var apertou: bool = (event is InputEventMouseButton and event.pressed and event.button_index == BUTTON_LEFT) \
 		or (event is InputEventScreenTouch and event.pressed)
@@ -1262,6 +1268,19 @@ func _unhandled_input(event: InputEvent) -> void:
 					mesa.injetar_toque(Jogos.celulas_entrada(p)[0])
 		ATRACAO, FIM:
 			mesa.injetar_toque(randi() % N)
+
+
+## PC: alterna tela cheia / janela. Ao sair da tela cheia, a janela fica com
+## 3/4 do monitor (sempre 16:9) e centralizada. Na TV Box nao faz nada.
+func _alternar_tela_cheia() -> void:
+	if OS.has_feature("mobile"):
+		return
+	OS.window_fullscreen = not OS.window_fullscreen
+	if not OS.window_fullscreen:
+		var tela: Vector2 = OS.get_screen_size()
+		var larg: float = min(tela.x * 0.75, tela.y * 0.75 * W / H)
+		OS.window_size = Vector2(round(larg), round(larg * H / W))
+		OS.center_window()
 
 
 # =============================================================================

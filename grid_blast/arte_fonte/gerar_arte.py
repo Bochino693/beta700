@@ -113,6 +113,10 @@ def icone(caminho):
     rgba.putalpha(mascara)
     rgba.save(caminho)
     print("  ", caminho)
+    # o mesmo icone em .ico, para o .exe do Windows e a barra de tarefas
+    ico = os.path.splitext(caminho)[0] + ".ico"
+    rgba.save(ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    print("  ", ico)
 
 
 def splash(caminho, fontes):

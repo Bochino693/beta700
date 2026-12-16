@@ -22,6 +22,9 @@ extends Node
 ## tools\preparar_licenca.ps1 -Serial <senha-da-máquina>.
 ##
 ## No EDITOR (desenvolvimento) o ativador não trava, pra você poder testar.
+## Na VERSÃO DE PC (preset "Windows (PC)", marca "sem_ativador" em
+## custom_features) também não: o .exe abre direto. O APK da TV Box não tem
+## essa marca e continua travado.
 
 const JOGO := "GRID BLAST"
 const ARQUIVO := "user://licenca.cfg"
@@ -55,8 +58,8 @@ var _trancado := false
 func _ready() -> void:
 	pause_mode = Node.PAUSE_MODE_PROCESS
 
-	# Rodando dentro do editor (desenvolvimento): não trava nada.
-	if OS.has_feature("editor"):
+	# Rodando dentro do editor (desenvolvimento) ou na versão de PC: não trava nada.
+	if OS.has_feature("editor") or OS.has_feature("sem_ativador"):
 		return
 
 	_carregar_fonte_base()
