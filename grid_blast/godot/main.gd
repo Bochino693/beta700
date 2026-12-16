@@ -19,7 +19,8 @@ extends Node2D
 ## Controle remoto: tecla 9 (ou MENU, ou segurar OK 2 s na vitrine) abre e
 ## fecha a configuracao do operador. No PC: clique na mesa da TV para tocar; teclas 1-4 = ponto de
 ## entrada de cada jogador; F = +1 ficha; M ou F1 = menu; V = mesa virtual;
-## Esc = vitrine. Linha de comando (depois de --): --esp=IP --mesa-virtual
+## Esc = vitrine; F11 ou Alt+Enter = tela cheia / janela (o .exe do Windows
+## abre em tela cheia). Linha de comando (depois de --): --esp=IP --mesa-virtual
 ## --sem-musica
 
 const Mesa = preload("res://mesa.gd")
@@ -2169,6 +2170,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.echo:
 			return
+		# PC: F11 ou Alt+Enter alternam tela cheia / janela (antes de tudo)
+		if event.scancode == KEY_F11 or (event.alt and event.scancode in [KEY_ENTER, KEY_KP_ENTER]):
+			_alternar_tela_cheia()
+			return
 		if acao == "voltar":
 			_t_voltar = t
 		# menu do operador por cima de tudo
@@ -2257,6 +2262,19 @@ func _unhandled_input(event: InputEvent) -> void:
 					mesa.injetar_toque(Jogos.celulas_entrada(p)[0])
 		ATRACAO, FIM:
 			mesa.injetar_toque(randi() % N)
+
+
+## PC: alterna tela cheia / janela. Ao sair da tela cheia, a janela fica com
+## 3/4 do monitor (sempre 16:9) e centralizada. Na TV Box nao faz nada.
+func _alternar_tela_cheia() -> void:
+	if OS.has_feature("mobile"):
+		return
+	OS.window_fullscreen = not OS.window_fullscreen
+	if not OS.window_fullscreen:
+		var tela: Vector2 = OS.get_screen_size()
+		var larg: float = min(tela.x * 0.75, tela.y * 0.75 * W / H)
+		OS.window_size = Vector2(round(larg), round(larg * H / W))
+		OS.center_window()
 
 
 # =============================================================================
