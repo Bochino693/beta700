@@ -11,6 +11,10 @@ grid_blast/exportado/
 *.apk
 *.aab
 grid_blast/godot_caminho.txt
+toca_do_dino/exportado/
+toca_do_dino/godot_caminho.txt
+corrida_de_saco/exportado/
+corrida_de_saco/godot_caminho.txt
 __pycache__/
 *.pyc
 
