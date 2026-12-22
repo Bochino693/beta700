@@ -34,7 +34,13 @@ Corrida de saco em **3D** para **1 criança por vez**, na TV, com **botões arca
 
 Chegou primeiro? **Pódio** com o campeão no alto. O tempo entra no recorde: **os 5 melhores de cada distância**.
 
-**Personagens:** VOCÊ (camisa xadrez vermelha e chapéu de palha), ZÉ (azul, chapéu de palha), CHICA (rosa, tranças com laço) e TONICO (verde, boné). Na vitrine corre também o LULA (laranja). Todos com olhos que piscam, expressões (feliz, boca aberta, tonto, aflito), braços que balançam e o número nas costas.
+**Personagens:** VOCÊ (camisa xadrez vermelha e chapéu de palha), ZÉ (azul, chapéu de palha), CHICA (rosa, tranças de contas com laço e flor) e TONICO (verde, boné). Na vitrine corre também o LULA (laranja). Todos com olhos que piscam, expressões (feliz, boca aberta, tonto, aflito), braços que balançam, o número nas costas e o cabelo e o chapéu que **quicam** a cada pulo.
+
+**Visual (versão 3.0): low-poly facetado.** Tudo é feito de faces retas, cada uma com a sua luz, e os bonecos têm contorno de desenho animado:
+- **bonecos:** cabeça de 6 lados com o rosto na face da frente (olhos grandes com contorno, pupila e brilho; nariz de pirâmide; boca em D com língua), franja em pontas, camisa de 8 lados com lenço, bolso e botões, saco de estopa com vincos, remendos e laço de corda;
+- **chapéus:** chapéu de palha de 12 lados com a palha arrepiada na beirada e remendos coloridos, boné de 6 lados com aba reta;
+- **arraial:** barracas, bandeirinhas, fogueiras, público, árvores com galhos, moitas com frutinhas, pedras e tufos de flores;
+- **placar:** painéis de quinas cortadas, com borda grossa e sombra dura.
 
 **Fluxo:** vitrine (os amigos correndo sozinhos, "como jogar" e recordes) → aperte PULAR (ou ponha a ficha) → a câmera mostra o rosto de cada um e gira para trás da criança no **3, 2, 1** → corrida → chegada → pódio e resultado (tempo, pulos perfeitos, milhos, tropeços).
 
@@ -125,7 +131,7 @@ Abre com a **tecla 9 do controle remoto**, **F1** ou **M** (ou o botão de servi
 ## 4. TV Box (APK) e PC (.exe)
 
 O jogo usa o **Godot 3.6** com **GLES2**, o renderizador mais leve: roda em TV Box com GPU antiga. Para o 3D não pesar:
-- os personagens e o cenário são malhas simples feitas no script, com **luz desenhada (toon)** e contorno preto;
+- os personagens e o cenário são malhas **low-poly facetadas** feitas no script (poucos lados, cada face com a sua luz), com **luz desenhada (toon)** e contorno escuro; tudo o que é parado vira uma malha só por pedaço de pista;
 - o público é desenhado em lote (**MultiMesh**), a pista é dividida em pedaços de 30 m e o que está fora da câmera não é desenhado; neblina esconde o fim da pista;
 - o céu é uma cúpula desenhada (pôr do sol, nuvens e o sol com brilho), igual em toda placa de vídeo;
 - o **antisserrilhado (MSAA) fica desligado**: em várias placas GLES2 ele deixa a tela preta. No PC as bordas ficam lisas de outro jeito (abaixo).
