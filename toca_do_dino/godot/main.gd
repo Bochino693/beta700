@@ -5,27 +5,32 @@ extends Node2D
 ##  Os dinossaurinhos saem das tocas e a crianca martela! Cada BOTAO ARCADE
 ##  fica no lugar da sua toca na tela: dino subiu, bata no botao dele.
 ##
-##    DINO (rex, triceratops ou estegossauro) .. +100 (mais rapido, mais pontos)
+##    FILHOTE (rex, triceratops, estegossauro) . +100 (mais rapido, mais pontos)
 ##    DINO DE OURO ............................. +300, aparece pouco e some rapido
-##    DINO DE CAPACETE ......................... precisa de 2 marteladas
-##    ESPINHUDO ................................ NAO bata: espeta e tira 100 pontos
+##    CASCA DE OVO (ainda com a casca) ......... precisa de 2 marteladas
+##    ESPINHOSSAURO ............................ NAO bata: espeta e tira 100 pontos
 ##
 ##  Acertos seguidos fazem COMBO (x2, x3, x4). Ultimos 10 s: RETA FINAL,
 ##  pontos em dobro. 1 crianca por vez; os 5 melhores ficam no recorde.
 ##
 ##  O JOGO E 3D, VISTO DO ALTO: tocas num terreiro de terra no meio da selva
 ##  (palmeiras, araucarias, samambaias, moitas, lagoa com taboas,
-##  brontossauro passeando, pterodatilos voando). Os dinos sao FILHOTES 3D
-##  facetados (cada face com a sua luz, contorno de desenho animado): cabeca
-##  grande e redonda, olhos enormes com brilho, bochechas rosadas, sorriso
-##  com dois dentinhos, barriga oval. Mexem cabeca, queixo (a boca abre e
-##  mostra a linguinha), olhos, sobrancelhas e bracos. O martelo e 3D: desce,
-##  achata o dino, da galo, olho em X, estrelinhas, poeira e tremor; o
-##  capacete sai voando.
+##  brontossauro passeando, pterodatilos voando, ninhos com ovos, ossos e
+##  pegadas), em cores vivas. Os dinos sao FILHOTES GORDINHOS 3D, LISOS (sem
+##  facetas, brilho de brinquedo de vinil e contorno de desenho animado):
+##  cabecao redondo, bochechas fofas e rosadas, olhos enormes com brilho,
+##  sorrisinho, barrigao claro e bracinhos com a mao na barriga. Nada de
+##  dente pontudo nem garra: ate os espinhos sao de borracha. Mexem cabeca,
+##  queixo (a boca abre e mostra a linguinha), olhos, sobrancelhas e bracos.
+##  O MARTELO DAS CAVERNAS (pedra amarrada num cabo de osso) e 3D: desce,
+##  achata o dino, da galo, olho em X, estrelinhas, poeira e tremor; a casca
+##  de ovo sai voando.
 ##
-##  QUALIDADE DA IMAGEM (menu): TV BOX LEVE, TV BOX (luz simples, sem
-##  sombra, menos mato) e PC (imagem maior reduzida = bordas lisas, sombras,
-##  brilho e mais mato). AUTOMATICA: TV BOX no Android, PC no Windows; se os
+##  SEM PIXEL QUEBRADO: antisserrilhado (FXAA) em todos os niveis, sombras
+##  lisas e redondas no chao (nada de sombra serrilhada), chao sem cacos.
+##  QUALIDADE DA IMAGEM (menu): TV BOX LEVE, TV BOX (luz simples, menos
+##  mato, dinos com um pouco menos de poligonos) e PC (imagem maior reduzida,
+##  luz por pixel e mais mato). AUTOMATICA: TV BOX no Android, PC no Windows; se os
 ##  quadros nao passarem de ~38 por segundo ela desce um nivel e grava.
 ##  Para testar no PC: --qualidade=leve, tvbox ou pc.
 ##
@@ -51,7 +56,7 @@ extends Node2D
 ##  F11 ou Alt+Enter: tela cheia / janela (PC).
 ## ============================================================================
 
-const VERSAO := "2.1"
+const VERSAO := "2.2"
 const W := 1920.0
 const H := 1080.0
 const MIX := 22050          # taxa dos sons sintetizados
@@ -69,9 +74,9 @@ const NOMES_QUALIDADE := {"auto": "AUTOMÁTICA", "leve": "TV BOX LEVE", "tvbox":
 ## escala: tamanho da imagem 3D (1.5 = maior e reduzida, bordas lisas)
 ## mato: quantas plantas; luz_pixel: luz por ponto (PC) ou por vertice (TV Box)
 const PERFIS := {
-	"leve": {"escala": 0.75, "sombra": 0, "brilho": false, "luz_pixel": false, "mato": 0.5},
-	"tvbox": {"escala": 1.0, "sombra": 0, "brilho": false, "luz_pixel": false, "mato": 0.8},
-	"pc": {"escala": 1.5, "sombra": 1, "brilho": true, "luz_pixel": true, "mato": 1.25},
+	"leve": {"escala": 0.75, "fxaa": true, "luz_pixel": false, "mato": 0.5, "det": 0.6},
+	"tvbox": {"escala": 1.0, "fxaa": true, "luz_pixel": false, "mato": 0.8, "det": 0.8},
+	"pc": {"escala": 1.5, "fxaa": true, "luz_pixel": true, "mato": 1.25, "det": 1.0},
 }
 const ANG_CAMERA := 54.0     # graus da camera olhando para baixo (vista do alto)
 const OPCOES_TEMPO := [30, 45, 60, 90]
@@ -108,10 +113,10 @@ const C_GRAMA_LONGE := Color("#7ACB4E")
 const C_GRAMA_PERTO := Color("#47A52F")
 ## dinos: [corpo, barriga, pintas, enfeite] - rex, triceratops, estegossauro, espinhudo
 const CORES_DINO := [
-	[Color("#5CC45A"), Color("#E6F6A6"), Color("#3E9E48"), Color("#FF8A3D")],
-	[Color("#FF9A3C"), Color("#FFE3B0"), Color("#E5762A"), Color("#FFCF4A")],
-	[Color("#4FB3E8"), Color("#D8F1FF"), Color("#3489C2"), Color("#FF6FAE")],
-	[Color("#8E6BB8"), Color("#E5D6F5"), Color("#6C4C94"), Color("#F3E3C3")],
+	[Color("#45D65A"), Color("#F0FFB8"), Color("#25AE48"), Color("#FF8A1F")],
+	[Color("#FF9426"), Color("#FFE9BC"), Color("#F06A12"), Color("#FFD21F")],
+	[Color("#33B8FF"), Color("#DDF5FF"), Color("#1594E8"), Color("#FF5FB0")],
+	[Color("#9B62F0"), Color("#EFE2FF"), Color("#7340D6"), Color("#FFF0C2")],
 ]
 const C_TERRA := Color("#A8693A")
 const C_TERRA_CLARA := Color("#CF9157")
@@ -224,6 +229,7 @@ var mat_toon: ShaderMaterial
 var mat_contorno: ShaderMaterial
 var mat_liso: ShaderMaterial
 var mat_cena: SpatialMaterial
+var mat_sombra: SpatialMaterial
 var mat_planta: ShaderMaterial
 var mat_escuro: SpatialMaterial
 var mat_brilho: SpatialMaterial
@@ -1376,7 +1382,13 @@ func _pts_chanfro(r: Rect2, c: float) -> PoolVector2Array:
 func _painel(ci: CanvasItem, r: Rect2, cor: Color, borda: Color = C_TINTA, w: int = 6, raio: int = 30, sombra: float = 10.0) -> void:
 	var ch := raio * 0.72
 	if sombra > 0.0:
-		_poly(ci, _pts_chanfro(Rect2(r.position + Vector2(sombra * 0.5, sombra), r.size), ch), Color(0, 0, 0, 0.28 * cor.a))
+		# painel de verdade: sombra no chao, espessura escura e o lado colorido
+		var prof: float = sombra * 0.9
+		_poly(ci, _pts_chanfro(Rect2(r.position + Vector2(sombra * 0.4, prof + sombra * 0.6), r.size), ch), Color(0, 0, 0, 0.2 * cor.a))
+		if w > 0:
+			_poly(ci, _pts_chanfro(Rect2(r.position + Vector2(0, prof), r.size), ch), _ca(borda, cor.a))
+			_poly(ci, _pts_chanfro(Rect2(r.position + Vector2(w, prof * 0.5 + w * 0.2), r.size - Vector2(w * 2, w * 2)), max(0.0, ch - w * 0.42)),
+				Color(cor.r * 0.62, cor.g * 0.62, cor.b * 0.66, cor.a))
 	var dentro := _pts_chanfro(r.grow(-w), max(0.0, ch - w * 0.42))
 	if w <= 0:
 		_poly(ci, _pts_chanfro(r, ch), cor)
@@ -1414,6 +1426,12 @@ func _txt(ci: CanvasItem, nome: String, tam: int, pos: Vector2, s: String, cor: 
 
 ## texto com contorno desenhado a mao (funciona com transparencia)
 func _txt_fx(ci: CanvasItem, nome: String, tam: int, pos: Vector2, s: String, cor: Color, borda: Color, w: float, alinh: int = 0) -> void:
+	# volume: camadas escuras descendo (letra 3D)
+	var prof := int(max(2.0, tam * 0.09))
+	var i := prof
+	while i > 0:
+		_txt(ci, nome, tam, pos + Vector2(0, i), s, borda, alinh, int(w))
+		i -= 2
 	for k in 8:
 		var a = TAU * k / 8.0
 		_txt(ci, nome, tam, pos + Vector2(cos(a), sin(a)) * w, s, borda, alinh)
@@ -1479,14 +1497,18 @@ func _definir_perfil() -> void:
 ## no PC o 3D e desenhado maior e reduzido com media de 4 pontos (bordas
 ## lisas); na TV BOX LEVE, menor
 func _preparar_tela3d() -> void:
+	# antisserrilhado (FXAA): bordas lisas, sem pixel quebrado
+	get_viewport().fxaa = bool(perfil.fxaa)
 	if abs(float(perfil.escala) - 1.0) < 0.01:
 		return
+	get_viewport().fxaa = false
 	vp3d = Viewport.new()
 	vp3d.render_target_v_flip = true
 	vp3d.render_target_update_mode = Viewport.UPDATE_ALWAYS
 	vp3d.usage = Viewport.USAGE_3D
 	vp3d.gui_disable_input = true
 	vp3d.shadow_atlas_size = 0
+	vp3d.fxaa = bool(perfil.fxaa)
 	add_child(vp3d)
 	remove_child(camera)
 	vp3d.add_child(camera)
@@ -1546,6 +1568,7 @@ func _tela(p: Vector3) -> Vector2:
 var _mv := PoolVector3Array()
 var _ms := PoolVector3Array()
 var _mc := PoolColorArray()
+var _suave := false        # true: a peca fica lisa (normais suaves, sem facetas)
 
 
 func _mb_ini() -> void:
@@ -1576,7 +1599,8 @@ func _mb_add(f: Array, xf: Transform, cor: Color, varia: float = 0.0, rng: Rando
 				n = ns[ids[k + j]]
 			if n.length_squared() < 0.000001:
 				n = Vector3.UP
-			_ms.append(nb.xform(n).normalized())
+			# normal com tamanho 2 = "peca lisa" (o _mb_fim usa a normal suave)
+			_ms.append(nb.xform(n).normalized() * (2.0 if _suave else 1.0))
 			var cc := c
 			if alfa_h > 0.0:
 				cc.a = clamp((vw.y - alfa_y0) / alfa_h, 0.0, 1.0)
@@ -1596,18 +1620,14 @@ func _mb_tri(a: Vector3, b: Vector3, c: Vector3, cor: Color, n: Vector3) -> void
 
 func _mb_fim() -> ArrayMesh:
 	var n := _mv.size()
-	var nor := PoolVector3Array()
-	nor.resize(n)
-	var tg := PoolRealArray()
-	tg.resize(n * 4)
 	var i := 0
 	while i + 2 < n:
 		var p0: Vector3 = _mv[i]
 		var p1: Vector3 = _mv[i + 1]
 		var p2: Vector3 = _mv[i + 2]
 		var fn: Vector3 = (p2 - p0).cross(p1 - p0)
-		var s: Vector3 = _ms[i] + _ms[i + 1] + _ms[i + 2]
-		if fn.dot(s) < 0.0:
+		var sn: Vector3 = _ms[i] + _ms[i + 1] + _ms[i + 2]
+		if fn.dot(sn) < 0.0:
 			# triangulo virado para dentro: troca a ordem
 			_mv[i + 1] = p2
 			_mv[i + 2] = p1
@@ -1617,22 +1637,44 @@ func _mb_fim() -> ArrayMesh:
 			var cm: Color = _mc[i + 1]
 			_mc[i + 1] = _mc[i + 2]
 			_mc[i + 2] = cm
-			fn = -fn
-		fn = fn.normalized()
+		i += 3
+	# monta a malha com indices: nas pecas lisas, o ponto que se repete
+	# (mesma posicao, normal e cor) e guardado uma vez so (a placa calcula menos)
+	var ov := PoolVector3Array()
+	var on := PoolVector3Array()
+	var oc := PoolColorArray()
+	var ot := PoolRealArray()
+	var oi := PoolIntArray()
+	var mapa := {}
+	i = 0
+	while i + 2 < n:
+		var p0: Vector3 = _mv[i]
+		var fn: Vector3 = (_mv[i + 2] - p0).cross(_mv[i + 1] - p0).normalized()
 		for j in 3:
-			nor[i + j] = fn
+			var v: Vector3 = _mv[i + j]
 			var q: Vector3 = _ms[i + j]
-			tg[(i + j) * 4] = q.x
-			tg[(i + j) * 4 + 1] = q.y
-			tg[(i + j) * 4 + 2] = q.z
-			tg[(i + j) * 4 + 3] = 1.0
+			var lisa := q.length_squared() > 2.0
+			q = q.normalized()
+			var cor: Color = _mc[i + j]
+			if lisa:
+				var chave := [v, q, cor]
+				if mapa.has(chave):
+					oi.append(mapa[chave])
+					continue
+				mapa[chave] = ov.size()
+			oi.append(ov.size())
+			ov.append(v)
+			on.append(q if lisa else fn)
+			oc.append(cor)
+			ot.append_array(PoolRealArray([q.x, q.y, q.z, 1.0]))
 		i += 3
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = _mv
-	a[Mesh.ARRAY_NORMAL] = nor
-	a[Mesh.ARRAY_TANGENT] = tg
-	a[Mesh.ARRAY_COLOR] = _mc
+	a[Mesh.ARRAY_VERTEX] = ov
+	a[Mesh.ARRAY_NORMAL] = on
+	a[Mesh.ARRAY_TANGENT] = ot
+	a[Mesh.ARRAY_COLOR] = oc
+	a[Mesh.ARRAY_INDEX] = oi
 	var m := ArrayMesh.new()
 	if n > 0:
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
@@ -1665,6 +1707,24 @@ func _torno(pf: Array, lados: int, giro: float = 0.0) -> Array:
 		y0 = min(y0, p.y)
 		y1 = max(y1, p.y)
 	var ym := (y0 + y1) * 0.5
+	var n2s := []
+	if _suave:
+		# normal de cada ponto do perfil (lado de fora pelo sentido do contorno)
+		var area := 0.0
+		for i in np:
+			var pa: Vector2 = pf[i]
+			var pb: Vector2 = pf[(i + 1) % np]
+			area += pa.x * pb.y - pb.x * pa.y
+		var sg := 1.0 if area >= 0.0 else -1.0
+		for i in np:
+			var p0: Vector2 = pf[int(max(i - 1, 0))]
+			var p1: Vector2 = pf[int(min(i + 1, np - 1))]
+			var tg := p1 - p0
+			var n2 := Vector2(tg.y, -tg.x) * sg
+			var pp: Vector2 = pf[i]
+			if pp.x < 0.0001:
+				n2 = Vector2(0, 1.0 if n2.y >= 0.0 else -1.0)
+			n2s.append(n2.normalized())
 	for j in lados:
 		var a = giro + TAU * j / lados
 		var sa = sin(a)
@@ -1673,7 +1733,11 @@ func _torno(pf: Array, lados: int, giro: float = 0.0) -> Array:
 			var p: Vector2 = pf[i]
 			var q := Vector3(p.x * sa, p.y, p.x * ca)
 			v.append(q)
-			n.append(q - Vector3(0, ym, 0))
+			if _suave:
+				var n2: Vector2 = n2s[i]
+				n.append(Vector3(n2.x * sa, n2.y, n2.x * ca))
+			else:
+				n.append(q - Vector3(0, ym, 0))
 	for j in lados:
 		var jn: int = (j + 1) % lados
 		for i in np - 1:
@@ -1738,6 +1802,40 @@ func _seg(a: Vector3, b: Vector3, r0: float, r1: float, lados: int = 6) -> Array
 		vs[i] = xf.xform(vs[i])
 		ns[i] = xf.basis.xform(ns[i])
 	return [vs, f[1], ns]
+
+
+## capsula (tubo de pontas redondas) de a ate b
+func _capsula(a: Vector3, b: Vector3, r0: float, r1: float, lados: int = 12, aneis: int = 3) -> Array:
+	var d := b - a
+	var L := d.length()
+	var pf := []
+	for i in aneis + 1:
+		var an: float = -PI / 2 + (PI / 2) * i / aneis
+		pf.append(Vector2(cos(an) * r0, sin(an) * r0))
+	for i in aneis + 1:
+		var an: float = (PI / 2) * i / aneis
+		pf.append(Vector2(cos(an) * r1, L + sin(an) * r1))
+	pf[0].x = 0.0
+	pf[pf.size() - 1].x = 0.0
+	var f := _torno(pf, lados, 0.4)
+	var xf := Transform(_base_y(d), a)
+	var vs: PoolVector3Array = f[0]
+	var ns: PoolVector3Array = f[2]
+	for i in vs.size():
+		vs[i] = xf.xform(vs[i])
+		ns[i] = xf.basis.xform(ns[i])
+	return [vs, f[1], ns]
+
+
+## gota de ponta redonda (espinho fofo, cristinha, chifrinho)
+func _gota(r: float, h: float, lados: int = 12, ponta: float = 0.25) -> Array:
+	return _torno([Vector2(0, -r * 0.3), Vector2(r, 0.0), Vector2(r * 0.9, h * 0.32), Vector2(r * 0.55, h * 0.66),
+		Vector2(r * ponta, h * 0.93), Vector2(0, h)], _q(lados), 0.0)
+
+
+## quantos lados / aneis conforme a qualidade (a TV Box leva menos)
+func _q(n: int) -> int:
+	return int(max(4, round(n * float(perfil.get("det", 1.0)))))
 
 
 ## icosaedro (pedras, moitas, fumaca); jit deixa torto
@@ -1819,18 +1917,26 @@ render_mode specular_disabled;
 uniform vec4 tom : hint_color = vec4(1.0);
 uniform float flash = 0.0;
 uniform float chao = -50.0;
+uniform float suave = 0.0;
 varying float alt;
 void vertex() { alt = (WORLD_MATRIX * vec4(VERTEX, 1.0)).y; }
 void fragment() {
 	vec3 c = COLOR.rgb * tom.rgb;
 	c *= mix(0.18, 1.0, clamp((alt - chao + 0.9) / 0.9, 0.0, 1.0));
 	ALBEDO = mix(c, vec3(1.0, 0.97, 0.88), flash);
+	// luz de borda: o boneco fica fofinho e destacado do fundo
+	float borda = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	EMISSION = ALBEDO * smoothstep(0.55, 1.0, borda) * 0.2 * suave;
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	float aceso = smoothstep(0.0, 0.04, nl) * clamp(dot(ATTENUATION, vec3(0.3333)), 0.0, 1.0);
+	float sombra = clamp(dot(ATTENUATION, vec3(0.3333)), 0.0, 1.0);
+	float aceso = mix(smoothstep(0.0, 0.04, nl), smoothstep(-0.12, 0.35, nl), suave) * sombra;
 	// a cor da luz chega multiplicada por PI
 	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * (0.2 + 0.5 * aceso + 0.1 * clamp(nl, 0.0, 1.0)) * 0.3183;
+	// brilhinho de brinquedo de vinil
+	vec3 h = normalize(LIGHT + VIEW);
+	DIFFUSE_LIGHT += LIGHT_COLOR * smoothstep(0.88, 0.97, dot(NORMAL, h)) * suave * aceso * 0.09;
 }
 """
 
@@ -1906,6 +2012,12 @@ func _montar_materiais() -> void:
 	mat_brilho = SpatialMaterial.new()
 	mat_brilho.flags_unshaded = true
 	mat_brilho.vertex_color_use_as_albedo = true
+	# sombras redondas e lisas (centro escuro, borda some)
+	mat_sombra = SpatialMaterial.new()
+	mat_sombra.flags_unshaded = true
+	mat_sombra.flags_transparent = true
+	mat_sombra.vertex_color_use_as_albedo = true
+	mat_sombra.flags_do_not_receive_shadows = true
 	var sl := Shader.new()
 	sl.code = SHADER_AGUA
 	mat_agua = ShaderMaterial.new()
@@ -1916,7 +2028,7 @@ func _montar_materiais() -> void:
 #  3D: O MUNDO (luz, camera, vulcao, brontossauro, pterodatilos, martelos)
 # =============================================================================
 
-const C_NEBLINA := Color("#A8DCF5")
+const C_NEBLINA := Color("#8FD8FF")
 const ALT_BEIRA := 0.34          # altura da beirada das tocas
 
 
@@ -1924,38 +2036,23 @@ func _montar_mundo3d() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = C_NEBLINA
-	env.ambient_light_color = Color("#E4EEFF")
-	env.ambient_light_energy = 0.4
+	env.ambient_light_color = Color("#FFFFFF")
+	env.ambient_light_energy = 0.5
 	env.fog_enabled = true
 	env.fog_color = C_NEBLINA
-	env.fog_depth_begin = 24.0
-	env.fog_depth_end = 78.0
+	env.fog_depth_begin = 34.0
+	env.fog_depth_end = 95.0
 	env.fog_depth_curve = 1.5
-	if perfil.brilho:
-		env.glow_enabled = true
-		env.glow_intensity = 0.6
-		env.glow_strength = 1.0
-		env.glow_bloom = 0.0
-		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-		env.glow_hdr_threshold = 1.0
-		env.set("glow_levels/1", false)
-		env.set("glow_levels/2", true)
-		env.set("glow_levels/3", true)
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
 	we.environment = env
 	add_child(we)
 	luz = DirectionalLight.new()
 	luz.rotation_degrees = Vector3(-54, -30, 0)
-	luz.light_color = Color("#FFF2DC")
-	luz.light_energy = 0.8
-	if int(perfil.sombra) > 0:
-		luz.shadow_enabled = true
-		luz.shadow_color = Color(0.42, 0.4, 0.55)
-		luz.directional_shadow_mode = DirectionalLight.SHADOW_PARALLEL_2_SPLITS
-		luz.directional_shadow_max_distance = 42.0
-		luz.directional_shadow_normal_bias = 0.5
-		luz.shadow_bias = 0.05
+	luz.light_color = Color("#FFF7EA")
+	luz.light_energy = 0.72
+	# sem sombra de mapa (fica serrilhada): as sombras sao manchas lisas no chao
+	luz.shadow_enabled = false
 	add_child(luz)
 	camera = Camera.new()
 	camera.fov = 42.0
@@ -1982,15 +2079,27 @@ func _montar_lagoa(c: Vector2, r: float, rng: RandomNumberGenerator) -> void:
 		var rr := r * rng.randf_range(0.82, 1.1)
 		borda.append(Vector2(c.x + cos(a) * rr * 1.25, c.y + sin(a) * rr * 0.9))
 	_mb_ini()
-	var azuis := [Color("#3FB6E8"), Color("#52C4F0"), Color("#36A6DC"), Color("#62CEF4")]
+	var fundo := Color("#139CF0")
+	var meio := Color("#2EBBFF")
+	var raso := Color("#8EE3FF")
+	var cv := Vector3(c.x, y, c.y)
 	for k in n:
 		var a: Vector2 = borda[k]
 		var b: Vector2 = borda[(k + 1) % n]
-		var m := (a + b) * 0.5
-		var mid := c.linear_interpolate(m, 0.55)
-		_mb_tri(Vector3(c.x, y, c.y), Vector3(a.x, y, a.y), Vector3(mid.x, y, mid.y), azuis[k % 4], Vector3.UP)
-		_mb_tri(Vector3(c.x, y, c.y), Vector3(mid.x, y, mid.y), Vector3(b.x, y, b.y), azuis[(k + 2) % 4], Vector3.UP)
-		_mb_tri(Vector3(mid.x, y, mid.y), Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), azuis[(k + 1) % 4].lightened(0.06), Vector3.UP)
+		var a1 := c.linear_interpolate(a, 0.55)
+		var b1 := c.linear_interpolate(b, 0.55)
+		var a2 := c.linear_interpolate(a, 0.86)
+		var b2 := c.linear_interpolate(b, 0.86)
+		var va := Vector3(a.x, y, a.y)
+		var vb := Vector3(b.x, y, b.y)
+		var va1 := Vector3(a1.x, y, a1.y)
+		var vb1 := Vector3(b1.x, y, b1.y)
+		var va2 := Vector3(a2.x, y, a2.y)
+		var vb2 := Vector3(b2.x, y, b2.y)
+		_mv.append_array(PoolVector3Array([cv, va1, vb1, va1, va2, vb2, va1, vb2, vb1, va2, va, vb, va2, vb, vb2]))
+		_mc.append_array(PoolColorArray([fundo, meio, meio, meio, meio, meio, meio, meio, meio, meio, raso, raso, meio, raso, meio]))
+		for q in 15:
+			_ms.append(Vector3.UP)
 	_sem_sombra(_mi(no_campo, _mb_fim(), mat_agua))
 	_mb_ini()
 	for k in n:
@@ -1999,8 +2108,8 @@ func _montar_lagoa(c: Vector2, r: float, rng: RandomNumberGenerator) -> void:
 		for q in 2:
 			var p: Vector2 = a.linear_interpolate(b, 0.25 + q * 0.5)
 			var rr := rng.randf_range(0.16, 0.3)
-			_mb_add(_icosa(rr, 0.3, rng), _xf(Vector3(p.x, y + rr * 0.1, p.y), Vector3(rng.randf(), rng.randf(), 0), Vector3(1.2, 0.7, 1.0)),
-				Color("#9C948C"), 0.08, rng)
+			_mb_add(_icosa(rr, 0.25, rng), _xf(Vector3(p.x, y + rr * 0.1, p.y), Vector3(rng.randf(), rng.randf(), 0), Vector3(1.2, 0.7, 1.0)),
+				C_PEDRA, 0.04, rng)
 	# folhas boiando (com uma flor)
 	for k in 4:
 		var a := rng.randf_range(0, TAU)
@@ -2010,7 +2119,7 @@ func _montar_lagoa(c: Vector2, r: float, rng: RandomNumberGenerator) -> void:
 			var aa = 0.5 + TAU * j / 8.0
 			pol.append(Vector2(cos(aa), sin(aa)) * 0.28)
 		pol.append(Vector2.ZERO)
-		_mb_add(_chapa(pol, 0.03), _xf(Vector3(p.x, y + 0.02, p.y), Vector3(PI * 0.5, rng.randf_range(0, TAU), 0)), Color("#4FB443"))
+		_mb_add(_chapa(pol, 0.03), _xf(Vector3(p.x, y + 0.02, p.y), Vector3(PI * 0.5, rng.randf_range(0, TAU), 0)), Color("#3FCB45"))
 		if k == 0:
 			_mb_add(_cone(0.1, 0.12, 5), _xf(Vector3(p.x, y + 0.04, p.y)), Color("#FF8FC0"))
 	_mi(no_campo, _mb_fim(), mat_cena)
@@ -2024,8 +2133,7 @@ func _montar_lagoa(c: Vector2, r: float, rng: RandomNumberGenerator) -> void:
 		var cor := Color("#4E8F3A")
 		_mb_add(_seg(base, base + Vector3(0, h, 0), 0.025, 0.02, 4), Transform(), cor, 0.0, null, h * 1.6, base.y)
 		_mb_add(_seg(base + Vector3(0, h * 0.72, 0), base + Vector3(0, h * 0.92, 0), 0.06, 0.06, 5), Transform(), Color("#7A4A26"), 0.0, null, h * 1.6, base.y)
-	var mt := _mi(no_campo, _mb_fim(), mat_planta)
-	mt.cast_shadow = GeometryInstance.SHADOW_CASTING_SETTING_ON
+	_sem_sombra(_mi(no_campo, _mb_fim(), mat_planta))
 
 
 ## raio do perfil numa altura
@@ -2042,32 +2150,39 @@ func _raio_perfil(pf: Array, y: float) -> float:
 func _montar_bronto() -> void:
 	var raiz := Spatial.new()
 	cena3d.add_child(raiz)
-	var cor := Color("#7FAE8E")
-	var esc := cor.darkened(0.25)
+	var cor := Color("#3FCFA8")
+	var esc := Color("#FFB23F")
+	var bar := Color("#D8FFE9")
+	_suave = true
 	_mb_ini()
-	_mb_add(_bola(1.0, 4, 8), _xf(Vector3.ZERO, Vector3.ZERO, Vector3(1.9, 1.05, 1.05)), cor)
+	_mb_add(_bola(1.0, 10, 20), _xf(Vector3.ZERO, Vector3.ZERO, Vector3(1.9, 1.05, 1.05)), cor)
+	_mb_add(_bola(1.0, 6, 16), _xf(Vector3(0.1, -0.35, 0), Vector3.ZERO, Vector3(1.5, 0.65, 0.9)), bar)
 	for k in 4:
-		_mb_add(_cone(0.28, 0.5, 4), _xf(Vector3(-1.0 + k * 0.6, 0.95, 0), Vector3(0, 0, -0.1)), esc)
-	_mb_add(_seg(Vector3(-1.6, 0.1, 0), Vector3(-4.4, -0.5, 0), 0.6, 0.06, 6), Transform(), cor)
-	_sem_sombra(_mi(raiz, _mb_fim(), mat_cena))
+		_mb_add(_gota(0.24, 0.42, 10, 0.3), _xf(Vector3(-1.0 + k * 0.6, 0.98, 0), Vector3(0, 0, -0.1)), esc)
+	for q in [Vector3(0.6, 0.5, 0.82), Vector3(-0.4, 0.7, 0.75), Vector3(-0.9, 0.2, 0.9), Vector3(0.3, 0.75, -0.7), Vector3(-0.6, 0.4, -0.85)]:
+		_mb_add(_ovo(q, Vector3(0.22, 0.18, 0.06), 2, 8, Vector3(0, atan2(q.x, q.z), 0)), Transform(), cor.darkened(0.15))
+	_mb_add(_seg(Vector3(-1.6, 0.1, 0), Vector3(-4.4, -0.5, 0), 0.6, 0.06, 14), Transform(), cor)
+	_sem_sombra(_mi(raiz, _mb_fim(), mat_toon))
 	var pesc := Spatial.new()
 	pesc.translation = Vector3(1.4, 0.4, 0)
 	raiz.add_child(pesc)
 	_mb_ini()
-	_mb_add(_seg(Vector3.ZERO, Vector3(1.4, 2.9, 0), 0.5, 0.26, 6), Transform(), cor)
-	_mb_add(_bloco(Vector3(0.85, 0.42, 0.46), 0.3), _xf(Vector3(1.75, 3.05, 0), Vector3(0, 0, -0.2)), cor)
-	_mb_add(_bola(0.07, 2, 5), _xf(Vector3(1.95, 3.18, 0.22)), C_TINTA)
-	_mb_add(_bola(0.07, 2, 5), _xf(Vector3(1.95, 3.18, -0.22)), C_TINTA)
-	_sem_sombra(_mi(pesc, _mb_fim(), mat_cena))
+	_mb_add(_seg(Vector3.ZERO, Vector3(1.4, 2.9, 0), 0.5, 0.26, 14), Transform(), cor)
+	_mb_add(_bola(1.0, 8, 16), _xf(Vector3(1.75, 3.05, 0), Vector3(0, 0, -0.2), Vector3(0.48, 0.3, 0.3)), cor)
+	for lz in [-1.0, 1.0]:
+		_mb_add(_bola(1.0, 3, 8), _xf(Vector3(1.86, 3.16, lz * 0.2), Vector3.ZERO, Vector3(0.11, 0.12, 0.07)), Color(1, 1, 1))
+		_mb_add(_bola(1.0, 2, 6), _xf(Vector3(1.9, 3.15, lz * 0.255), Vector3.ZERO, Vector3(0.06, 0.07, 0.03)), C_TINTA)
+		_mb_add(_bola(1.0, 2, 6), _xf(Vector3(1.98, 2.98, lz * 0.2), Vector3.ZERO, Vector3(0.06, 0.035, 0.04)), Color("#FF8FA8"))
+	_sem_sombra(_mi(pesc, _mb_fim(), mat_toon))
 	_mb_ini()
-	_mb_add(_seg(Vector3.ZERO, Vector3(0, -1.9, 0), 0.34, 0.3, 6), Transform(), cor.darkened(0.08))
+	_mb_add(_seg(Vector3.ZERO, Vector3(0, -1.9, 0), 0.34, 0.3, 12), Transform(), cor.darkened(0.08))
 	var perna := _mb_fim()
 	var pernas := []
 	for p in [Vector3(1.0, -0.3, 0.5), Vector3(1.0, -0.3, -0.5), Vector3(-1.0, -0.3, 0.5), Vector3(-1.0, -0.3, -0.5)]:
 		var piv := Spatial.new()
 		piv.translation = p
 		raiz.add_child(piv)
-		_sem_sombra(_mi(piv, perna, mat_cena))
+		_sem_sombra(_mi(piv, perna, mat_toon))
 		pernas.append(piv)
 	# o filhote vai atras
 	var filhote := Spatial.new()
@@ -2075,21 +2190,28 @@ func _montar_bronto() -> void:
 	filhote.translation = Vector3(-6.0, -0.9, 0.8)
 	filhote.scale = Vector3.ONE * 0.5
 	_mb_ini()
-	_mb_add(_bola(1.0, 4, 8), _xf(Vector3.ZERO, Vector3.ZERO, Vector3(1.9, 1.05, 1.05)), cor.lightened(0.08))
-	_mb_add(_seg(Vector3(1.4, 0.4, 0), Vector3(2.6, 2.6, 0), 0.5, 0.3, 6), Transform(), cor.lightened(0.08))
-	_mb_add(_bloco(Vector3(0.85, 0.48, 0.5), 0.3), _xf(Vector3(2.9, 2.75, 0)), cor.lightened(0.08))
-	_mb_add(_seg(Vector3(-1.6, 0.1, 0), Vector3(-3.6, -0.4, 0), 0.6, 0.06, 6), Transform(), cor.lightened(0.08))
+	var cf := Color("#7DE0B8")
+	_mb_add(_bola(1.0, 10, 20), _xf(Vector3.ZERO, Vector3.ZERO, Vector3(1.9, 1.05, 1.05)), cf)
+	_mb_add(_seg(Vector3(1.4, 0.4, 0), Vector3(2.6, 2.6, 0), 0.5, 0.3, 14), Transform(), cf)
+	_mb_add(_bola(1.0, 8, 16), _xf(Vector3(2.9, 2.75, 0), Vector3.ZERO, Vector3(0.55, 0.38, 0.36)), cf)
+	for lz in [-1.0, 1.0]:
+		_mb_add(_bola(1.0, 3, 8), _xf(Vector3(3.08, 2.88, lz * 0.2), Vector3.ZERO, Vector3(0.15, 0.17, 0.09)), Color(1, 1, 1))
+		_mb_add(_bola(1.0, 2, 6), _xf(Vector3(3.14, 2.87, lz * 0.27), Vector3.ZERO, Vector3(0.08, 0.1, 0.04)), C_TINTA)
+	for k in 3:
+		_mb_add(_gota(0.24, 0.4, 10, 0.3), _xf(Vector3(-0.6 + k * 0.6, 0.98, 0)), Color("#FF8FC8"))
+	_mb_add(_seg(Vector3(-1.6, 0.1, 0), Vector3(-3.6, -0.4, 0), 0.6, 0.06, 14), Transform(), cf)
 	for p in [Vector3(1.0, -0.3, 0.5), Vector3(-1.0, -0.3, -0.5), Vector3(1.0, -0.3, -0.5), Vector3(-1.0, -0.3, 0.5)]:
-		_mb_add(_seg(p, p + Vector3(0, -1.9, 0), 0.34, 0.3, 6), Transform(), cor.darkened(0.05))
-	_sem_sombra(_mi(filhote, _mb_fim(), mat_cena))
+		_mb_add(_seg(p, p + Vector3(0, -1.9, 0), 0.34, 0.3, 12), Transform(), cf.darkened(0.06))
+	_sem_sombra(_mi(filhote, _mb_fim(), mat_toon))
 	raiz.scale = Vector3.ONE * 0.5
 	bronto = {"raiz": raiz, "pesc": pesc, "pernas": pernas, "filhote": filhote, "x": -6.0}
+	_suave = false
 
 
 func _montar_ptero(k: int) -> void:
 	var raiz := Spatial.new()
 	cena3d.add_child(raiz)
-	var cor := Color("#C77D5B") if k == 0 else Color("#9A7BC4")
+	var cor := Color("#FF7A4A") if k == 0 else Color("#A46BFF")
 	_mb_ini()
 	_mb_add(_bloco(Vector3(0.28, 0.24, 0.95), 0.35), Transform(), cor)
 	_mb_add(_bloco(Vector3(0.2, 0.18, 0.5), 0.3), _xf(Vector3(0, 0.12, 0.62), Vector3(-0.2, 0, 0)), cor)
@@ -2117,18 +2239,29 @@ func _montar_ptero(k: int) -> void:
 const TAM_MARTELO := 1.45
 
 func _montar_martelos() -> void:
+	# martelo das cavernas: pedra redonda amarrada com tiras de couro num cabo de osso
 	_mb_ini()
-	_mb_add(_seg(Vector3.ZERO, Vector3(-1.78, 0, 0), 0.07, 0.08, 6), Transform(), Color("#C68A4E"))
-	_mb_add(_seg(Vector3(0.05, 0, 0), Vector3(-0.55, 0, 0), 0.095, 0.095, 6), Transform(), Color("#E0464A"))
+	_suave = true
+	var osso := Color("#FFF1D2")
+	_mb_add(_capsula(Vector3(0.08, 0, 0), Vector3(-1.66, 0, 0), 0.075, 0.085, 12, 2), Transform(), osso)
+	for sz in [-1.0, 1.0]:
+		_mb_add(_ovo(Vector3(0.12, 0, sz * 0.075), Vector3(0.11, 0.11, 0.11), 6, 12), Transform(), osso)
+	# pegada de couro no cabo
+	for k in 3:
+		_mb_add(_capsula(Vector3(-0.14 - k * 0.13, 0, 0), Vector3(-0.2 - k * 0.13, 0, 0), 0.1, 0.1, 12, 2), Transform(), Color("#D9642A"))
 	var hc := Vector3(-1.78, 0, 0)
-	_mb_add(_torno([Vector2(0, -0.44), Vector2(0.25, -0.44), Vector2(0.31, -0.37), Vector2(0.31, 0.37), Vector2(0.25, 0.44),
-		Vector2(0, 0.44)], 8, PI / 8), _xf(hc), Color("#E8463E"))
+	_mb_add(_ovo(hc, Vector3(0.38, 0.5, 0.38), 10, 20), Transform(), Color("#9EA6C8"))
+	_mb_add(_ovo(hc + Vector3(0.16, 0.2, 0.25), Vector3(0.14, 0.12, 0.05), 4, 10, Vector3(0.4, 0.6, 0)), Transform(), Color("#BEC5E2"))
+	_mb_add(_ovo(hc + Vector3(-0.2, -0.22, 0.26), Vector3(0.1, 0.09, 0.04), 4, 10, Vector3(-0.4, -0.6, 0)), Transform(), Color("#BEC5E2"))
+	# tiras de couro cruzando a pedra
 	for sy in [-1.0, 1.0]:
-		_mb_add(_torno([Vector2(0, -0.045), Vector2(0.33, -0.045), Vector2(0.33, 0.045), Vector2(0, 0.045)], 8, PI / 8),
-			_xf(hc + Vector3(0, sy * 0.25, 0)), C_AMARELO)
-	_mb_add(_bloco(Vector3(0.08, 0.5, 0.08), 0.3), _xf(hc + Vector3(-0.2, 0, 0.27)), Color(1, 1, 1))
-	_mb_add(_torno([Vector2(0, 0.43), Vector2(0.23, 0.43), Vector2(0, 0.47)], 8, PI / 8), _xf(hc), Color("#FF8F85"))
-	_mb_add(_chapa(_estrela_pol(0.16, 0.07), 0.03), _xf(hc + Vector3(0, 0.47, 0), Vector3(-PI * 0.5, 0, 0)), C_AMARELO)
+		var pf := []
+		for i in 9:
+			var an: float = -PI * 0.5 + TAU * i / 8.0
+			pf.append(Vector2(0.36 + 0.03 * cos(an), 0.055 * sin(an)))
+		_mb_add(_torno(pf, 20, 0.0), _xf(hc + Vector3(0, sy * 0.17, 0)), Color("#D9642A"))
+	_mb_add(_ovo(hc + Vector3(0.38, 0, 0), Vector3(0.08, 0.09, 0.09), 5, 10), Transform(), Color("#B84E1E"))
+	_suave = false
 	var malha := _mb_fim()
 	for k in 4:
 		var raiz := Spatial.new()
@@ -2204,24 +2337,40 @@ func _montar_campo(arr: Dictionary) -> void:
 	campo_z = (zmin + zmax) * 0.5
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 90 + centros_tocas.size()
+	_blobs = []
 	# ---- pontos do chao: mais juntos perto das tocas ----
 	var pts := PoolVector2Array()
 	var z := -46.0
 	while z <= 16.0:
-		var passo := 0.95
+		var passo := 0.9
 		if z < -12.0 or z > 9.0:
 			passo = 2.4
 		var x := -34.0
 		while x <= 34.0:
-			var px := x + rng.randf_range(-0.38, 0.38) * passo
-			var pz := z + rng.randf_range(-0.38, 0.38) * passo
+			var px := x + rng.randf_range(-0.15, 0.15) * passo
+			var pz := z + rng.randf_range(-0.15, 0.15) * passo
 			var p := Vector2(px, pz)
-			if not _no_monte(p, raio_monte * 1.04):
+			if not _no_monte(p, raio_monte * 1.04) and abs(_clareira(p) - 1.0) > 0.05:
 				pts.append(p)
 			x += passo if abs(x) < 13.0 else passo * 2.2
 		z += passo
+	# a beira do terreiro: pontos em cima da linha (a divisa terra / grama fica lisa)
+	for k in 110:
+		var a: float = TAU * k / 110.0
+		var d := Vector2(cos(a) * campo_meia.x, sin(a) * campo_meia.y)
+		var r0 := 0.5
+		var r1 := 1.6
+		for it in 18:
+			var rm: float = (r0 + r1) * 0.5
+			if _clareira(Vector2(d.x * rm, campo_z + d.y * rm)) < 1.0:
+				r0 = rm
+			else:
+				r1 = rm
+		var pb := Vector2(d.x * r0, campo_z + d.y * r0)
+		if not _no_monte(pb, raio_monte * 1.04):
+			pts.append(pb)
 	for c in centros_tocas:
-		var aneis := [[raio_toca, 12, 0.0], [raio_toca + 0.18, 12, 0.5], [raio_toca * 1.5, 12, 0.25], [raio_monte, 14, 0.0]]
+		var aneis := [[raio_toca, 24, 0.0], [raio_toca + 0.18, 24, 0.5], [raio_toca * 1.5, 24, 0.25], [raio_monte, 28, 0.0]]
 		for an in aneis:
 			for k in int(an[1]):
 				var a = TAU * (k + float(an[2])) / float(an[1])
@@ -2239,7 +2388,7 @@ func _montar_campo(arr: Dictionary) -> void:
 		var cen := (a + b + c) / 3.0
 		if _na_boca(cen):
 			continue
-		var cor := _cor_chao(cen, rng)
+		var cor := _cor_chao(cen)
 		_mb_tri(Vector3(a.x, _altura(a), a.y), Vector3(b.x, _altura(b), b.y), Vector3(c.x, _altura(c), c.y), cor, Vector3.UP)
 	_sem_sombra(_mi(no_campo, _mb_fim(), mat_cena))
 	# ---- o buraco de cada toca: paredes escuras descendo ----
@@ -2247,10 +2396,10 @@ func _montar_campo(arr: Dictionary) -> void:
 	for c in centros_tocas:
 		var cc := Vector3(c.x, 0, c.y)
 		var prof := [Vector2(raio_toca, ALT_BEIRA), Vector2(raio_toca * 0.93, -0.35), Vector2(raio_toca * 0.88, -2.9)]
-		var cores := [Color("#6B4022"), Color("#2E1A0C"), Color("#080402")]
-		for j in 12:
-			var a0 = TAU * j / 12.0
-			var a1 = TAU * (j + 1) / 12.0
+		var cores := [Color("#8A4E22"), Color("#3A1C0A"), Color("#0A0402")]
+		for j in 24:
+			var a0 = TAU * j / 24.0
+			var a1 = TAU * (j + 1) / 24.0
 			for i in 2:
 				var r0: Vector2 = prof[i]
 				var r1: Vector2 = prof[i + 1]
@@ -2258,7 +2407,7 @@ func _montar_campo(arr: Dictionary) -> void:
 				var p01 := cc + Vector3(sin(a1) * r0.x, r0.y, cos(a1) * r0.x)
 				var p10 := cc + Vector3(sin(a0) * r1.x, r1.y, cos(a0) * r1.x)
 				var p11 := cc + Vector3(sin(a1) * r1.x, r1.y, cos(a1) * r1.x)
-				var c0: Color = cores[i].darkened(0.08 * (j % 2))
+				var c0: Color = cores[i]
 				var c1: Color = cores[i + 1]
 				_mv.append_array(PoolVector3Array([p00, p01, p10, p01, p11, p10]))
 				_mc.append_array(PoolColorArray([c0, c0, c1, c0, c1, c1]))
@@ -2278,8 +2427,9 @@ func _montar_campo(arr: Dictionary) -> void:
 				a += PI * 0.6
 			var p: Vector2 = c + Vector2(sin(a), cos(a)) * raio_toca * rng.randf_range(1.35, 1.75)
 			var rr := rng.randf_range(0.14, 0.26)
-			_mb_add(_icosa(rr, 0.3, rng), _xf(Vector3(p.x, _altura(p) + rr * 0.3, p.y), Vector3(rng.randf(), rng.randf(), 0), Vector3(1.2, 0.75, 1.0)),
-				Color("#A79C92"), 0.08, rng)
+			_mb_add(_icosa(rr, 0.25, rng), _xf(Vector3(p.x, _altura(p) + rr * 0.3, p.y), Vector3(rng.randf(), rng.randf(), 0), Vector3(1.2, 0.75, 1.0)),
+				C_PEDRA, 0.04, rng)
+			_blob(p, rr * 1.5, 0.22)
 	var n_obj := 0
 	while n_obj < 60:
 		var p := Vector2(rng.randf_range(-15, 15), rng.randf_range(-11, 7))
@@ -2293,16 +2443,21 @@ func _montar_campo(arr: Dictionary) -> void:
 			match n_obj % 6:
 				0:
 					_osso(Vector3(p.x, h + 0.06, p.y), rng.randf_range(0, TAU))
+					_blob(p, 0.4, 0.18)
 				1:
 					_ninho(Vector3(p.x, h, p.y), rng)
+					_blob(p, 0.55, 0.25)
+				2:
+					_pegada(p, rng.randf_range(0, TAU))
 				_:
 					var rr := rng.randf_range(0.08, 0.18)
-					_mb_add(_icosa(rr, 0.3, rng), _xf(Vector3(p.x, h + rr * 0.2, p.y), Vector3(rng.randf(), rng.randf(), 0), Vector3(1.2, 0.7, 1.0)),
-						Color("#B9A894"), 0.08, rng)
+					_mb_add(_icosa(rr, 0.25, rng), _xf(Vector3(p.x, h + rr * 0.2, p.y), Vector3(rng.randf(), rng.randf(), 0), Vector3(1.2, 0.7, 1.0)),
+						C_PEDRA.lightened(0.08), 0.04, rng)
 		else:
 			var rr := rng.randf_range(0.25, 0.7)
-			_mb_add(_icosa(rr, 0.35, rng), _xf(Vector3(p.x, h + rr * 0.15, p.y), Vector3(rng.randf(), rng.randf(), 0), Vector3(1.3, 0.8, 1.0)),
-				Color("#9D948C"), 0.1, rng)
+			_mb_add(_icosa(rr, 0.28, rng), _xf(Vector3(p.x, h + rr * 0.15, p.y), Vector3(rng.randf(), rng.randf(), 0), Vector3(1.3, 0.8, 1.0)),
+				C_PEDRA.darkened(0.05), 0.05, rng)
+			_blob(p, rr * 1.5, 0.25)
 	_mi(no_campo, _mb_fim(), mat_cena)
 	# lagoa na lateral direita, com pedras, taboas e folhas boiando
 	var pv := Vector2(campo_meia.x + 2.3, campo_z + 0.2)
@@ -2335,7 +2490,9 @@ func _montar_campo(arr: Dictionary) -> void:
 		if cl < 1.0 or cl > 2.0 or _no_monte(p, raio_monte * 1.1) or _na_lagoa(p, pv, 0.7) or abs(p.y - z_bronto) < 1.0:
 			continue
 		n_mo += 1
-		_moita(Vector3(p.x, _altura(p), p.y), rng.randf_range(0.7, 1.25), rng)
+		var em := rng.randf_range(0.7, 1.25)
+		_moita(Vector3(p.x, _altura(p), p.y), em, rng)
+		_blob(p, 0.75 * em, 0.3)
 	# arvores em volta do terreiro (palmeiras e araucarias)
 	var n_arv := 0
 	tent = 0
@@ -2349,17 +2506,24 @@ func _montar_campo(arr: Dictionary) -> void:
 			continue           # nada alto na frente da camera
 		n_arv += 1
 		var h := _altura(p)
+		var ea := rng.randf_range(0.8, 1.12)
 		if n_arv % 3 == 0:
-			_araucaria(Vector3(p.x, h - 0.1, p.y), rng.randf_range(0.75, 1.1), rng)
+			_araucaria(Vector3(p.x, h - 0.1, p.y), ea, rng)
+			_blob(p + _desvio_sombra(5.0 * ea), 1.9 * ea, 0.26)
 		else:
-			_palmeira(Vector3(p.x, h - 0.1, p.y), rng.randf_range(0.8, 1.15), rng)
+			_palmeira(Vector3(p.x, h - 0.1, p.y), ea, rng)
+			_blob(p + _desvio_sombra(4.0 * ea), 1.7 * ea, 0.24)
 	# samambaias grandes na frente (enquadram)
 	for lado in [-1.0, 1.0]:
 		for q in 3:
 			var p := Vector2(lado * (campo_meia.x + 1.2 + q * 1.3), campo_z + campo_meia.y - 0.5 - q * 1.6)
 			_samambaia(Vector3(p.x, _altura(p), p.y), 1.6 - q * 0.2, rng)
-	var mp := _mi(no_campo, _mb_fim(), mat_planta)
-	mp.cast_shadow = GeometryInstance.SHADOW_CASTING_SETTING_ON
+	_sem_sombra(_mi(no_campo, _mb_fim(), mat_planta))
+	# as sombras lisas de tudo, num desenho so
+	_mb_ini()
+	for bl in _blobs:
+		_mancha(bl[0], bl[1], bl[2])
+	_sem_sombra(_mi(no_campo, _mb_fim(), mat_sombra))
 
 
 func _na_lagoa(p: Vector2, c: Vector2, folga: float) -> bool:
@@ -2410,114 +2574,189 @@ func _altura(p: Vector2) -> float:
 	return h
 
 
-func _cor_chao(p: Vector2, rng: RandomNumberGenerator) -> Color:
+const C_PEDRA := Color("#B9B5CC")
+const C_AREIA := Color("#FBCB7E")
+const C_BEIRA := Color("#FFD99A")
+var _blobs := []
+
+
+## cor do chao: faixas limpas (sem pontinho de cor trocada), variando devagar
+func _cor_chao(p: Vector2) -> Color:
 	var dmin := 99.0
 	for c in centros_tocas:
 		dmin = min(dmin, p.distance_to(c))
-	var c: Color
+	var ondula: float = 0.5 + 0.25 * sin(p.x * 0.45 + p.y * 0.3) + 0.25 * sin(p.y * 0.7 - p.x * 0.25)
 	if dmin < raio_toca + 0.2:
-		c = Color("#D29A5E")
-	elif dmin < raio_monte * 0.94:
-		c = Color("#B4733E").linear_interpolate(Color("#C88C55"), rng.randf())
-	else:
-		var cl := _clareira(p)
-		if cl < 1.0:
-			c = Color("#DDB57C").linear_interpolate(Color("#D2A66B"), rng.randf())
+		return C_BEIRA
+	if dmin < raio_monte * 0.97:
+		var sm: float = clamp((dmin - raio_toca) / (raio_monte - raio_toca), 0.0, 1.0)
+		return Color("#F08A3A").linear_interpolate(Color("#F7AE5C"), sm)
+	var cl := _clareira(p)
+	if cl < 1.0:
+		return C_AREIA.linear_interpolate(Color("#F6BE6C"), ondula)
+	var c := Color("#46C93A").linear_interpolate(Color("#6BDA47"), ondula)
+	if _altura(p) > 2.6:
+		c = c.linear_interpolate(Color("#3FB548"), 0.5)
+	return c
+
+
+## guarda uma sombra redonda (centro, raio, forca) para montar no fim
+func _blob(c: Vector2, r: float, forca: float) -> void:
+	_blobs.append([c, r, forca])
+
+
+## a luz vem do alto e de lado: a sombra de coisa alta fica um pouco para o lado
+func _desvio_sombra(alto: float) -> Vector2:
+	var d := -Basis(Vector3(deg2rad(-54.0), deg2rad(-30.0), 0.0)).z
+	return Vector2(d.x, d.z).normalized() * alto * 0.36
+
+
+## sombra lisa no chao: disco de 18 lados, escuro no meio, some na borda
+func _mancha(c: Vector2, r: float, forca: float) -> void:
+	var n := 12
+	var cor_m := Color(0.08, 0.16, 0.05, forca)
+	var cor_b := Color(0.08, 0.16, 0.05, 0.0)
+	var meio := Vector3(c.x, _altura(c) + 0.04, c.y)
+	for k in n:
+		var a0 = TAU * k / n
+		var a1 = TAU * (k + 1) / n
+		var q0 := c + Vector2(cos(a0), sin(a0)) * r * 0.55
+		var q1 := c + Vector2(cos(a1), sin(a1)) * r * 0.55
+		var e0 := c + Vector2(cos(a0), sin(a0)) * r
+		var e1 := c + Vector2(cos(a1), sin(a1)) * r
+		var v0 := Vector3(q0.x, _altura(q0) + 0.04, q0.y)
+		var v1 := Vector3(q1.x, _altura(q1) + 0.04, q1.y)
+		var w0 := Vector3(e0.x, _altura(e0) + 0.04, e0.y)
+		var w1 := Vector3(e1.x, _altura(e1) + 0.04, e1.y)
+		_mv.append_array(PoolVector3Array([meio, v0, v1, v0, w0, w1, v0, w1, v1]))
+		_mc.append_array(PoolColorArray([cor_m, cor_m, cor_m, cor_m, cor_b, cor_b, cor_m, cor_b, cor_m]))
+		for q in 9:
+			_ms.append(Vector3.UP * 2.0)      # lisa: os pontos repetidos viram um so
+
+
+## pegada de dino na terra (tres dedos)
+func _pegada(p: Vector2, ang: float) -> void:
+	var b := Basis(Vector3(0, ang, 0))
+	var cor := Color("#E9A65A")
+	var h := _altura(p) + 0.02
+	_mb_add(_ovo(Vector3.ZERO, Vector3(0.16, 0.02, 0.13), 2, 10), Transform(b, Vector3(p.x, h, p.y)), cor)
+	for k in 3:
+		var a: float = (k - 1) * 0.5
+		var d := b.xform(Vector3(sin(a), 0, cos(a)))
+		_mb_add(_ovo(Vector3.ZERO, Vector3(0.05, 0.02, 0.11), 2, 8), Transform(b * Basis(Vector3(0, a, 0)), Vector3(p.x, h, p.y) + d * 0.22), cor)
+
+
+## folha com volume: uma tira que passa pelos pontos (largura em cada ponto),
+## com espessura (nao e um caco de triangulo: e uma folha inteira)
+func _folha(pts: Array, larg: Array, lado: Vector3, esp: float, cor0: Color, cor1: Color, alfa_h: float = 0.0, alfa_y0: float = 0.0) -> void:
+	var n := pts.size()
+	var tops := []
+	var bots := []
+	var nors := []
+	for i in n:
+		var tg: Vector3
+		if i < n - 1:
+			tg = pts[i + 1] - pts[i]
 		else:
-			var verdes := [Color("#73C24A"), Color("#64B23F"), Color("#7FCC55"), Color("#5AA63A")]
-			c = verdes[rng.randi() % verdes.size()]
-			var h := _altura(p)
-			if h > 2.5 and rng.randf() < 0.3:
-				c = Color("#A2927C")
-			if p.y < campo_z - campo_meia.y - 6.0:
-				c = c.darkened(0.1)
-	var dv := rng.randf_range(-0.05, 0.05)
-	return c.lightened(dv) if dv > 0.0 else c.darkened(-dv)
+			tg = pts[i] - pts[i - 1]
+		var nr: Vector3 = tg.cross(lado).normalized()
+		if nr.y < 0.0:
+			nr = -nr
+		nors.append(nr)
+		var l: float = larg[i]
+		var c: Vector3 = pts[i]
+		tops.append([c - lado * l + nr * esp * 0.5, c + lado * l + nr * esp * 0.5])
+		bots.append([c - lado * l - nr * esp * 0.5, c + lado * l - nr * esp * 0.5])
+	for i in n - 1:
+		var s0 := float(i) / (n - 1)
+		var s1 := float(i + 1) / (n - 1)
+		var c0 := cor0.linear_interpolate(cor1, s0)
+		var c1 := cor0.linear_interpolate(cor1, s1)
+		var quads := [
+			[tops[i][0], tops[i][1], tops[i + 1][1], tops[i + 1][0], nors[i]],
+			[bots[i][1], bots[i][0], bots[i + 1][0], bots[i + 1][1], -nors[i]]]
+		for qd in quads:
+			var vs := [qd[0], qd[1], qd[2], qd[0], qd[2], qd[3]]
+			var cs := [c0, c0, c1, c0, c1, c1]
+			for j in 6:
+				var v: Vector3 = vs[j]
+				var cc: Color = cs[j]
+				cc = cc.darkened(0.18) if qd[4].y < -0.3 else cc
+				if alfa_h > 0.0:
+					cc.a = clamp((v.y - alfa_y0) / alfa_h, 0.0, 1.0)
+				_mv.append(v)
+				_mc.append(cc)
+				_ms.append(qd[4])
 
 
+## tufo de capim: tres folhinhas pontudas inteiras
 func _tufo(p: Vector3, rng: RandomNumberGenerator) -> void:
-	var cor := Color("#4E9E32").linear_interpolate(Color("#7CCB4C"), rng.randf())
-	for k in 5:
+	var cor := Color("#38B83A").linear_interpolate(Color("#62D64A"), rng.randf())
+	for k in 3:
 		var a := rng.randf_range(0, TAU)
-		var d := Vector3(-sin(a), 0, cos(a)) * 0.07
-		var alto := rng.randf_range(0.3, 0.55)
-		var ponta := p + Vector3(cos(a) * 0.1, alto, sin(a) * 0.1)
-		var c := cor
-		c.a = 0.0
-		var ct := cor
-		ct.a = 0.6
-		_mv.append_array(PoolVector3Array([p - d, p + d, ponta]))
-		_mc.append_array(PoolColorArray([c, c, ct]))
-		for q in 3:
-			_ms.append(Vector3.UP)
+		var incl := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.06, 0.16)
+		var alto := rng.randf_range(0.26, 0.46)
+		var base := p + Vector3(cos(a), 0, sin(a)) * 0.04 - Vector3(0, 0.03, 0)
+		_mb_add(_torno([Vector2(0.05, 0), Vector2(0.0, alto)], 4, rng.randf()), Transform(_base_y(Vector3(0, alto, 0) + incl), base),
+			cor.lightened(0.06 * k), 0.0, null, 0.7, p.y)
 
 
-## moita: bolotas facetadas verdes (as vezes com frutinhas)
+## moita: bolas facetadas redondinhas (as vezes com frutinhas)
 func _moita(p: Vector3, e: float, rng: RandomNumberGenerator) -> void:
-	var verdes := [Color("#3F9A3A"), Color("#4FAE42"), Color("#368A34"), Color("#5DBB4A")]
+	var verdes := [Color("#2DB44A"), Color("#43C653"), Color("#27A044"), Color("#58D25C")]
 	var n := 2 + rng.randi() % 3
 	for k in n:
 		var a := rng.randf_range(0, TAU)
-		var d := rng.randf_range(0.0, 0.45) * e
-		var r := rng.randf_range(0.32, 0.55) * e
-		var c := p + Vector3(cos(a) * d, r * 0.75, sin(a) * d)
-		_mb_add(_icosa(r, 0.22, rng), _xf(c, Vector3(rng.randf(), rng.randf(), 0), Vector3(1.0, 0.85, 1.0)), verdes[rng.randi() % verdes.size()],
-			0.05, rng, 9.0, p.y)
+		var d := rng.randf_range(0.0, 0.42) * e
+		var r := rng.randf_range(0.34, 0.55) * e
+		var c := p + Vector3(cos(a) * d, r * 0.78, sin(a) * d)
+		_mb_add(_bola(r, 4, 8, rng.randf()), _xf(c, Vector3(0, rng.randf() * TAU, 0), Vector3(1.0, 0.88, 1.0)), verdes[rng.randi() % verdes.size()],
+			0.0, null, 9.0, p.y)
 	if rng.randf() < 0.45:
-		var fruta: Color = [Color("#FF4F5E"), Color("#FFC233"), Color("#B46BFF")][rng.randi() % 3]
-		for k in 4:
+		var fruta: Color = [Color("#FF3B57"), Color("#FFC21F"), Color("#B45CFF")][rng.randi() % 3]
+		for k in 3:
 			var a := rng.randf_range(0, TAU)
-			_mb_add(_icosa(0.07 * e), _xf(p + Vector3(cos(a) * 0.4 * e, rng.randf_range(0.45, 0.75) * e, sin(a) * 0.4 * e)), fruta,
+			_mb_add(_bola(0.075 * e, 2, 6), _xf(p + Vector3(cos(a) * 0.42 * e, rng.randf_range(0.45, 0.75) * e, sin(a) * 0.42 * e)), fruta,
 				0.0, null, 9.0, p.y)
 
 
+## flor: cabinho, coroa de cinco petalas redondas (com volume) e o miolo
 func _flor(p: Vector3, rng: RandomNumberGenerator) -> void:
-	var cores := [Color("#FFFFFF"), Color("#FF8FC0"), Color("#FFE04A"), Color("#B9A2FF"), Color("#FF7A55")]
+	var cores := [Color("#FFFFFF"), Color("#FF6FB0"), Color("#FFD21F"), Color("#A98BFF"), Color("#FF6A3D")]
 	var cor: Color = cores[rng.randi() % cores.size()]
-	cor.a = 0.3
-	var c := p + Vector3(0, 0.16, 0)
-	var caule := Color("#3E8A2A")
-	caule.a = 0.0
-	_mv.append_array(PoolVector3Array([p + Vector3(-0.015, 0, 0), p + Vector3(0.015, 0, 0), c]))
-	_mc.append_array(PoolColorArray([caule, caule, caule]))
-	for q in 3:
-		_ms.append(Vector3.UP)
-	for k in 5:
-		var a0 = TAU * k / 5.0
-		var a1 = TAU * (k + 0.5) / 5.0
-		var a2 = TAU * (k + 1) / 5.0
-		var p1 := c + Vector3(cos(a0) * 0.07, 0.01, sin(a0) * 0.07)
-		var p2 := c + Vector3(cos(a1) * 0.13, 0.03, sin(a1) * 0.13)
-		_mv.append_array(PoolVector3Array([c, p1, p2]))
-		_mc.append_array(PoolColorArray([Color(1, 0.8, 0.2, 0.3), cor, cor]))
-		for q in 3:
-			_ms.append(Vector3.UP)
+	var h := rng.randf_range(0.16, 0.26)
+	_mb_add(_torno([Vector2(0.016, 0.0), Vector2(0.0, h)], 4, 0.0), _xf(p - Vector3(0, 0.02, 0)), Color("#36A332"), 0.0, null, 0.7, p.y)
+	var c := p + Vector3(0, h, 0)
+	# coroa: disco de 15 lados com a beira ondulada (cinco petalas)
+	var lados := 15
+	var f := _torno([Vector2(0, -0.012), Vector2(0.1, -0.004), Vector2(0.1, 0.008), Vector2(0, 0.016)], lados, rng.randf() * TAU)
+	var vs: PoolVector3Array = f[0]
+	for j in lados:
+		var k := 0.45 + 0.55 * abs(sin(PI * 5.0 * j / lados))
+		for i in [1, 2]:
+			var q: Vector3 = vs[j * 4 + i]
+			vs[j * 4 + i] = Vector3(q.x * k, q.y, q.z * k)
+	f[0] = vs
+	_mb_add(f, _xf(c), cor, 0.0, null, 0.7, p.y)
+	_mb_add(_bola(0.035, 2, 6), _xf(c + Vector3(0, 0.012, 0), Vector3.ZERO, Vector3(1, 0.7, 1)), Color("#FFB71F"), 0.0, null, 0.7, p.y)
 
 
-## samambaia: folhas compridas recortadas abrindo do chao
+## samambaia: folhas inteiras (com volume) abrindo do chao
 func _samambaia(p: Vector3, e: float, rng: RandomNumberGenerator) -> void:
-	var cor := Color("#2F8F3C").linear_interpolate(Color("#47A84A"), rng.randf())
+	var cor := Color("#1FA046").linear_interpolate(Color("#36BE52"), rng.randf())
 	var n := 7
 	for k in n:
 		var a = TAU * k / n + rng.randf_range(-0.2, 0.2)
 		var d := Vector3(cos(a), 0, sin(a))
 		var lado := Vector3(-d.z, 0, d.x)
 		var L := rng.randf_range(0.9, 1.3) * e
-		var ant := p
-		for i in 5:
-			var s := float(i + 1) / 5.0
-			var q := p + d * L * s + Vector3(0, L * (0.9 * s - 0.75 * s * s), 0)
-			var larg := (1.0 - s * 0.7) * 0.2 * e
-			var c := cor.lightened(0.04 * i)
-			c.a = s
-			var ca := cor
-			ca.a = s - 0.2
-			for sl in [-1.0, 1.0]:
-				_mv.append_array(PoolVector3Array([ant, q, ant.linear_interpolate(q, 0.4) + lado * sl * larg + Vector3(0, 0.02, 0)]))
-				_mc.append_array(PoolColorArray([ca, c, c]))
-				for qq in 3:
-					_ms.append(Vector3.UP)
-			ant = q
+		var pts := [p]
+		var larg := [0.03 * e]
+		for i in 4:
+			var sx: float = float(i + 1) / 4.0
+			pts.append(p + d * L * sx + Vector3(0, L * (0.9 * sx - 0.75 * sx * sx), 0))
+			larg.append(sin(PI * min(1.0, sx * 0.95 + 0.05)) * 0.17 * e if i < 3 else 0.0)
+		_folha(pts, larg, lado, 0.03 * e, cor, cor.lightened(0.2), 1.2 * e, p.y)
 
 
 func _palmeira(p: Vector3, e: float, rng: RandomNumberGenerator) -> void:
@@ -2529,49 +2768,43 @@ func _palmeira(p: Vector3, e: float, rng: RandomNumberGenerator) -> void:
 	for k in n:
 		var s := float(k + 1) / n
 		var q := p + Vector3(0, alto * s, 0) + inclina * s * s
-		var cor := Color("#8A5A35") if k % 2 == 0 else Color("#A06B40")
+		var cor := Color("#B5733C") if k % 2 == 0 else Color("#CC8A4C")
 		_mb_add(_seg(ant, q, (0.2 - k * 0.018) * e, (0.18 - k * 0.018) * e, 5), Transform(), cor, 0.0, null, alto * 2.5, p.y)
 		ant = q
-	# folhas: tiras dobradas para baixo, com folhinhas pontudas
+	# folhas: compridas, inteiras e com volume, dobrando para baixo
 	var nf := 7
 	for k in nf:
 		var a = TAU * k / nf + rng.randf_range(-0.15, 0.15)
 		var d := Vector3(cos(a), 0, sin(a))
 		var lado := Vector3(-d.z, 0, d.x)
 		var L := rng.randf_range(2.0, 2.6) * e
-		var cor := Color("#2E8B3A").linear_interpolate(Color("#4BAE46"), rng.randf())
-		var prev := topo
+		var cor := Color("#1FA544").linear_interpolate(Color("#33C24F"), rng.randf())
+		var pts := [topo]
+		var larg := [0.06 * e]
 		for i in 6:
-			var s := float(i + 1) / 6.0
-			var q := topo + d * L * s + Vector3(0, L * (0.45 * s - 0.85 * s * s), 0)
-			var larg := sin(PI * min(1.0, s * 1.1)) * 0.42 * e
-			var c := cor.lightened(0.03 * i)
-			c.a = 0.4 + s * 0.6
-			for sl in [-1.0, 1.0]:
-				_mv.append_array(PoolVector3Array([prev, q, prev.linear_interpolate(q, 0.6) + lado * sl * larg - Vector3(0, 0.08 * e, 0)]))
-				_mc.append_array(PoolColorArray([c, c, c]))
-				for qq in 3:
-					_ms.append(Vector3.UP)
-			prev = q
+			var sx: float = float(i + 1) / 6.0
+			pts.append(topo + d * L * sx + Vector3(0, L * (0.45 * sx - 0.85 * sx * sx), 0))
+			larg.append(sin(PI * min(1.0, sx * 0.92 + 0.08)) * 0.4 * e if i < 5 else 0.0)
+		_folha(pts, larg, lado, 0.05 * e, cor, cor.lightened(0.22), alto * 2.5, p.y)
 	# cocos
 	for k in 3:
 		var a = TAU * k / 3.0
-		_mb_add(_icosa(0.16 * e), _xf(topo + Vector3(cos(a) * 0.2, -0.2, sin(a) * 0.2)), Color("#6B4426"))
+		_mb_add(_bola(0.16 * e, 3, 7), _xf(topo + Vector3(cos(a) * 0.2, -0.2, sin(a) * 0.2)), Color("#8A5426"))
 
 
 ## araucaria: tronco reto e copas em andares, bem pre-historica
 func _araucaria(p: Vector3, e: float, rng: RandomNumberGenerator) -> void:
 	var alto := 6.0 * e
-	_mb_add(_seg(p, p + Vector3(0, alto, 0), 0.24 * e, 0.12 * e, 6), Transform(), Color("#7A5232"), 0.0, null, alto * 3.0, p.y)
+	_mb_add(_seg(p, p + Vector3(0, alto, 0), 0.24 * e, 0.12 * e, 7), Transform(), Color("#A86A3A"), 0.0, null, alto * 3.0, p.y)
 	var andares := 4
 	for k in andares:
 		var s := float(k) / (andares - 1)
 		var y := alto * (0.55 + 0.45 * s)
 		var r := (2.3 - 1.4 * s) * e
-		var cor := Color("#2C6E3A").linear_interpolate(Color("#3C8A45"), rng.randf())
+		var cor := Color("#14954A").linear_interpolate(Color("#22AE55"), s)
 		var perfil_c := [Vector2(0, 0.42 * e), Vector2(r * 0.55, 0.22 * e), Vector2(r, -0.12 * e), Vector2(r * 0.8, -0.3 * e), Vector2(0, -0.2 * e)]
 		var ini := _mc.size()
-		_mb_add(_torno(perfil_c, 7, rng.randf()), _xf(p + Vector3(0, y, 0)), cor, 0.05, rng)
+		_mb_add(_torno(perfil_c, 9, rng.randf()), _xf(p + Vector3(0, y, 0)), cor)
 		# cada andar balanca um pouco mais que o de baixo
 		for q in range(ini, _mc.size()):
 			var cc: Color = _mc[q]
@@ -2580,15 +2813,17 @@ func _araucaria(p: Vector3, e: float, rng: RandomNumberGenerator) -> void:
 
 
 func _ninho(p: Vector3, rng: RandomNumberGenerator) -> void:
-	_mb_add(_torno([Vector2(0.28, 0.0), Vector2(0.42, 0.06), Vector2(0.4, 0.16), Vector2(0.3, 0.12)], 9, 0.0), _xf(p), Color("#8E5E2E"), 0.1, rng)
-	_mb_add(_torno([Vector2(0, 0.02), Vector2(0.3, 0.02), Vector2(0, 0.06)], 9, 0.0), _xf(p), Color("#6E4420"))
-	var pintas := [Color("#FF9BC8"), Color("#7CC6FF"), Color("#B9F27C")]
+	_mb_add(_torno([Vector2(0.28, 0.0), Vector2(0.42, 0.06), Vector2(0.4, 0.16), Vector2(0.3, 0.12)], 12, 0.0), _xf(p), Color("#C07A36"))
+	_mb_add(_torno([Vector2(0, 0.02), Vector2(0.3, 0.02), Vector2(0, 0.06)], 12, 0.0), _xf(p), Color("#8E5424"))
+	var pintas := [Color("#FF6FB0"), Color("#3FB8FF"), Color("#8CE04A")]
 	var pinta: Color = pintas[rng.randi() % 3]
 	for k in 3:
 		var a = TAU * k / 3.0 + 0.4
 		var q := p + Vector3(cos(a) * 0.13, 0.16, sin(a) * 0.13)
-		_mb_add(_bola(0.1, 4, 7), _xf(q, Vector3(0.2, 0, 0.1 * k), Vector3(0.95, 1.3, 0.95)), Color("#FFF3DA"))
-		_mb_add(_bola(0.035, 2, 5), _xf(q + Vector3(0.02, 0.05, 0.08)), pinta)
+		_suave = true
+		_mb_add(_bola(0.1, 7, 12), _xf(q, Vector3(0.2, 0, 0.1 * k), Vector3(0.95, 1.3, 0.95)), Color("#FFF6E2"))
+		_mb_add(_bola(0.035, 3, 8), _xf(q + Vector3(0.02, 0.05, 0.08)), pinta)
+		_suave = false
 
 
 func _osso(p: Vector3, ang: float) -> void:
@@ -2608,16 +2843,17 @@ func _osso(p: Vector3, ang: float) -> void:
 #  visual: 0 rex verde, 1 triceratops laranja, 2 estegossauro azul,
 #          3 espinhudo roxo, 4 rex de ouro
 
-const CAB0 := Vector3(0, 0.9, 0.06)          # onde a cabeca encaixa no corpo
-const PERFIL_CORPO := [Vector2(0, -2.5), Vector2(0.5, -2.5), Vector2(0.54, -0.3), Vector2(0.53, 0.2), Vector2(0.47, 0.55),
-	Vector2(0.37, 0.76), Vector2(0.27, 0.92), Vector2(0, 0.95)]
+const CAB0 := Vector3(0, 0.92, 0.06)         # onde a cabeca encaixa no corpo
+## corpo de pera gordinha: barrigao embaixo, ombrinho redondo em cima
+const PERFIL_CORPO := [Vector2(0, -2.5), Vector2(0.52, -2.5), Vector2(0.6, -0.7), Vector2(0.66, -0.15), Vector2(0.68, 0.16),
+	Vector2(0.64, 0.44), Vector2(0.54, 0.67), Vector2(0.4, 0.83), Vector2(0.22, 0.94), Vector2(0, 0.98)]
 const ESCONDIDO := -2.75                     # o dino la no fundo da toca
 const T_IMPACTO := 0.07                      # o martelo leva isso para descer
 
 
 func _cores_visual(v: int) -> Array:
 	if v == 4:
-		return [Color("#FFC21F"), Color("#FFF0B0"), Color("#E08A00"), Color("#FFE45C")]
+		return [Color("#FFC21F"), Color("#FFF3C4"), Color("#F0A000"), Color("#FFE45C")]
 	return CORES_DINO[v]
 
 
@@ -2630,19 +2866,21 @@ func _visual_do(b: Dictionary) -> int:
 	return int(b.get("especie", 0))
 
 
-## cabeca de filhote: cranio grande e redondo, focinho curto embaixo
-const CRANIO := Vector3(0, 0.4, -0.02)
-const CRANIO_R := Vector3(0.52, 0.46, 0.5)
-const FOCINHO := Vector3(0, 0.18, 0.3)
-const FOCINHO_R := Vector3(0.36, 0.2, 0.32)
-const OLHO_POS := Vector3(0.2, 0.56, 0.37)
-const SOBR_POS := Vector3(0.19, 0.77, 0.25)
-const TOPO_CAB := 0.86
+## cabeca de filhote: cranio grande e redondo, bochechas fofas, focinho curtinho
+const CRANIO := Vector3(0, 0.42, -0.02)
+const CRANIO_R := Vector3(0.56, 0.5, 0.52)
+const FOCINHO := Vector3(0, 0.17, 0.3)
+const FOCINHO_R := Vector3(0.35, 0.2, 0.3)
+const BOCHECHA := Vector3(0.28, 0.2, 0.15)
+const BOCHECHA_R := Vector3(0.22, 0.2, 0.2)
+const OLHO_POS := Vector3(0.21, 0.5, 0.41)
+const SOBR_POS := Vector3(0.2, 0.76, 0.31)
+const TOPO_CAB := 0.92
 
 
 ## ponto na frente de um elipsoide (c, raios) na altura y e no x pedidos
 func _na_frente(c: Vector3, rr: Vector3, x: float, y: float, fora: float = 0.0) -> Vector3:
-	var k: float = 1.0 - pow(x / rr.x, 2) - pow((y - c.y) / rr.y, 2)
+	var k: float = 1.0 - pow((x - c.x) / rr.x, 2) - pow((y - c.y) / rr.y, 2)
 	var z: float = c.z + rr.z * sqrt(max(0.0, k))
 	return Vector3(x, y, z + fora)
 
@@ -2659,221 +2897,253 @@ func _no_topo(x: float, z: float) -> Vector3:
 	return Vector3(x, CRANIO.y + CRANIO_R.y * sqrt(max(0.0, k)), z)
 
 
-## tirinha curva (sorriso, sobrancelha): tubinhos ligando os pontos
+## ponto nas costas / lados do corpo (angulo a: 0 = frente, PI = costas)
+func _no_corpo(a: float, y: float, fora: float = 0.0) -> Vector3:
+	var r := _raio_perfil(PERFIL_CORPO, y) + fora
+	return Vector3(sin(a) * r, y, cos(a) * r)
+
+
+## tirinha curva (sorriso, sobrancelha): capsulas ligando os pontos
 func _tira(pts: Array, r: float, cor: Color, lados: int = 6) -> void:
 	for i in pts.size() - 1:
-		_mb_add(_seg(pts[i], pts[i + 1], r, r, lados), Transform(), cor)
-	for i in range(1, pts.size() - 1):
-		_mb_add(_bola(r, 2, lados), _xf(pts[i]), cor)
+		_mb_add(_capsula(pts[i], pts[i + 1], r, r, lados, 1), Transform(), cor)
+
+
+## enfeite redondinho grudado numa superficie (pinta, bochecha rosada)
+func _adesivo(p: Vector3, nrm: Vector3, raios: Vector2, cor: Color) -> void:
+	_mb_add(_ovo(Vector3.ZERO, Vector3(raios.x, 0.016, raios.y), 2, _q(12)), Transform(_base_y(nrm), p), cor)
 
 
 func _montar_malhas_dino() -> void:
 	for v in 5:
 		malhas_dino.append(_malhas_visual(v))
+	_suave = true
 	# pecas iguais para todos
 	# olho: branco grande; pupila enorme com dois brilhos (olhar de filhote)
 	_mb_ini()
-	_mb_add(_ovo(Vector3.ZERO, Vector3(0.16, 0.185, 0.1), 5, 14), Transform(), Color(1, 1, 1))
+	_mb_add(_ovo(Vector3.ZERO, Vector3(0.17, 0.2, 0.1), 7, 18), Transform(), Color(1, 1, 1))
 	pecas["olho"] = _mb_fim()
 	_mb_ini()
-	_mb_add(_ovo(Vector3.ZERO, Vector3(0.105, 0.125, 0.04), 4, 12), Transform(), Color("#1E1428"))
-	_mb_add(_ovo(Vector3(0, -0.035, 0.012), Vector3(0.07, 0.06, 0.035), 3, 10), Transform(), Color("#43305E"))
-	_mb_add(_ovo(Vector3(-0.036, 0.048, 0.03), Vector3(0.04, 0.04, 0.016), 3, 10), Transform(), Color(1, 1, 1))
-	_mb_add(_ovo(Vector3(0.04, -0.05, 0.03), Vector3(0.02, 0.02, 0.012), 2, 8), Transform(), Color(1, 1, 1))
+	_mb_add(_ovo(Vector3.ZERO, Vector3(0.118, 0.138, 0.04), 5, 18), Transform(), Color("#1E1428"))
+	_mb_add(_ovo(Vector3(0, -0.04, 0.012), Vector3(0.08, 0.065, 0.035), 3, 14), Transform(), Color("#4A3470"))
+	_mb_add(_ovo(Vector3(-0.04, 0.052, 0.03), Vector3(0.044, 0.044, 0.016), 3, 10), Transform(), Color(1, 1, 1))
+	_mb_add(_ovo(Vector3(0.045, -0.055, 0.03), Vector3(0.022, 0.022, 0.012), 2, 8), Transform(), Color(1, 1, 1))
 	pecas["pupila"] = _mb_fim()
 	_mb_ini()
-	for s in [-1.0, 1.0]:
+	for sx in [-1.0, 1.0]:
 		for g in [-1.0, 1.0]:
-			_mb_add(_bloco(Vector3(0.24, 0.055, 0.05), 0.3), _xf(Vector3(s * OLHO_POS.x, OLHO_POS.y, OLHO_POS.z + 0.1), Vector3(-0.3, 0, g * 0.8)),
-				Color("#1E1428"))
+			var d := Vector3(cos(g * 0.8), sin(g * 0.8), 0) * 0.12
+			var c := Vector3(sx * OLHO_POS.x, OLHO_POS.y, OLHO_POS.z + 0.1)
+			_mb_add(_capsula(c - d, c + d, 0.03, 0.03, 8, 2), Transform(), Color("#1E1428"))
 	pecas["olhos_x"] = _mb_fim()
 	_mb_ini()
-	_mb_add(_ovo(Vector3(0, 0, 0.2), Vector3(0.12, 0.035, 0.21), 3, 10), Transform(), Color("#FF6F8E"))
-	_mb_add(_bloco(Vector3(0.016, 0.02, 0.26), 0.3), _xf(Vector3(0, 0.03, 0.2)), Color("#E0466B"))
+	_mb_add(_ovo(Vector3(0, 0, 0.2), Vector3(0.12, 0.035, 0.21), 4, 14), Transform(), Color("#FF6F8E"))
+	_mb_add(_capsula(Vector3(0, 0.03, 0.08), Vector3(0, 0.03, 0.3), 0.01, 0.01, 6, 1), Transform(), Color("#E0466B"))
 	pecas["lingua"] = _mb_fim()
 	_mb_ini()
-	_mb_add(_ovo(Vector3.ZERO, Vector3(0.17, 0.17, 0.17), 4, 10), Transform(), Color("#FF8C8C"))
-	_mb_add(_ovo(Vector3(-0.06, 0.1, 0.06), Vector3(0.05, 0.05, 0.05), 2, 6), Transform(), Color("#FFD0D0"))
+	_mb_add(_ovo(Vector3.ZERO, Vector3(0.17, 0.17, 0.17), 6, 14), Transform(), Color("#FF8C8C"))
+	_mb_add(_ovo(Vector3(-0.06, 0.1, 0.06), Vector3(0.05, 0.05, 0.05), 3, 8), Transform(), Color("#FFD0D0"))
 	pecas["galo"] = _mb_fim()
+	_suave = false
 	_mb_ini()
 	_mb_add(_chapa(_estrela_pol(0.13, 0.06), 0.05), Transform(), C_AMARELO)
 	pecas["estrela"] = _mb_fim()
-	# capacete de obra (cobre o cranio todo)
+	# casca de ovo: o filhote ainda nao saiu direito do ovo (protege a cabeca)
+	_suave = true
 	_mb_ini()
-	_mb_add(_torno([Vector2(0, 0), Vector2(0.56, 0), Vector2(0.56, 0.08), Vector2(0.5, 0.3), Vector2(0.32, 0.46), Vector2(0, 0.5)], 12, PI / 12),
-		Transform(), Color("#FFD21F"))
-	_mb_add(_torno([Vector2(0, -0.02), Vector2(0.7, -0.02), Vector2(0.68, 0.04), Vector2(0, 0.04)], 12, PI / 12), Transform(), Color("#FFB800"))
-	_mb_add(_bloco(Vector3(0.12, 0.09, 0.84), 0.3), _xf(Vector3(0, 0.45, 0)), Color("#F2A900"))
+	var lados := 22
+	var fora := [Vector2(0.62, 0.0), Vector2(0.65, 0.14), Vector2(0.6, 0.32), Vector2(0.47, 0.48), Vector2(0.26, 0.6), Vector2(0, 0.64)]
+	var dentro := [Vector2(0.57, 0.0), Vector2(0.6, 0.13), Vector2(0.55, 0.3), Vector2(0.43, 0.45), Vector2(0.23, 0.56), Vector2(0, 0.6)]
+	for camada in 2:
+		var f := _torno(fora if camada == 0 else dentro, lados, 0.0)
+		var vs: PoolVector3Array = f[0]
+		var np := 6
+		for j in lados:
+			if j % 2 == 0:
+				var q: Vector3 = vs[j * np]
+				q.y = -0.1
+				vs[j * np] = q
+		if camada == 1:
+			var ns: PoolVector3Array = f[2]
+			for i in ns.size():
+				ns[i] = -ns[i]
+			f[2] = ns
+		f[0] = vs
+		_mb_add(f, Transform(), Color("#FFF8EA") if camada == 0 else Color("#F0DDB8"))
+	var pintas := [Color("#7DDB6A"), Color("#62C3FF"), Color("#FF8FC0")]
+	for k in 7:
+		var a: float = TAU * k / 7.0 + 0.3
+		var y: float = 0.22 + 0.16 * (k % 2)
+		var r := _raio_perfil(fora, y)
+		var p := Vector3(sin(a) * r, y, cos(a) * r)
+		_adesivo(p, Vector3(sin(a), 0.5 + y, cos(a)), Vector2(0.07, 0.06), pintas[k % 3])
 	pecas["capacete"] = _mb_fim()
+	_suave = false
 	# coroa do dourado
 	_mb_ini()
-	_mb_add(_torno([Vector2(0, 0), Vector2(0.36, 0), Vector2(0.38, 0.16), Vector2(0, 0.16)], 10, PI / 10), Transform(), Color("#FFD94A"))
+	_mb_add(_torno([Vector2(0, 0), Vector2(0.38, 0), Vector2(0.4, 0.17), Vector2(0, 0.17)], 12, PI / 12), Transform(), Color("#FFD94A"))
+	_suave = true
 	for k in 5:
 		var a = TAU * k / 5.0
-		_mb_add(_cone(0.08, 0.24, 6), _xf(Vector3(sin(a) * 0.3, 0.14, cos(a) * 0.3)), Color("#FFE45C"))
-		_mb_add(_ovo(Vector3(sin(a) * 0.3, 0.4, cos(a) * 0.3), Vector3(0.04, 0.04, 0.04), 2, 6), Transform(), Color("#FFF3A0"))
-	_mb_add(_icosa(0.07), _xf(Vector3(0, 0.08, 0.37)), C_VERMELHO)
+		_mb_add(_gota(0.085, 0.26, 10, 0.3), _xf(Vector3(sin(a) * 0.32, 0.14, cos(a) * 0.32)), Color("#FFE45C"))
+		_mb_add(_ovo(Vector3(sin(a) * 0.32, 0.42, cos(a) * 0.32), Vector3(0.045, 0.045, 0.045), 3, 8), Transform(), Color("#FFF3A0"))
+	_mb_add(_ovo(Vector3(0, 0.085, 0.4), Vector3(0.075, 0.075, 0.04), 4, 10), Transform(), C_VERMELHO)
+	_suave = false
 	pecas["coroa"] = _mb_fim()
-	# aviso "!" do espinhudo
+	# aviso "!" do espinhossauro
 	_mb_ini()
 	var pol := []
+	var pol2 := []
 	for k in 8:
 		var a = PI / 8 + TAU * k / 8.0
-		pol.append(Vector2(cos(a) * 0.3, sin(a) * 0.3))
-	_mb_add(_chapa(pol, 0.08), Transform(), C_VERMELHO)
-	_mb_add(_bloco(Vector3(0.09, 0.26, 0.04), 0.3), _xf(Vector3(0, 0.05, 0.05)), Color(1, 1, 1))
-	_mb_add(_bloco(Vector3(0.09, 0.08, 0.04), 0.3), _xf(Vector3(0, -0.16, 0.05)), Color(1, 1, 1))
+		pol.append(Vector2(cos(a) * 0.34, sin(a) * 0.34))
+		pol2.append(Vector2(cos(a) * 0.28, sin(a) * 0.28))
+	var inclina := Basis(Vector3(-0.55, 0, 0))
+	_mb_add(_chapa(pol, 0.08), Transform(inclina, Vector3.ZERO), Color(1, 1, 1))
+	_mb_add(_chapa(pol2, 0.1), Transform(inclina, Vector3.ZERO), C_VERMELHO)
+	_mb_add(_chapa([Vector2(-0.06, 0.2), Vector2(0.06, 0.2), Vector2(0.035, -0.07), Vector2(-0.035, -0.07)], 0.12),
+		Transform(inclina, inclina.xform(Vector3(0, 0.0, 0.02))), Color(1, 1, 1))
+	_mb_add(_ovo(Vector3.ZERO, Vector3(0.048, 0.048, 0.05), 2, 8), Transform(inclina, inclina.xform(Vector3(0, -0.15, 0.03))), Color(1, 1, 1))
 	pecas["alerta"] = _mb_fim()
 
 
+## um dino inteiro (todas as pecas lisas, sem facetas)
 func _malhas_visual(v: int) -> Dictionary:
 	var cs := _cores_visual(v)
 	var corpo: Color = cs[0]
 	var barriga: Color = cs[1]
 	var mancha: Color = cs[2]
 	var enfeite: Color = cs[3]
-	var bochecha: Color = corpo.linear_interpolate(Color("#FF5C8A"), 0.55).lightened(0.1)
+	var focinho := corpo.linear_interpolate(Color(1, 1, 1), 0.16)
+	var rosa := Color("#FF86B4").linear_interpolate(corpo, 0.12)
 	var escuro := Color("#2A1430")
 	var m := {}
-	# ---------- corpo: gordinho, barriga oval clara ----------
+	_suave = true
+	# ---------- corpo: pera gordinha, barrigao claro ----------
 	_mb_ini()
-	_mb_add(_torno(PERFIL_CORPO, 12, PI / 12), Transform(), corpo)
-	var rb := _raio_perfil(PERFIL_CORPO, 0.15) * cos(PI / 12)
-	_mb_add(_ovo(Vector3(0, 0.12, rb - 0.07), Vector3(0.36, 0.5, 0.12), 5, 12), Transform(), barriga)
-	for k in 3:
-		var y: float = -0.12 + k * 0.2
-		var w: float = 0.3 - abs(k - 1) * 0.06
-		var rz := _raio_perfil(PERFIL_CORPO, y) * cos(PI / 12) + 0.04
-		_mb_add(_bloco(Vector3(w, 0.022, 0.03), 0.3), _xf(Vector3(0, y, rz), Vector3(-0.15, 0, 0)), barriga.darkened(0.12))
-	for p in [[-1.25, 0.3, 0.11], [1.3, 0.45, 0.09], [-1.45, 0.62, 0.07], [1.45, 0.08, 0.08], [-1.0, -0.1, 0.09], [2.6, 0.4, 0.12],
-			[-2.4, 0.15, 0.1], [3.0, -0.05, 0.08]]:
-		var a: float = p[0]
-		var y: float = p[1]
-		var r := _raio_perfil(PERFIL_CORPO, y) * 0.97
-		_mb_add(_ovo(Vector3(sin(a) * r, y, cos(a) * r), Vector3(float(p[2]), float(p[2]) * 0.9, 0.035), 3, 9, Vector3(0, a, 0)),
-			Transform(), mancha)
+	_mb_add(_torno(PERFIL_CORPO, _q(24), 0.0), Transform(), corpo)
+	var rb := _raio_perfil(PERFIL_CORPO, 0.12)
+	_mb_add(_ovo(Vector3(0, 0.1, rb - 0.12), Vector3(0.42, 0.5, 0.17), _q(9), _q(18)), Transform(), barriga.linear_interpolate(corpo, 0.12))
+	# pintinhas redondas nas costas e nos lados
+	for pp in [[-1.9, 0.3, 0.12], [1.95, 0.5, 0.1], [-2.3, 0.62, 0.08], [2.4, 0.12, 0.09], [PI, 0.38, 0.11], [2.9, 0.7, 0.08],
+			[-2.75, 0.05, 0.1]]:
+		var a: float = pp[0]
+		var y: float = pp[1]
+		var q := _no_corpo(a, y, -0.005)
+		_adesivo(q, Vector3(sin(a), 0.35, cos(a)), Vector2(float(pp[2]), float(pp[2]) * 0.9), mancha)
 	match v:
 		0, 4:
+			# cristinha de bolinhas pontudas descendo pelas costas
 			for k in 4:
-				_mb_add(_cone(0.12 - k * 0.015, 0.24 - k * 0.03, 6), _xf(Vector3(0, 0.78 - k * 0.24, -0.4 - k * 0.03), Vector3(-1.05, 0, 0)), enfeite)
+				var y: float = 0.82 - k * 0.24
+				var q := _no_corpo(PI, y, -0.04)
+				_mb_add(_gota(0.13 - k * 0.012, 0.28 - k * 0.03, 12, 0.3), Transform(_base_y(Vector3(0, 0.45, -1)), q), enfeite)
 		2:
+			# plaquinhas de estegossauro (folhas redondas)
 			for k in 3:
-				var y = 0.72 - k * 0.27
-				_mb_add(_chapa([Vector2(0, 0), Vector2(0.19, 0.18), Vector2(0.12, 0.38), Vector2(0, 0.46), Vector2(-0.12, 0.38), Vector2(-0.19, 0.18)], 0.07),
-					_xf(Vector3(0, y, -0.4 - k * 0.05), Vector3(-0.6, PI * 0.5, 0)), enfeite if k % 2 == 0 else Color("#FFD23F"))
+				var y: float = 0.76 - k * 0.28
+				var q := _no_corpo(PI, y, -0.03)
+				_mb_add(_ovo(Vector3.ZERO, Vector3(0.05, 0.22, 0.17), 5, 12), Transform(_base_y(Vector3(0, 0.6, -1)), q + Vector3(0, 0, -0.1)),
+					enfeite if k % 2 == 0 else Color("#FFD23F"))
 		3:
 			for k in 7:
-				var a = -1.8 + k * 0.6
-				var y = 0.55 + 0.08 * (k % 2)
-				var r := _raio_perfil(PERFIL_CORPO, y)
-				var dir := Vector3(sin(a), 0.55, cos(a) * 0.6).normalized()
-				_mb_add(_cone(0.09, 0.34, 5), Transform(_base_y(dir), Vector3(sin(a) * r * 0.9, y, cos(a) * r * 0.9)), enfeite)
+				var a: float = PI - 1.4 + k * 0.47
+				var y: float = 0.58 + 0.08 * (k % 2)
+				var q := _no_corpo(a, y, -0.03)
+				_mb_add(_gota(0.09, 0.3, 10, 0.16), Transform(_base_y(Vector3(sin(a), 0.6, cos(a))), q), enfeite)
 	m["corpo"] = _mb_fim()
-	# ---------- cabeca: cranio, focinho, narinas, bochechas, sorriso ----------
+	# ---------- cabeca: cranio, bochechas fofas, focinho, narinas, sorriso ----------
 	_mb_ini()
-	_mb_add(_ovo(CRANIO, CRANIO_R, 7, 16), Transform(), corpo)
-	_mb_add(_ovo(FOCINHO, FOCINHO_R, 5, 14), Transform(), corpo.lightened(0.1))
+	_mb_add(_ovo(CRANIO, CRANIO_R, _q(14), _q(26)), Transform(), corpo)
+	for sx in [-1.0, 1.0]:
+		_mb_add(_ovo(Vector3(sx * BOCHECHA.x, BOCHECHA.y, BOCHECHA.z), BOCHECHA_R, _q(8), _q(16)), Transform(), corpo)
+	_mb_add(_ovo(FOCINHO, FOCINHO_R, _q(9), _q(20)), Transform(), focinho)
 	# boca por dentro (aparece quando o queixo abre)
-	_mb_add(_ovo(Vector3(0, 0.07, 0.29), Vector3(0.27, 0.09, 0.2), 3, 10), Transform(), Color("#5A1426"))
-	for s in [-1.0, 1.0]:
+	_mb_add(_ovo(Vector3(0, 0.07, 0.29), Vector3(0.25, 0.09, 0.2), 4, 12), Transform(), Color("#5A1426"))
+	for sx in [-1.0, 1.0]:
 		# narina
-		var pn := _na_frente(FOCINHO, FOCINHO_R, s * 0.085, 0.32)
-		_mb_add(_ovo(Vector3.ZERO, Vector3(0.034, 0.012, 0.024), 2, 8), Transform(_base_y(_normal_ovo(FOCINHO, FOCINHO_R, pn)), pn), escuro)
-		# bochecha rosada
-		var pb := _na_frente(CRANIO, CRANIO_R, s * 0.33, 0.33)
-		_mb_add(_ovo(Vector3.ZERO, Vector3(0.085, 0.014, 0.06), 3, 10), Transform(_base_y(_normal_ovo(CRANIO, CRANIO_R, pb)), pb), bochecha)
+		var pn := _na_frente(FOCINHO, FOCINHO_R, sx * 0.085, 0.31)
+		_mb_add(_ovo(Vector3.ZERO, Vector3(0.032, 0.014, 0.022), 3, 10), Transform(_base_y(_normal_ovo(FOCINHO, FOCINHO_R, pn)), pn), escuro)
+		# bochecha rosada (na bochecha fofa)
+		var bc := Vector3(sx * BOCHECHA.x, BOCHECHA.y, BOCHECHA.z)
+		var pb := _na_frente(bc, BOCHECHA_R, sx * 0.33, 0.27)
+		_adesivo(pb, _normal_ovo(bc, BOCHECHA_R, pb), Vector2(0.085, 0.065), rosa)
 	# pintinhas no alto e atras da cabeca (aparecem de cima)
-	for q in [Vector2(-0.24, -0.12), Vector2(0.27, -0.2), Vector2(0.1, -0.34), Vector2(-0.12, -0.36), Vector2(0.33, 0.02)]:
+	for q in [Vector2(-0.26, -0.14), Vector2(0.28, -0.22), Vector2(0.08, -0.36), Vector2(-0.14, -0.4)]:
 		var pt := _no_topo(q.x, q.y)
-		_mb_add(_ovo(Vector3.ZERO, Vector3(0.055, 0.014, 0.05), 3, 8), Transform(_base_y(_normal_ovo(CRANIO, CRANIO_R, pt)), pt), mancha)
-	# sorriso (fica no focinho, por cima do queixo)
+		_adesivo(pt, _normal_ovo(CRANIO, CRANIO_R, pt), Vector2(0.06, 0.055), mancha)
+	# sorriso pequenininho em U
 	var sorri := []
-	for i in 9:
-		var u: float = (i - 4) / 4.0
-		sorri.append(_na_frente(FOCINHO, FOCINHO_R, u * 0.2, 0.1 + 0.045 * u * u, 0.004))
-	_tira(sorri, 0.017, escuro)
-	# dentinhos (o espinhudo tem mais e mais pontudos)
-	var dentes := [-0.055, 0.055]
-	if v == 3:
-		dentes = [-0.14, -0.05, 0.05, 0.14]
-	for x in dentes:
-		var pd := _na_frente(FOCINHO, FOCINHO_R, float(x), 0.1 + 0.045 * pow(float(x) / 0.2, 2), -0.012)
-		if v == 3:
-			_mb_add(_cone(0.03, 0.08, 4), _xf(pd + Vector3(0, 0.005, 0), Vector3(PI, 0, 0)), Color(1, 1, 1))
-		else:
-			_mb_add(_bloco(Vector3(0.06, 0.07, 0.03), 0.35), _xf(pd + Vector3(0, -0.03, 0), Vector3(-0.2, 0, 0)), Color(1, 1, 1))
+	for i in 7:
+		var u: float = (i - 3) / 3.0
+		sorri.append(_na_frente(FOCINHO, FOCINHO_R, u * 0.12, 0.12 + 0.035 * u * u, 0.006))
+	_tira(sorri, 0.015, escuro)
 	match v:
 		0, 4:
-			# cristinha arredondada no alto da cabeca
+			# cristinha de tres bolinhas pontudas no alto da cabeca
 			for k in 3:
-				var pc := _no_topo(0.0, 0.14 - k * 0.24)
+				var pc := _no_topo(0.0, 0.16 - k * 0.24)
 				var h: float = [0.2, 0.26, 0.2][k]
-				_mb_add(_cone(0.1, h, 6), Transform(_base_y(_normal_ovo(CRANIO, CRANIO_R, pc) + Vector3(0, 0.6, 0)), pc - Vector3(0, 0.03, 0)), enfeite)
+				_mb_add(_gota(0.1, h, 12, 0.3), Transform(_base_y(_normal_ovo(CRANIO, CRANIO_R, pc) + Vector3(0, 0.6, 0)), pc - Vector3(0, 0.03, 0)),
+					enfeite)
 		1:
-			# babado (gola) com bolinhas na beira, chifrinhos na testa e no nariz
-			var c := Vector3(0, 0.56, -0.38)
-			var b := Basis(Vector3(-0.5, 0, 0))
-			var pol := []
-			for k in 14:
-				var a = TAU * k / 14.0
-				pol.append(Vector2(sin(a) * 0.84, cos(a) * 0.84))
-			_mb_add(_chapa(pol, 0.08), Transform(b, c), enfeite)
-			var pol2 := []
-			for k in 14:
-				var a = TAU * k / 14.0
-				pol2.append(Vector2(sin(a) * 0.62, cos(a) * 0.62))
-			_mb_add(_chapa(pol2, 0.1), Transform(b, c + b.xform(Vector3(0, 0, 0.01))), enfeite.darkened(0.12))
+			# gola redonda com bolinhas na beira e tres chifrinhos fofos
+			var c := Vector3(0, 0.58, -0.4)
+			var rot := Vector3(-0.5, 0, 0)
+			var b := Basis(rot)
+			_mb_add(_ovo(c, Vector3(0.86, 0.86, 0.07), 3, _q(28), rot), Transform(), enfeite)
+			_mb_add(_ovo(c + b.xform(Vector3(0, 0, 0.03)), Vector3(0.64, 0.64, 0.06), 3, _q(24), rot), Transform(), enfeite.darkened(0.1))
 			for k in 12:
-				var a = TAU * (k + 0.5) / 12.0
+				var a: float = TAU * (k + 0.5) / 12.0
 				var d := Vector3(sin(a), cos(a), 0)
 				if d.y < -0.3:
 					continue
-				_mb_add(_ovo(c + b.xform(d * 0.86), Vector3(0.09, 0.09, 0.07), 3, 8), Transform(), mancha)
-			for s in [-1.0, 1.0]:
-				var ph := _no_topo(s * 0.2, 0.2)
-				_mb_add(_cone(0.075, 0.34, 8), _xf(ph - Vector3(0, 0.04, 0), Vector3(0.75, 0, -s * 0.25)), C_CREME)
+				_mb_add(_ovo(c + b.xform(d * 0.86), Vector3(0.095, 0.095, 0.08), 4, 10), Transform(), mancha)
+			for sx in [-1.0, 1.0]:
+				var ph := _no_topo(sx * 0.2, 0.2)
+				_mb_add(_gota(0.08, 0.3, 12, 0.3), Transform(Basis(Vector3(0.75, 0, -sx * 0.25)), ph - Vector3(0, 0.05, 0)), C_CREME)
 			var pn2 := _na_frente(FOCINHO, FOCINHO_R, 0.0, 0.33)
-			_mb_add(_cone(0.06, 0.18, 8), _xf(pn2 + Vector3(0, -0.02, -0.04), Vector3(0.45, 0, 0)), C_CREME)
+			_mb_add(_gota(0.065, 0.17, 10, 0.3), Transform(Basis(Vector3(0.45, 0, 0)), pn2 + Vector3(0, -0.02, -0.04)), C_CREME)
 		2:
 			for k in 3:
-				var pp := _no_topo(0.0, 0.08 - k * 0.26)
-				_mb_add(_chapa([Vector2(0, 0), Vector2(0.15, 0.15), Vector2(0.1, 0.32), Vector2(0, 0.38), Vector2(-0.1, 0.32), Vector2(-0.15, 0.15)], 0.06),
-					_xf(pp - Vector3(0, 0.05, 0), Vector3(-0.3 - k * 0.25, PI * 0.5, 0)), enfeite if k % 2 == 0 else Color("#FFD23F"))
+				var pp := _no_topo(0.0, 0.1 - k * 0.26)
+				_mb_add(_ovo(Vector3.ZERO, Vector3(0.045, 0.18, 0.14), 5, 12), Transform(Basis(Vector3(-0.3 - k * 0.25, 0, 0)), pp + Vector3(0, 0.08, 0)),
+					enfeite if k % 2 == 0 else Color("#FFD23F"))
 		3:
-			for k in 9:
-				var a = -1.35 + k * 0.3375
-				var dir := Vector3(sin(a), cos(a) * 0.95, -0.45).normalized()
-				_mb_add(_cone(0.085, 0.32, 5), Transform(_base_y(dir), CRANIO + Vector3(0, -0.02, -0.06) + dir * 0.42), enfeite)
+			# espinhos fofos em volta da cabeca (de borracha!)
+			for k in 7:
+				var a: float = -1.25 + k * 0.4167
+				var dir := Vector3(sin(a), cos(a) * 0.95, -0.42).normalized()
+				_mb_add(_gota(0.085, 0.3, 10, 0.16), Transform(_base_y(dir), CRANIO + Vector3(0, -0.02, -0.06) + dir * 0.44), enfeite)
 	m["cabeca"] = _mb_fim()
-	# ---------- queixo (abre e fecha; claro como a barriga) ----------
+	# ---------- queixo (abre e fecha; da cor do focinho) ----------
 	_mb_ini()
-	_mb_add(_ovo(Vector3(0, -0.05, 0.3), Vector3(0.32, 0.11, 0.25), 4, 12), Transform(), barriga)
+	_mb_add(_ovo(Vector3(0, -0.03, 0.29), Vector3(0.28, 0.1, 0.23), _q(6), _q(16)), Transform(), focinho)
 	# chao da boca e a linguinha (aparecem quando abre)
-	_mb_add(_ovo(Vector3(0, 0.0, 0.28), Vector3(0.27, 0.065, 0.21), 3, 12), Transform(), Color("#6A1A2E"))
-	_mb_add(_ovo(Vector3(0, 0.04, 0.3), Vector3(0.14, 0.035, 0.13), 3, 10), Transform(), Color("#FF7A94"))
+	_mb_add(_ovo(Vector3(0, 0.01, 0.28), Vector3(0.24, 0.06, 0.2), 4, 14), Transform(), Color("#6A1A2E"))
+	_mb_add(_ovo(Vector3(0, 0.045, 0.3), Vector3(0.13, 0.035, 0.13), 4, 12), Transform(), Color("#FF7A94"))
 	m["queixo"] = _mb_fim()
 	# ---------- sobrancelha: arquinho ----------
 	_mb_ini()
-	_tira([Vector3(-0.08, -0.014, 0), Vector3(-0.035, 0.01, 0.004), Vector3(0.035, 0.01, 0.004), Vector3(0.08, -0.014, 0)], 0.018,
-		corpo.darkened(0.55), 6)
+	_tira([Vector3(-0.08, -0.016, 0), Vector3(-0.035, 0.01, 0.004), Vector3(0.035, 0.01, 0.004), Vector3(0.08, -0.016, 0)], 0.019,
+		corpo.darkened(0.5), 6)
 	m["sobr"] = _mb_fim()
-	# ---------- bracinhos curtos com maozinha redonda ----------
-	for s in [-1, 1]:
+	# ---------- bracinhos gordinhos com maozinha redonda (sem garra) ----------
+	for sx in [-1, 1]:
 		_mb_ini()
-		var mao := Vector3(s * 0.16, -0.44, 0.5)
-		_mb_add(_seg(Vector3.ZERO, mao, 0.12, 0.1, 9), Transform(), corpo)
-		_mb_add(_ovo(Vector3.ZERO, Vector3(0.12, 0.12, 0.12), 3, 9), Transform(), corpo)
-		_mb_add(_ovo(mao + Vector3(0, -0.02, 0.03), Vector3(0.12, 0.1, 0.12), 4, 10), Transform(), corpo.lightened(0.08))
-		for k in 3:
-			var gx = (k - 1) * 0.065
-			_mb_add(_cone(0.028, 0.075, 5), _xf(mao + Vector3(gx, -0.06, 0.12), Vector3(PI * 0.5 + 0.5, 0, 0)), C_CREME)
-		m["braco%d" % s] = _mb_fim()
+		var mao := Vector3(-sx * 0.16, -0.2, 0.34)
+		_mb_add(_capsula(Vector3.ZERO, mao, 0.15, 0.13, _q(12), 2), Transform(), corpo)
+		_mb_add(_ovo(mao + Vector3(0, 0.0, 0.03), Vector3(0.14, 0.13, 0.13), _q(6), _q(12)), Transform(), focinho)
+		_mb_add(_ovo(mao + Vector3(sx * 0.06, 0.07, 0.07), Vector3(0.055, 0.05, 0.055), 3, 8), Transform(), focinho)
+		m["braco%d" % sx] = _mb_fim()
+	_suave = false
 	return m
 
 
 ## monta as pecas de um dino (as malhas trocam conforme o visual)
 func _montar_rig(pai: Node) -> Dictionary:
 	var mat: ShaderMaterial = mat_toon.duplicate()
+	mat.set_shader_param("suave", 1.0)
 	var liso: ShaderMaterial = mat_liso.duplicate()
 	var r := {"mat": mat, "liso": liso, "visual": -1}
 	var raiz := Spatial.new()
@@ -2917,12 +3187,12 @@ func _montar_rig(pai: Node) -> Dictionary:
 		sb.translation = Vector3(s * SOBR_POS.x, SOBR_POS.y, SOBR_POS.z)
 		sb.rotation.x = -0.9
 		cab.add_child(sb)
-		r.sobr.append({"no": sb, "mi": _mi(sb, null, mat), "lado": s})
+		r.sobr.append({"no": sb, "mi": _mi(sb, null, liso), "lado": s})
 	r["olhos_x"] = _mi(cab, pecas.olhos_x, mat)
 	r["bracos"] = []
 	for s in [-1, 1]:
 		var piv := Spatial.new()
-		piv.translation = Vector3(s * 0.42, 0.6, 0.18)
+		piv.translation = Vector3(s * 0.5, 0.52, 0.28)
 		sobe.add_child(piv)
 		r.bracos.append({"no": piv, "mi": _mi(piv, null, mat), "lado": s})
 	r["galo"] = _mi(cab, pecas.galo, mat, _no_topo(0.1, 0.06) - Vector3(0, 0.04, 0))
@@ -2934,9 +3204,9 @@ func _montar_rig(pai: Node) -> Dictionary:
 		var e := _sem_sombra(_mi(est, pecas.estrela, mat_brilho, Vector3(sin(a) * 0.45, 0, cos(a) * 0.45)))
 		e.rotation.y = a
 	r["estrelas"] = est
-	r["capacete"] = _mi(cab, pecas.capacete, mat, Vector3(0, 0.72, -0.06))
-	r.capacete.rotation.x = -0.22
-	r["coroa"] = _mi(cab, pecas.coroa, mat, Vector3(0, 0.7, -0.02))
+	r["capacete"] = _mi(cab, pecas.capacete, mat, Vector3(0, 0.66, -0.04))
+	r.capacete.rotation.x = -0.3
+	r["coroa"] = _mi(cab, pecas.coroa, mat, Vector3(0, 0.79, -0.02))
 	var al := Spatial.new()
 	sobe.add_child(al)
 	al.translation = Vector3(0.0, 2.72, 0.1)
@@ -3002,7 +3272,7 @@ func _pose_dino(b: Dictionary, sem: float) -> Dictionary:
 		"desce":
 			p.olho.y = min(p.olho.y, 0.4)
 	if int(b.tipo) == ESPINHO:
-		p.sobr = 0.45
+		p.sobr = 0.28
 	if float(b.susto) > 0.0:
 		p.olho = Vector2(1.28, 1.28)
 		p.pupila = 0.6
@@ -3115,7 +3385,7 @@ func _topo_cabeca(i: int) -> Vector3:
 	var r: Dictionary = buracos[i].rig
 	var b: Dictionary = buracos[i].b
 	_aplicar_pose(r, _pose_dino(b, float(b.get("semente", 0.0))))
-	var y := 1.14 if bool(b.capacete) else TOPO_CAB
+	var y := 1.2 if bool(b.capacete) else TOPO_CAB
 	return r.cabeca.global_transform.xform(Vector3(0, y, 0.06))
 
 
@@ -3288,11 +3558,12 @@ func _criar_retrato(tipo: int, visual: int, tam: int) -> Dictionary:
 	vp.usage = Viewport.USAGE_3D
 	vp.shadow_atlas_size = 0
 	vp.gui_disable_input = true
+	vp.fxaa = true
 	add_child(vp)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#BFE8FF")
-	env.ambient_light_color = Color("#E4EEFF")
+	env.background_color = Color("#9EE0FF")
+	env.ambient_light_color = Color("#FFFFFF")
 	env.ambient_light_energy = 0.55
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -3306,11 +3577,10 @@ func _criar_retrato(tipo: int, visual: int, tam: int) -> Dictionary:
 	if malha_mini.empty():
 		_mb_ini()
 		_mb_add(_torno([Vector2(raio_toca, ALT_BEIRA), Vector2(raio_toca + 0.2, ALT_BEIRA), Vector2(raio_toca * 1.5, 0.18),
-			Vector2(raio_toca * 2.05, 0.0), Vector2(4.5, -0.05), Vector2(4.5, -0.3)], 12, 0.0), Transform(), Color("#B4733E"), 0.06,
-			RandomNumberGenerator.new())
+			Vector2(raio_toca * 2.05, 0.0), Vector2(4.5, -0.05), Vector2(4.5, -0.3)], 24, 0.0), Transform(), Color("#F59E4E"))
 		malha_mini["chao"] = _mb_fim()
 		_mb_ini()
-		_mb_add(_torno([Vector2(raio_toca, ALT_BEIRA), Vector2(raio_toca * 0.9, -2.9), Vector2(0, -2.9)], 12, 0.0), Transform(), Color("#1C0E05"))
+		_mb_add(_torno([Vector2(raio_toca, ALT_BEIRA), Vector2(raio_toca * 0.9, -2.9), Vector2(0, -2.9)], 24, 0.0), Transform(), Color("#2A1206"))
 		malha_mini["buraco"] = _mb_fim()
 	_mi(raiz, malha_mini.chao, mat_cena)
 	_mi(raiz, malha_mini.buraco, mat_escuro)
@@ -3351,32 +3621,42 @@ func _animar_retratos(delta: float) -> void:
 
 ## martelo de brinquedo: a ponta do cabo (pivo) gira; ang = 0 bate em alvo
 func _desenhar_martelo(ci: CanvasItem, alvo: Vector2, ang: float, u: float, a: float) -> void:
+	# martelo das cavernas: pedra redonda amarrada num cabo de osso
 	var L := 1.9 * u
-	var hr := 0.36 * u           # raio da cabeca
-	var hl := 0.64 * u           # meia altura da cabeca
-	var pivo := alvo + Vector2(L, -hl)
+	var rx := 0.42 * u           # pedra: meia largura
+	var ry := 0.62 * u           # pedra: meia altura
+	var pivo := alvo + Vector2(L, -ry)
 	ci.draw_set_transform(pivo, ang, Vector2(1, 1))
 	var tinta := _ca(C_TINTA, a)
-	# cabo
-	var cabo := Rect2(Vector2(-L, -0.1 * u), Vector2(L + 0.15 * u, 0.2 * u))
-	ci.draw_rect(cabo.grow(4.0), tinta)
-	ci.draw_rect(cabo, _ca(Color("#C68A4E"), a))
-	ci.draw_rect(Rect2(Vector2(-L, -0.02 * u), Vector2(L, 0.05 * u)), _ca(Color("#A66B35"), a))
-	ci.draw_rect(Rect2(Vector2(-0.35 * u, -0.12 * u), Vector2(0.5 * u, 0.24 * u)), _ca(Color("#E0464A"), a))
-	_circ(ci, Vector2(0.2 * u, 0), 0.15 * u + 4.0, tinta)
-	_circ(ci, Vector2(0.2 * u, 0), 0.15 * u, _ca(Color("#E0464A"), a))
-	# cabeca (um cilindro em pe)
-	var cab := Rect2(Vector2(-L - hr, -hl), Vector2(hr * 2.0, hl * 2.0))
-	_elipse(ci, Vector2(-L, -hl), hr + 4.0, hr * 0.32 + 4.0, tinta)
-	_elipse(ci, Vector2(-L, hl), hr + 4.0, hr * 0.32 + 4.0, tinta)
-	ci.draw_rect(cab.grow_individual(4.0, 0, 4.0, 0), tinta)
-	ci.draw_rect(cab, _ca(Color("#F0483E"), a))
-	ci.draw_rect(Rect2(Vector2(-L - hr, -hl), Vector2(hr * 0.5, hl * 2.0)), _ca(Color("#FF7A6E"), a))
-	ci.draw_rect(Rect2(Vector2(-L + hr * 0.45, -hl), Vector2(hr * 0.55, hl * 2.0)), _ca(Color("#C9302C"), a))
+	var osso := _ca(Color("#FFF1D2"), a)
+	var couro := _ca(Color("#D9642A"), a)
+	# cabo de osso (com os dois carocinhos na ponta)
+	var cabo := Rect2(Vector2(-L, -0.09 * u), Vector2(L + 0.12 * u, 0.18 * u))
 	for sy in [-1.0, 1.0]:
-		ci.draw_rect(Rect2(Vector2(-L - hr, sy * hl * 0.62 - 0.06 * u), Vector2(hr * 2.0, 0.12 * u)), _ca(C_AMARELO, a))
-	_elipse(ci, Vector2(-L, -hl), hr, hr * 0.32, _ca(Color("#FF8F85"), a))
-	_elipse(ci, Vector2(-L, hl), hr, hr * 0.32, _ca(Color("#B32A26"), a))
+		_circ(ci, Vector2(0.14 * u, sy * 0.09 * u), 0.12 * u + 4.0, tinta)
+	ci.draw_rect(cabo.grow(4.0), tinta)
+	ci.draw_rect(cabo, osso)
+	for sy in [-1.0, 1.0]:
+		_circ(ci, Vector2(0.14 * u, sy * 0.09 * u), 0.12 * u, osso)
+	ci.draw_rect(Rect2(Vector2(-L, 0.02 * u), Vector2(L, 0.05 * u)), _ca(Color("#EAD3A8"), a))
+	# pegada de couro
+	ci.draw_rect(Rect2(Vector2(-0.5 * u, -0.12 * u), Vector2(0.36 * u, 0.24 * u)), couro)
+	for k in 3:
+		ci.draw_rect(Rect2(Vector2(-0.48 * u + k * 0.12 * u, -0.12 * u), Vector2(0.03 * u, 0.24 * u)), _ca(Color("#B84E1E"), a))
+	# a pedra
+	_elipse(ci, Vector2(-L, 0), rx + 4.0, ry + 4.0, tinta)
+	_elipse(ci, Vector2(-L, 0), rx, ry, _ca(Color("#9EA6C8"), a))
+	_elipse(ci, Vector2(-L + rx * 0.22, ry * 0.08), rx * 0.72, ry * 0.86, _ca(Color("#8790B6"), a))
+	_elipse(ci, Vector2(-L - rx * 0.12, -ry * 0.05), rx * 0.66, ry * 0.8, _ca(Color("#A9B1D2"), a))
+	_elipse(ci, Vector2(-L - rx * 0.4, -ry * 0.45), rx * 0.2, ry * 0.14, _ca(Color("#DCE1F4"), a))
+	# tiras de couro amarrando
+	for sy in [-1.0, 1.0]:
+		var y: float = sy * ry * 0.28
+		var w: float = rx * sqrt(1.0 - pow(y / ry, 2)) + 2.0
+		ci.draw_rect(Rect2(Vector2(-L - w, y - 0.07 * u - 3.0), Vector2(w * 2.0, 0.14 * u + 6.0)), tinta)
+		ci.draw_rect(Rect2(Vector2(-L - w + 3.0, y - 0.07 * u), Vector2(w * 2.0 - 6.0, 0.14 * u)), couro)
+	_circ(ci, Vector2(-L + rx * 0.9, 0), 0.11 * u + 4.0, tinta)
+	_circ(ci, Vector2(-L + rx * 0.9, 0), 0.11 * u, _ca(Color("#B84E1E"), a))
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2(1, 1))
 
 
@@ -3418,6 +3698,8 @@ func _d_efeitos(ci: Node2D) -> void:
 			var a := 1.0 if k < 0.6 else 1.0 - (k - 0.6) / 0.4
 			ci.draw_set_transform(f.pos, f.rot, Vector2(s, s))
 			var r: float = f.u * 0.78
+			_poly(ci, _pts_estrela(Vector2(0, 14), r + 8.0, r * 0.62 + 8.0, 11, f.rot), _ca(C_TINTA, a))
+			_poly(ci, _pts_estrela(Vector2(0, 8), r, r * 0.62, 11, f.rot), _ca(Color(f.cor.r * 0.6, f.cor.g * 0.6, f.cor.b * 0.6), a))
 			_poly(ci, _pts_estrela(Vector2.ZERO, r + 8.0, r * 0.62 + 8.0, 11, f.rot), _ca(C_TINTA, a))
 			_poly(ci, _pts_estrela(Vector2.ZERO, r, r * 0.62, 11, f.rot), _ca(f.cor, a))
 			_poly(ci, _pts_estrela(Vector2.ZERO, r * 0.62, r * 0.42, 11, f.rot + 0.2), _ca(C_BRANCO, a * 0.85))
@@ -3581,8 +3863,11 @@ func _logo(ci: CanvasItem, c: Vector2, tam: int) -> void:
 		var ch: String = s[k]
 		var dy := sin(t * 4.0 + k * 0.55) * tam * 0.07
 		var pos := Vector2(x + ls[k] * 0.5, c.y + dy)
-		_txt(ci, "titulo", tam, pos + Vector2(0, tam * 0.1), ch, Color(0, 0, 0, 0.3), 0, 10)
-		_txt(ci, "titulo", tam, pos, ch, CORES_LETRAS[k % CORES_LETRAS.size()], 0, 10)
+		var cl: Color = CORES_LETRAS[k % CORES_LETRAS.size()]
+		_txt(ci, "titulo", tam, pos + Vector2(tam * 0.02, tam * 0.16), ch, Color(0, 0, 0, 0.25), 0, 10)
+		for q in range(6, 0, -1):
+			_txt(ci, "titulo", tam, pos + Vector2(0, q * tam * 0.018), ch, Color(cl.r * 0.55, cl.g * 0.55, cl.b * 0.6), 0, 10)
+		_txt(ci, "titulo", tam, pos, ch, cl, 0, 10)
 		x += ls[k] - tam * 0.06
 	# marteladinha no "O" do fim
 	var bate := fmod(t, 1.6)
@@ -3639,8 +3924,8 @@ func _cartao_como_jogar(ci: CanvasItem, r: Rect2, a: float) -> void:
 	_txt(ci, "titulo", 48, Vector2(r.position.x + r.size.x * 0.5, r.position.y + 62), "COMO JOGAR", _ca(C_TINTA, a))
 	_txt(ci, "texto", 28, Vector2(r.position.x + r.size.x * 0.5, r.position.y + 112),
 		"O dino subiu? Bata no botão da toca dele!", _ca(Color("#6B5446"), a))
-	var itens := [[NORMAL, "DINO", "+100", C_VERDE], [OURO, "DINO DE OURO", "+300", C_LARANJA],
-		[CAPACETE, "CAPACETE", "2 MARTELADAS", C_AZUL], [ESPINHO, "ESPINHUDO", "NÃO BATA!", C_VERMELHO]]
+	var itens := [[NORMAL, "FILHOTE", "+100", C_VERDE], [OURO, "DINO DE OURO", "+300", C_LARANJA],
+		[CAPACETE, "CASCA DE OVO", "2 MARTELADAS", C_AZUL], [ESPINHO, "ESPINHOSSAURO", "NÃO BATA!", C_VERMELHO]]
 	for k in 4:
 		var cx = r.position.x + r.size.x * (k + 0.5) / 4.0
 		# janelinha com o dino 3D (quinas cortadas)
@@ -3653,7 +3938,7 @@ func _cartao_como_jogar(ci: CanvasItem, r: Rect2, a: float) -> void:
 			for q in pts:
 				uvs.append((q - rj.position) / rj.size)
 			ci.draw_polygon(pts, PoolColorArray([Color(1, 1, 1, a)]), uvs, retratos[k].vp.get_texture())
-		_txt(ci, "titulo", 30, Vector2(cx, r.position.y + 452), itens[k][1], _ca(C_TINTA, a))
+		_txt(ci, "titulo", _cabe("titulo", 30, itens[k][1], 290), Vector2(cx, r.position.y + 452), itens[k][1], _ca(C_TINTA, a))
 		var lw := _larg("titulo", 26, itens[k][2]) + 40
 		var rp := Rect2(cx - lw * 0.5, r.position.y + 482, lw, 46)
 		_painel(ci, rp, _ca(itens[k][3], a), _ca(C_TINTA, a), 4, 23, 0.0)

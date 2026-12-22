@@ -2,7 +2,7 @@
 
 Jogo de martelar para **1 criança por vez**, na TV, com **botões arcade**. Os dinossaurinhos saem das tocas e a criança bate no botão da toca certa antes que eles se escondam. Roda na **TV Box Android** (APK) e no **PC com Windows** (`.exe`).
 
-**Versão 2.1 — tudo em 3D, visto do alto, com dinos filhotes.** A máquina tem **5 tocas: 3 atrás e 2 na frente**, num terreiro de terra no meio da selva (palmeiras, araucárias, samambaias, moitas, pedras, ninhos com ovos, lagoa com taboas, brontossauro passeando com o filhote e pterodátilos voando). Os dinos são **filhotes**: cabeça grande e redonda (16 lados, bem definida), **olhos enormes com dois brilhos**, sobrancelhas em arquinho, **bochechas rosadas**, narinas, **sorriso com dois dentinhos**, barriga oval clara, bracinhos curtos de mão redonda e pintinhas no alto da cabeça. São bonecos 3D **facetados** (cada face com a sua luz e contorno de desenho animado) e se mexem inteiros: cabeça, queixo (a boca abre e mostra a linguinha), olhos que piscam, sobrancelhas, língua e braços. Cada um tem o seu enfeite: o **rex** verde tem uma cristinha, o **tricerátops** laranja tem a gola com bolinhas e três chifrinhos, o **estegossauro** azul tem plaquinhas, o **espinhudo** roxo tem espinhos, sobrancelha brava e dentes pontudos, e o **dourado** usa coroa. O **martelo é 3D**: desce na cabeça do dino e, na hora em que encosta, o dino **achata e volta como mola**, pisca branco, ganha **galo**, **olhos em X**, **estrelinhas** rodando, a terra solta **poeira**, sai uma **onda** no chão e a tela treme. No dino de capacete, o **capacete sai voando**; no espinhudo, o martelo **quica** e ele fica vermelho.
+**Versão 2.2 — tudo em 3D, tudo de dinossauro, em cores vivas e sem pixel quebrado.** A máquina tem **5 tocas: 3 atrás e 2 na frente**, num terreiro de terra no meio da selva pré-histórica (palmeiras, araucárias, samambaias, moitas com frutinhas, flores, pedras, ninhos com ovos, ossos, pegadas de dino, lagoa com taboas, brontossauro passeando com o filhote e pterodátilos voando). Os dinos são **filhotes gordinhos**: corpo de pera com barrigão claro, **cabeção redondo com bochechas fofas e rosadas**, **olhos enormes com dois brilhos**, sobrancelhas em arquinho, sorrisinho e **bracinhos com a mão na barriga**. São bonecos 3D **lisos, sem facetas** (com brilho de brinquedo de vinil e contorno de desenho animado) e **nada de monstro**: sem dente pontudo, sem garra, até os espinhos são de borracha. Eles se mexem inteiros: cabeça, queixo (a boca abre e mostra a linguinha), olhos que piscam, sobrancelhas, língua e braços. Cada um tem o seu enfeite: o **rex** verde tem uma cristinha, o **tricerátops** laranja tem a gola com bolinhas e três chifrinhos, o **estegossauro** azul tem plaquinhas redondas, o **espinhossauro** roxo tem espinhos fofos e o **dourado** usa coroa. O **martelo das cavernas** (pedra redonda amarrada com couro num cabo de osso) é 3D: desce na cabeça do dino e, na hora em que encosta, o dino **achata e volta como mola**, pisca branco, ganha **galo**, **olhos em X**, **estrelinhas** rodando, a terra solta **poeira**, sai uma **onda** no chão e a tela treme. No filhote que ainda está com a **casca de ovo** na cabeça, a **casca sai voando**; no espinhossauro, o martelo **quica** e ele fica vermelho.
 
 ```
         (1)   (2)   (3)        <- atrás
@@ -30,12 +30,12 @@ Cada **botão arcade** fica no lugar da sua toca na tela (3 atrás, 2 na frente)
 
 | Quem sai da toca | O que fazer |
 |------------------|-------------|
-| **DINO** (rex, tricerátopo ou estegossauro) | bata! **+100**, e quanto mais rápido, mais pontos |
+| **FILHOTE** (rex, tricerátops ou estegossauro) | bata! **+100**, e quanto mais rápido, mais pontos |
 | **DINO DE OURO** | aparece pouco e some rápido: **+300** |
-| **DINO DE CAPACETE** | precisa de **2 marteladas** |
-| **ESPINHUDO** | **NÃO bata**: espeta e tira **100 pontos** |
+| **CASCA DE OVO** (ainda com a casca na cabeça) | precisa de **2 marteladas** |
+| **ESPINHOSSAURO** | **NÃO bata**: espeta e tira **100 pontos** |
 
-- Acertos seguidos fazem **COMBO** (×2, ×3, ×4). Errou ou bateu no espinhudo, o combo zera.
+- Acertos seguidos fazem **COMBO** (×2, ×3, ×4). Errou ou bateu no espinhossauro, o combo zera.
 - **RETA FINAL:** nos últimos 10 s os pontos valem **em dobro**.
 - No fim, os **5 melhores** entram no recorde.
 
@@ -113,13 +113,15 @@ Abre com a **tecla 9 do controle remoto**, **F1** ou **M** (ou o botão de servi
 O jogo usa o **Godot 3.6** com **GLES2**, o renderizador mais leve: roda até em TV Box com GPU antiga (Mali-400/450).
 
 ### Leve na TV Box, caprichado no PC
-Tudo é montado pelo próprio script, sem modelos nem imagens: o chão facetado com as tocas, as plantas e as pedras viram **poucas malhas grandes** (cada uma desenhada de uma vez), as plantas balançam com o vento no próprio cartão de vídeo e os dinos são bonecos com peças que só giram e mudam de tamanho. Numa partida vão **cerca de 32 desenhos 3D por quadro** (mais o placar), com a luz calculada nos vértices na TV Box.
+Tudo é montado pelo próprio script, sem modelos nem imagens: o chão com as tocas, as plantas e as pedras viram **poucas malhas grandes** (cada uma desenhada de uma vez), as plantas balançam com o vento no próprio cartão de vídeo e os dinos são bonecos com peças que só giram e mudam de tamanho. As peças lisas (dinos, brontossauro, ovos, martelo) **guardam cada ponto uma vez só** (malha com índices): um dino tem uns 3 mil pontos e a placa calcula cada um uma vez. Numa partida vão **cerca de 38 desenhos 3D por quadro** (mais o placar), com a luz calculada nos vértices na TV Box.
+
+**Sem pixel quebrado:** todos os níveis usam **antisserrilhado (FXAA)**; as sombras são **manchas redondas e lisas** no chão (nada de sombra serrilhada); o chão tem cor limpa, sem caquinhos, e a divisa terra / grama é lisa; plantas, flores e folhas são **peças inteiras com volume**.
 
 | Qualidade | O que muda |
 |-----------|------------|
-| **TV BOX LEVE** | imagem 3D menor (75 %) e esticada, metade do mato — para a TV Box mais fraca |
-| **TV BOX** | imagem 3D do tamanho da tela, luz simples, sem sombra |
-| **PC** | imagem 3D **50 % maior e reduzida** (bordas lisas, sem serrilhado), **sombras**, **brilho** e mais mato |
+| **TV BOX LEVE** | imagem 3D menor (75 %) e esticada, metade do mato, dinos com menos polígonos — para a TV Box mais fraca |
+| **TV BOX** | imagem 3D do tamanho da tela, luz simples, dinos um pouco mais leves |
+| **PC** | imagem 3D **50 % maior e reduzida** (mais nitidez), luz por pixel, dinos com todos os polígonos e mais mato |
 
 **AUTOMÁTICA** (padrão) usa TV BOX no Android e PC no Windows. Se o jogo não passar de uns 38 quadros por segundo, ela desce um nível sozinha e grava. Trocar a qualidade no menu recarrega o jogo ao sair do menu. Para testar no PC: `--qualidade=leve`, `tvbox` ou `pc`.
 
@@ -150,7 +152,7 @@ Na primeira vez o Windows pode mostrar *"O Windows protegeu o computador"*: **Ma
 
 ## 5. Autoteste
 
-Joga sozinho duas partidas e confere as 5 tocas (3 atrás, 2 na frente), a vitrine, a partida (pontos, acertos, combo, espinhudo, martelada no buraco vazio), os recordes, o modo FICHA, o menu e o APRENDER BOTÕES (moedeiro e botões aprendidos). No fim mostra **TODOS OS TESTES PASSARAM**:
+Joga sozinho duas partidas e confere as 5 tocas (3 atrás, 2 na frente), a vitrine, a partida (pontos, acertos, combo, espinhossauro, martelada no buraco vazio), os recordes, o modo FICHA, o menu e o APRENDER BOTÕES (moedeiro e botões aprendidos). No fim mostra **TODOS OS TESTES PASSARAM**:
 ```bash
 godot --path . --autoteste
 ```
