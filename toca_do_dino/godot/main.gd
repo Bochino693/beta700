@@ -29,9 +29,10 @@ extends Node2D
 ##    sem aprender: controle = botoes 1, 2, 3... na ordem de leitura;
 ##                  teclado  = Q W E / A S D / Z X C, o numerico
 ##                  (7 8 9 / 4 5 6 / 1 2 3) e, com 5 ou 6 buracos, 1 a 6.
-##  ARDUINO: a placa de arduino/toca_do_dino_arduino (Leonardo ou Pro Micro)
-##  vira um teclado USB e manda Q W E A S D Z X C, um por buraco, na ordem de
-##  leitura (com 5 buracos, da esquerda para a direita): funciona sem aprender.
+##  ARDUINO: o programa de arduino/toca_do_dino_arduino le as tocas (botao ou
+##  piezo). No NANO ele aperta os botoes do encoder USB (use APRENDER BOTOES);
+##  no Leonardo / Pro Micro ele vira teclado e manda Q W E A S D Z X C, um por
+##  buraco, na ordem de leitura: funciona sem aprender.
 ##  CONFIGURACAO: tecla 9 do controle remoto, F1 ou M (ou o botao de servico).
 ##  FICHA: tecla F ou a entrada do moedeiro.  Esc: volta para a vitrine.
 ##  F11 ou Alt+Enter: tela cheia / janela (PC).

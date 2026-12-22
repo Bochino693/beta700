@@ -19,7 +19,8 @@ extends Spatial
 ##
 ##  PULO DE VERDADE: a crianca pula no saco em cima de um tapete de contato e
 ##  um Arduino (arduino/corrida_de_saco_arduino) manda um pulo cada vez que ela
-##  sai do chao. No menu, COMO A CRIANCA PULA: PULO DE VERDADE (TAPETE): pular
+##  sai do chao (o Nano aperta um botao do encoder USB; o Leonardo / Pro Micro
+##  vira teclado e manda Espaco). No menu, COMO A CRIANCA PULA: PULO DE VERDADE (TAPETE): pular
 ##  rapido nunca derruba e emendar um pulo no outro e PERFEITO.
 ##
 ##  QUALIDADE DA IMAGEM (menu): AUTOMATICA usa TV BOX no Android e PC no
@@ -36,7 +37,8 @@ extends Spatial
 ##  script. As fontes ficam em res://fontes (se faltarem, usa a padrao).
 ##
 ##  BOTOES: o encoder USB (ou o Arduino Leonardo / Pro Micro) pode aparecer
-##  como TECLADO ou como CONTROLE; os dois funcionam. Na configuracao, APRENDER BOTOES grava o botao de pular
+##  como TECLADO ou como CONTROLE; os dois funcionam. Na configuracao,
+##  APRENDER BOTOES grava o botao de pular
 ##  (um ou dois), esquerda, direita, a entrada do moedeiro e o botao de servico.
 ##    sem aprender: PULAR = qualquer botao do controle (ou Espaco, Enter, seta
 ##                  para cima, W, Z, X); ESQUERDA/DIREITA = setas, A/D, o

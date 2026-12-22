@@ -10,7 +10,7 @@ Corrida de saco em **3D** para **1 criança por vez**, na TV, com **botões arca
 | `godot/ferramentas/teste_auto.gd` | autoteste: corre sozinho e confere tudo (seção 5) |
 | `godot/ferramentas/gerar_icone.gd` | gera o ícone com o próprio boneco 3D do jogo |
 | `godot/ferramentas/medir.gd` | mede o peso do jogo (quadros por segundo, desenhos, vértices) — seção 6 |
-| `arduino/corrida_de_saco_arduino/` | programa do Arduino (Leonardo / Pro Micro) do tapete de pulo — seção 2b |
+| `arduino/corrida_de_saco_arduino/` | programa do Arduino (Nano com encoder USB, ou Leonardo / Pro Micro) do tapete de pulo — seção 2b |
 | `gerar_apk.bat` / `gerar_exe.bat` | geram o APK da TV Box e o `.exe` do PC (Windows) |
 
 ---
@@ -61,9 +61,27 @@ O encoder USB aparece para a TV Box como **teclado** ou como **controle (joystic
 
 ## 2b. Arduino (tapete de pulo)
 
-O Arduino vira um **teclado USB**: a TV Box e o Windows reconhecem sozinhos, sem instalar nada, e o jogo já entende as teclas que ele manda.
+O Arduino lê o tapete de contato e manda um pulo cada vez que a criança **sai do chão**. O programa é `arduino/corrida_de_saco_arduino/corrida_de_saco_arduino.ino` e percebe sozinho qual placa é.
 
-**Placa:** precisa ter USB próprio (chip **ATmega32U4**): **Arduino Leonardo**, **Arduino Micro** ou **Pro Micro 5 V / 16 MHz**. Uno e Nano **não** viram teclado. No Arduino IDE, abra `arduino/corrida_de_saco_arduino/corrida_de_saco_arduino.ino`, escolha a placa **Arduino Leonardo** (serve para o Pro Micro 5 V) e grave.
+### Com Arduino NANO (+ encoder USB)
+O Nano **não consegue virar teclado USB** (o USB dele só serve para gravar). Por isso ele **aperta um botão de um encoder USB de fliperama** (zero delay, o mesmo dos botões arcade): a saída do Nano puxa a entrada do encoder para o GND por um instante, igual a um botão. No jogo **qualquer botão do controle pula**, então funciona sem aprender nada.
+
+No Arduino IDE: **Ferramentas → Placa → Arduino Nano** (se der erro ao gravar, **Processador → ATmega328P (Old Bootloader)**).
+
+| Ligação | Entrada no Nano | Saída do Nano → encoder |
+|---------|-----------------|--------------------------|
+| tapete de contato (ou botão grande) | D2 | D6 → qualquer botão do encoder (PULAR) |
+| tapete ou botão da esquerda (opcional) | D3 | D7 → ESQUERDA do manche no encoder |
+| tapete ou botão da direita (opcional) | D4 | D8 → DIREITA do manche no encoder |
+
+- **GND do Nano no GND do encoder: obrigatório** (senão a saída não "aperta").
+- **Moedeiro e botão de serviço:** direto no encoder, como sempre (não passam pelo Nano).
+- **Energia:** o cabo USB do Nano numa porta USB da TV Box ou num carregador de celular.
+- Esquerda/direita no conector do manche já valem como lados. Ligou em botões comuns do encoder? Use **APRENDER BOTÕES** no menu.
+- Quer isolar tudo? Ponha um optoacoplador (PC817) em cada saída e mude `COM_OPTO` para `1`.
+
+### Com Arduino LEONARDO / PRO MICRO (sem encoder)
+Essas placas têm USB próprio (chip ATmega32U4) e **viram teclado USB**. Placa no IDE: **Arduino Leonardo** (serve para o Pro Micro 5 V).
 
 | Ligação | Pino | Tecla que manda |
 |---------|------|-----------------|
@@ -73,15 +91,16 @@ O Arduino vira um **teclado USB**: a TV Box e o Windows reconhecem sozinhos, sem
 | moedeiro (pulso para o GND) | 5 | F (uma ficha) |
 | botão de serviço | 6 | F1 (abre o menu) |
 
-Cada ligação: um fio no pino e o outro no **GND** (não precisa de resistor). O tapete é um contato **normalmente aberto** que fecha com a criança em cima (tapete de pressão, ou duas chapas finas separadas por espuma furada).
+### O tapete
+Cada sensor: um fio no pino e o outro no **GND** (não precisa de resistor). O tapete é um contato **normalmente aberto** que fecha com a criança em cima (tapete de pressão, ou duas chapas finas separadas por espuma furada).
 
 No começo do programa:
 - `MODO_TAPETE 1` = tapete (manda o pulo quando a criança **sai** do chão) · `0` = botão grande (manda quando aperta);
-- `PULSOS_POR_FICHA` = quantos pulsos do moedeiro valem uma ficha;
 - `FIRME_AR_MS`, `NO_CHAO_MIN_MS`, `ENTRE_PULOS_MS` = filtros contra pulo fantasma (saco balançando, fio comprido);
-- `DEPURAR 1` = abra o **Monitor Serial** (115200) e veja quanto tempo a criança fica no chão e no ar.
+- `APERTO_MS` = quanto tempo o "botão" fica apertado;
+- `DEPURAR 1` = abra o **Monitor Serial** (115200) e veja quanto tempo a criança fica no chão.
 
-O LED da placa acende enquanto a criança está no tapete e pisca a cada pulo mandado. Ao ligar, a placa espera 1,5 s antes de começar (tempo de a TV Box reconhecer o teclado).
+O LED da placa acende enquanto a criança está no tapete e pisca a cada pulo mandado. Ao ligar, a placa espera 1,5 s antes de começar (tempo de a TV Box reconhecer o teclado ou o encoder).
 
 ## 3. Menu do operador
 

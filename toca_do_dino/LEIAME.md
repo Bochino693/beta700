@@ -10,7 +10,7 @@ Jogo de martelar para **1 criança por vez**, na TV, com **botões arcade**. Os 
 | `godot/ferramentas/teste_auto.gd` | autoteste: joga sozinho e confere tudo (seção 5) |
 | `godot/ferramentas/gerar_icone.gd` | gera o ícone com a arte do jogo |
 | `godot/ferramentas/medir.gd` | mede o peso do jogo (quadros por segundo, desenhos, memória) |
-| `arduino/toca_do_dino_arduino/` | programa do Arduino (Leonardo / Pro Micro) que lê as marteladas nas tocas — seção 2b |
+| `arduino/toca_do_dino_arduino/` | programa do Arduino (Nano com encoder USB, ou Leonardo / Pro Micro) que lê as marteladas nas tocas — seção 2b |
 | `gerar_apk.bat` / `gerar_exe.bat` | geram o APK da TV Box e o `.exe` do PC (Windows) |
 
 > O nome aparece em poucos lugares do `main.gd` (logo, títulos e `config/name` no `project.godot`): dá para trocar sem mexer no jogo.
@@ -46,31 +46,43 @@ O encoder USB dos botões arcade aparece para a TV Box como **teclado** ou como 
 
 ## 2b. Arduino (marteladas nas tocas de verdade)
 
-O Arduino lê as tocas da máquina e vira um **teclado USB**: a TV Box e o Windows reconhecem sozinhos, sem instalar nada, e ele manda **Q W E A S D Z X C** (uma tecla por toca), que o jogo entende com 5, 6 ou 9 tocas **sem precisar aprender botões**.
+O Arduino lê as tocas da máquina (botão, micro chave ou **disco piezo** que sente a martelada) e passa para a TV Box. O programa é `arduino/toca_do_dino_arduino/toca_do_dino_arduino.ino` e percebe sozinho qual placa é.
 
-**Placa:** precisa ter USB próprio (chip **ATmega32U4**): **Arduino Leonardo**, **Arduino Micro** ou **Pro Micro 5 V / 16 MHz**. Uno e Nano **não** viram teclado. No Arduino IDE, abra `arduino/toca_do_dino_arduino/toca_do_dino_arduino.ino`, escolha a placa **Arduino Leonardo** (serve para o Pro Micro 5 V) e grave.
+### Com Arduino NANO (+ encoder USB)
+O Nano **não consegue virar teclado USB** (o USB dele só serve para gravar). Por isso ele **aperta os botões de um encoder USB de fliperama** (zero delay, o mesmo dos botões arcade): cada saída do Nano puxa uma entrada do encoder para o GND por um instante, igual a um botão. A TV Box e o Windows veem o encoder como controle, sem instalar nada.
 
-**Sensor de cada toca** (`USAR_PIEZO` no começo do programa):
+No Arduino IDE: **Ferramentas → Placa → Arduino Nano** (se der erro ao gravar, **Processador → ATmega328P (Old Bootloader)**).
+
+| Toca (ordem de leitura da tela) | Sensor com piezo | Sensor com botão | Saída do Nano → encoder |
+|------|------|------|------|
+| 1 | A0 | A0 | D2 → botão 1 do encoder |
+| 2 | A1 | A1 | D3 → botão 2 |
+| 3 | A2 | A2 | D4 → botão 3 |
+| 4 | A3 | A3 | D5 → botão 4 |
+| 5 | A4 | A4 | D6 → botão 5 |
+| 6 | A5 | A5 | D7 → botão 6 |
+| 7 | A6 | D10 | D8 → botão 7 |
+| 8 | A7 | D11 | D9 → botão 8 |
+
+- **GND do Nano no GND do encoder: obrigatório** (senão a saída não "aperta").
+- **Moedeiro e botão de serviço:** direto no encoder, como sempre (não passam pelo Nano).
+- **Energia:** o cabo USB do Nano numa porta USB da TV Box ou num carregador de celular.
+- **9 tocas com piezo:** um Nano lê até 8. Use dois Nanos no mesmo encoder (um com `QTD_TOCAS 5`, outro com `4`), ou deixe a 9ª toca com botão direto no encoder.
+- Quer isolar tudo? Ponha um optoacoplador (PC817) em cada saída e mude `COM_OPTO` para `1`.
+- Depois de ligar: no jogo, **CONFIGURAÇÃO → APRENDER BOTÕES** e bata em cada toca na ordem que a TV pedir (cada encoder numera os botões do seu jeito).
+
+Com **botão** (sem piezo) a toca nem precisa do Arduino: pode ir direto no encoder. O Nano ajuda a não contar batida repetida e a ignorar a tremida que passa para a toca vizinha.
+
+### Com Arduino LEONARDO / PRO MICRO (sem encoder)
+Essas placas têm USB próprio (chip ATmega32U4) e **viram teclado USB**: mandam **Q W E A S D Z X C** (uma tecla por toca), que o jogo entende com 5, 6 ou 9 tocas sem aprender botões. Placa no IDE: **Arduino Leonardo** (serve para o Pro Micro 5 V). Tocas 1 a 9 nos pinos **2 a 10** (botão) ou **A0 A1 A2 A3 4 6 8 9 10** (piezo); moedeiro no pino **0 (RX)** → F; serviço no pino **1 (TX)** → F1.
+
+### Sensor de cada toca (`USAR_PIEZO` no começo do programa)
 - `0` = **botão arcade, micro chave ou contato** embaixo da tampa: um fio no pino e o outro no GND, sem resistor;
-- `1` = **disco piezo** colado embaixo da tampa (sente a martelada): fio vermelho no pino, preto no GND e um **resistor de 1 MΩ** entre o pino e o GND. A martelada treme a mesa toda: o programa escuta todas as tocas por 3 ms e fica só com a batida mais forte.
-
-| Toca (ordem de leitura da tela) | Tecla | Pino com botão | Pino com piezo |
-|------|-------|----------------|----------------|
-| 1 | Q | 2 | A0 |
-| 2 | W | 3 | A1 |
-| 3 | E | 4 | A2 |
-| 4 | A | 5 | A3 |
-| 5 | S | 6 | 4 (A6) |
-| 6 | D | 7 | 6 (A7) |
-| 7 | Z | 8 | 8 (A8) |
-| 8 | X | 9 | 9 (A9) |
-| 9 | C | 10 | 10 (A10) |
-| moedeiro (pulso para o GND) | F | 0 (RX) | 0 (RX) |
-| botão de serviço | F1 | 1 (TX) | 1 (TX) |
+- `1` = **disco piezo** colado embaixo da tampa: fio vermelho no pino, preto no GND e um **resistor de 1 MΩ** entre o pino e o GND (para proteger mais, um diodo zener de 5,1 V no mesmo lugar). A martelada treme a mesa toda: o programa escuta todas as tocas por 3 ms e fica só com a batida mais forte.
 
 Ordem das tocas: de cima para baixo, da esquerda para a direita (com 5 tocas, que ficam numa fileira só, da esquerda para a direita). Com menos tocas, ligue só as primeiras e ajuste `QTD_TOCAS`.
 
-Outros ajustes no começo do programa: `LIMIAR` (força mínima da batida no piezo; suba se disparar sozinho), `ESPERA_MESMA_MS` (a mesma toca não conta duas vezes seguidas), `ESPERA_OUTRA_MS` (tremida que passa para a toca vizinha não conta), `PULSOS_POR_FICHA` (moedeiro). Com `DEPURAR 1`, o **Monitor Serial** (115200) mostra cada batida e a força dela — bom para acertar o `LIMIAR`. O LED da placa pisca a cada batida.
+Outros ajustes no começo do programa: `LIMIAR` (força mínima da batida no piezo; suba se disparar sozinho), `ESPERA_MESMA_MS` (a mesma toca não conta duas vezes seguidas), `ESPERA_OUTRA_MS` (tremida que passa para a toca vizinha não conta), `APERTO_MS` (quanto tempo o "botão" fica apertado). Com `DEPURAR 1`, o **Monitor Serial** (115200) mostra cada batida e a força dela — bom para acertar o `LIMIAR`. O LED da placa pisca a cada batida.
 
 ## 3. Menu do operador
 

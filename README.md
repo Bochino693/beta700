@@ -12,7 +12,7 @@ Mesa arcade de **144 quadrados de luz** (12 × 12) com toque capacitivo, para at
 
 ## Outros jogos (TV + botões arcade, 1 criança por vez)
 
-Jogos separados do GRID BLAST, cada um com o seu projeto Godot 3.6 (GLES2), APK para TV Box, `.exe` para Windows, modo LIVRE ou FICHA (moedeiro), recordes, **QUALIDADE DA IMAGEM** (leve na TV Box, caprichada no PC) e **APRENDER BOTÕES** para qualquer encoder USB (teclado ou controle). Cada um traz o programa do **Arduino** (Leonardo / Pro Micro, vira teclado USB) que lê a parte física: as marteladas nas tocas e o tapete de pulo.
+Jogos separados do GRID BLAST, cada um com o seu projeto Godot 3.6 (GLES2), APK para TV Box, `.exe` para Windows, modo LIVRE ou FICHA (moedeiro), recordes, **QUALIDADE DA IMAGEM** (leve na TV Box, caprichada no PC) e **APRENDER BOTÕES** para qualquer encoder USB (teclado ou controle). Cada um traz o programa do **Arduino** (Nano apertando um encoder USB, ou Leonardo / Pro Micro como teclado USB) que lê a parte física: as marteladas nas tocas e o tapete de pulo.
 
 | Pasta | Jogo |
 |-------|------|
