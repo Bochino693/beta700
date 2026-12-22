@@ -5,15 +5,18 @@
    O Arduino le as marteladas nas tocas de verdade e passa para a TV Box (ou
    para o PC). O jogo nao precisa de nada instalado.
 
+   A MAQUINA TEM 5 TOCAS: 3 atras e 2 na frente, como na tela:
+          1     2     3
+             4     5
+
    PLACA (o programa percebe sozinho qual e):
      ARDUINO NANO: nao consegue virar teclado USB. Ele "aperta" os botoes de
        um ENCODER USB de fliperama (zero delay, o mesmo dos botoes arcade):
        cada saida do Nano puxa uma entrada do encoder para o GND por um
        instante, igual a um botao. A TV Box ve o encoder como controle.
-       Cada Nano cuida de ate 8 tocas (9 tocas: dois Nanos, um com 5 e outro
-       com 4 - ponha QTD_TOCAS em cada um).
+       Um Nano so cuida das 5 tocas.
      ARDUINO LEONARDO / PRO MICRO: viram teclado USB sozinhos (sem encoder)
-       e mandam Q W E A S D Z X C, a ficha (F) e o servico (F1).
+       e mandam Q W E A S (uma tecla por toca), a ficha (F) e o servico (F1).
    No Arduino IDE: Ferramentas > Placa > "Arduino Nano" (ATmega328P; se der
    erro ao gravar, tente Processador "ATmega328P (Old Bootloader)").
 
@@ -27,18 +30,15 @@
          pino e o GND (ao lado do piezo). Para proteger mais, um diodo zener
          de 5,1 V no mesmo lugar do resistor.
 
-   LIGACOES NO NANO (ordem das tocas = ordem de leitura da tela: de cima para
-   baixo, da esquerda para a direita; com 5 tocas, da esquerda para a direita):
+   LIGACOES NO NANO (ordem das tocas = ordem de leitura da tela: as 3 de
+   tras da esquerda para a direita, depois as 2 da frente):
 
      toca   PIEZO   BOTAO   saida para o encoder
-      1      A0      A0      D2  -> entrada 1 do encoder
-      2      A1      A1      D3  -> entrada 2
-      3      A2      A2      D4  -> entrada 3
-      4      A3      A3      D5  -> entrada 4
-      5      A4      A4      D6  -> entrada 5
-      6      A5      A5      D7  -> entrada 6
-      7      A6      D10     D8  -> entrada 7
-      8      A7      D11     D9  -> entrada 8
+      1      A0      A0      D2  -> entrada 1 do encoder   (atras, esquerda)
+      2      A1      A1      D3  -> entrada 2              (atras, meio)
+      3      A2      A2      D4  -> entrada 3              (atras, direita)
+      4      A3      A3      D5  -> entrada 4              (frente, esquerda)
+      5      A4      A4      D6  -> entrada 5              (frente, direita)
      GND do Nano no GND do encoder (OBRIGATORIO, senao nao aperta).
      Moedeiro e botao de servico: direto no encoder (nao passam pelo Nano).
      Energia: cabo USB do Nano numa porta USB da TV Box ou num carregador.
@@ -47,8 +47,8 @@
    ordem que a TV pedir (o encoder pode numerar os botoes do jeito dele).
 
    LIGACOES NO LEONARDO / PRO MICRO (vira teclado, nao precisa de encoder):
-     toca 1..9: pinos 2..10 (BOTAO) ou A0 A1 A2 A3, 4, 6, 8, 9, 10 (PIEZO)
-     teclas Q W E A S D Z X C | moedeiro: pino 0 (RX) -> F | servico: pino 1 (TX) -> F1
+     toca 1..5: pinos 2..6 (BOTAO) ou A0 A1 A2 A3 e 4 (PIEZO)
+     teclas Q W E A S | moedeiro: pino 0 (RX) -> F | servico: pino 1 (TX) -> F1
 
    O LED da placa (D13) pisca a cada batida.
 
@@ -63,7 +63,7 @@
 #define COM_OPTO 0                // 1 = cada saida passa por um optoacoplador (so no Nano)
 #define DEPURAR 0                 // 1 = escreve no Monitor Serial o que leu
 
-const uint8_t QTD_TOCAS = 6;      // tocas que ESTA placa le (Nano: ate 8; Leonardo: ate 9)
+const uint8_t QTD_TOCAS = 5;      // a maquina tem 5 tocas (a placa aguenta mais: Nano 8, Leonardo 9)
 
 // piezo
 const int LIMIAR = 140;               // 0 a 1023: suba se disparar sozinho, desca se nao pegar

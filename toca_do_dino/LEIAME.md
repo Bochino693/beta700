@@ -2,13 +2,20 @@
 
 Jogo de martelar para **1 criança por vez**, na TV, com **botões arcade**. Os dinossaurinhos saem das tocas e a criança bate no botão da toca certa antes que eles se escondam. Roda na **TV Box Android** (APK) e no **PC com Windows** (`.exe`).
 
+**Versão 2.0 — tudo em 3D, visto do alto.** A máquina tem **5 tocas: 3 atrás e 2 na frente**, num terreiro de terra no meio da selva (palmeiras, araucárias, samambaias, moitas, pedras, ninhos com ovos, lagoa com taboas, brontossauro passeando com o filhote e pterodátilos voando). Os dinos são bonecos 3D **facetados** (cada face com a sua luz e contorno de desenho animado) e se mexem inteiros: cabeça, queixo, olhos, sobrancelhas, língua e braços. O **martelo é 3D**: desce na cabeça do dino e, na hora em que encosta, o dino **achata e volta como mola**, pisca branco, ganha **galo**, **olhos em X**, **estrelinhas** rodando, a terra solta **poeira**, sai uma **onda** no chão e a tela treme. No dino de capacete, o **capacete sai voando**; no espinhudo, o martelo **quica** e ele fica vermelho.
+
+```
+        (1)   (2)   (3)        <- atrás
+           (4)   (5)           <- na frente
+```
+
 | Arquivo | O que é |
 |---------|---------|
 | `godot/main.gd` | o jogo inteiro: telas, dinos, placar, menu e sons (gerados no próprio script, sem imagens nem áudios) |
 | `godot/main.tscn` | a cena (um `Node2D` com o `main.gd`) |
 | `godot/fontes/` | fontes **Unbounded** e **Sora** (licença livre OFL) |
 | `godot/ferramentas/teste_auto.gd` | autoteste: joga sozinho e confere tudo (seção 5) |
-| `godot/ferramentas/gerar_icone.gd` | gera o ícone com a arte do jogo |
+| `godot/ferramentas/gerar_icone.gd` | gera o ícone com um dino 3D do jogo |
 | `godot/ferramentas/medir.gd` | mede o peso do jogo (quadros por segundo, desenhos, memória) |
 | `arduino/toca_do_dino_arduino/` | programa do Arduino (Nano com encoder USB, ou Leonardo / Pro Micro) que lê as marteladas nas tocas — seção 2b |
 | `gerar_apk.bat` / `gerar_exe.bat` | geram o APK da TV Box e o `.exe` do PC (Windows) |
@@ -19,7 +26,7 @@ Jogo de martelar para **1 criança por vez**, na TV, com **botões arcade**. Os 
 
 ## 1. Como se joga
 
-Cada **botão arcade** fica no lugar da sua toca na tela. Dino subiu: bata no botão dele.
+Cada **botão arcade** fica no lugar da sua toca na tela (3 atrás, 2 na frente). Dino subiu: bata no botão dele.
 
 | Quem sai da toca | O que fazer |
 |------------------|-------------|
@@ -39,8 +46,9 @@ Cada **botão arcade** fica no lugar da sua toca na tela. Dino subiu: bata no bo
 O encoder USB dos botões arcade aparece para a TV Box como **teclado** ou como **controle (joystick)**: os dois funcionam.
 
 **Sem configurar nada:**
-- **controle:** botões 1, 2, 3… na ordem de leitura das tocas (da esquerda para a direita, de cima para baixo);
-- **teclado:** Q W E / A S D / Z X C (com 5 tocas, Q W E A S da esquerda para a direita), o teclado numérico (7 8 9 / 4 5 6 / 1 2 3) e, com 5 ou 6 tocas, também 1 a 6.
+A ordem das tocas é a de leitura da tela: **1 2 3** (as de trás, da esquerda para a direita) e **4 5** (as da frente).
+- **controle:** botões 1 a 5 nessa ordem;
+- **teclado:** **Q W E / A S**, as teclas **1 a 5** e o teclado numérico **7 8 9 / 4 6**.
 
 **APRENDER BOTÕES** (no menu): a TV pede um botão de cada vez — cada **toca** (na ordem em que acendem na tela), depois a **entrada do moedeiro** (ficha) e o **botão de serviço** (abre o menu). Um botão não vale para duas tocas. A máquina não tem moedeiro ou botão de serviço? Espere 8 s e ele pula. Depois de aprender, as teclas de fábrica deixam de valer; **BOTÕES DE FÁBRICA** volta para o padrão acima.
 
@@ -60,27 +68,25 @@ No Arduino IDE: **Ferramentas → Placa → Arduino Nano** (se der erro ao grava
 | 3 | A2 | A2 | D4 → botão 3 |
 | 4 | A3 | A3 | D5 → botão 4 |
 | 5 | A4 | A4 | D6 → botão 5 |
-| 6 | A5 | A5 | D7 → botão 6 |
-| 7 | A6 | D10 | D8 → botão 7 |
-| 8 | A7 | D11 | D9 → botão 8 |
+
+(1, 2 e 3 são as tocas de trás, da esquerda para a direita; 4 e 5, as da frente.)
 
 - **GND do Nano no GND do encoder: obrigatório** (senão a saída não "aperta").
 - **Moedeiro e botão de serviço:** direto no encoder, como sempre (não passam pelo Nano).
 - **Energia:** o cabo USB do Nano numa porta USB da TV Box ou num carregador de celular.
-- **9 tocas com piezo:** um Nano lê até 8. Use dois Nanos no mesmo encoder (um com `QTD_TOCAS 5`, outro com `4`), ou deixe a 9ª toca com botão direto no encoder.
 - Quer isolar tudo? Ponha um optoacoplador (PC817) em cada saída e mude `COM_OPTO` para `1`.
 - Depois de ligar: no jogo, **CONFIGURAÇÃO → APRENDER BOTÕES** e bata em cada toca na ordem que a TV pedir (cada encoder numera os botões do seu jeito).
 
 Com **botão** (sem piezo) a toca nem precisa do Arduino: pode ir direto no encoder. O Nano ajuda a não contar batida repetida e a ignorar a tremida que passa para a toca vizinha.
 
 ### Com Arduino LEONARDO / PRO MICRO (sem encoder)
-Essas placas têm USB próprio (chip ATmega32U4) e **viram teclado USB**: mandam **Q W E A S D Z X C** (uma tecla por toca), que o jogo entende com 5, 6 ou 9 tocas sem aprender botões. Placa no IDE: **Arduino Leonardo** (serve para o Pro Micro 5 V). Tocas 1 a 9 nos pinos **2 a 10** (botão) ou **A0 A1 A2 A3 4 6 8 9 10** (piezo); moedeiro no pino **0 (RX)** → F; serviço no pino **1 (TX)** → F1.
+Essas placas têm USB próprio (chip ATmega32U4) e **viram teclado USB**: mandam **Q W E A S** (uma tecla por toca), que o jogo entende sem aprender botões. Placa no IDE: **Arduino Leonardo** (serve para o Pro Micro 5 V). Tocas 1 a 5 nos pinos **2 a 6** (botão) ou **A0 A1 A2 A3 e 4** (piezo); moedeiro no pino **0 (RX)** → F; serviço no pino **1 (TX)** → F1.
 
 ### Sensor de cada toca (`USAR_PIEZO` no começo do programa)
 - `0` = **botão arcade, micro chave ou contato** embaixo da tampa: um fio no pino e o outro no GND, sem resistor;
 - `1` = **disco piezo** colado embaixo da tampa: fio vermelho no pino, preto no GND e um **resistor de 1 MΩ** entre o pino e o GND (para proteger mais, um diodo zener de 5,1 V no mesmo lugar). A martelada treme a mesa toda: o programa escuta todas as tocas por 3 ms e fica só com a batida mais forte.
 
-Ordem das tocas: de cima para baixo, da esquerda para a direita (com 5 tocas, que ficam numa fileira só, da esquerda para a direita). Com menos tocas, ligue só as primeiras e ajuste `QTD_TOCAS`.
+Ordem das tocas: as 3 de trás da esquerda para a direita, depois as 2 da frente (`QTD_TOCAS 5` já vem certo).
 
 Outros ajustes no começo do programa: `LIMIAR` (força mínima da batida no piezo; suba se disparar sozinho), `ESPERA_MESMA_MS` (a mesma toca não conta duas vezes seguidas), `ESPERA_OUTRA_MS` (tremida que passa para a toca vizinha não conta), `APERTO_MS` (quanto tempo o "botão" fica apertado). Com `DEPURAR 1`, o **Monitor Serial** (115200) mostra cada batida e a força dela — bom para acertar o `LIMIAR`. O LED da placa pisca a cada batida.
 
@@ -93,10 +99,9 @@ Abre com a **tecla 9 do controle remoto**, **F1** ou **M** (ou o botão de servi
 | **MODO** | LIVRE (aperta e joga) · FICHA (cada partida gasta fichas) |
 | **FICHAS POR PARTIDA** | quantas fichas cada partida gasta |
 | **FICHAS GUARDADAS** | fichas que já entraram e ainda não foram usadas (ficam salvas mesmo se desligar) |
-| **BURACOS (BOTÕES)** | 5, 6 ou 9 tocas — o mesmo número de botões da máquina |
 | **TEMPO DE JOGO** | 30, 45, 60 ou 90 s |
 | **DIFICULDADE** | FÁCIL · MÉDIO · DIFÍCIL (velocidade dos dinos) |
-| **QUALIDADE DA IMAGEM** | AUTOMÁTICA · TV BOX · PC (seção 4) |
+| **QUALIDADE DA IMAGEM** | AUTOMÁTICA · TV BOX LEVE · TV BOX · PC (seção 4); vale ao sair do menu |
 | **VOLUME DA MÚSICA / DOS EFEITOS** | 0 a 10 |
 | **APRENDER BOTÕES / BOTÕES DE FÁBRICA** | seção 2 |
 | **ZERAR RECORDES** | pede OK duas vezes |
@@ -108,14 +113,15 @@ Abre com a **tecla 9 do controle remoto**, **F1** ou **M** (ou o botão de servi
 O jogo usa o **Godot 3.6** com **GLES2**, o renderizador mais leve: roda até em TV Box com GPU antiga (Mali-400/450).
 
 ### Leve na TV Box, caprichado no PC
-Tudo o que não mexe — o cenário (serra, vulcão, morros com mata, palmeiras, samambaias, cerca de troncos, gramado com folhinhas, pegadas, ninhos, pedras), o fundo e a beirada das tocas, o sol e as nuvens — é **pintado uma vez numa imagem**; cada dino vira um **retrato pintado** que só é refeito quando ele muda de cara (pisca, leva susto, fica tonto). A cada quadro a tela só cola essas imagens: **cerca de 120 desenhos por quadro, em vez de ~2000** (16 vezes menos), o que alivia muito a GPU fraca da TV Box.
+Tudo é montado pelo próprio script, sem modelos nem imagens: o chão facetado com as tocas, as plantas e as pedras viram **poucas malhas grandes** (cada uma desenhada de uma vez), as plantas balançam com o vento no próprio cartão de vídeo e os dinos são bonecos com peças que só giram e mudam de tamanho. Numa partida vão **cerca de 32 desenhos 3D por quadro** (mais o placar), com a luz calculada nos vértices na TV Box.
 
 | Qualidade | O que muda |
 |-----------|------------|
-| **TV BOX** | as imagens são pintadas no tamanho da tela |
-| **PC** | as imagens são pintadas no **dobro do tamanho** e reduzidas: bordas lisas, sem serrilhado |
+| **TV BOX LEVE** | imagem 3D menor (75 %) e esticada, metade do mato — para a TV Box mais fraca |
+| **TV BOX** | imagem 3D do tamanho da tela, luz simples, sem sombra |
+| **PC** | imagem 3D **50 % maior e reduzida** (bordas lisas, sem serrilhado), **sombras**, **brilho** e mais mato |
 
-**AUTOMÁTICA** (padrão) usa TV BOX no Android e PC no Windows. Trocar a qualidade repinta na hora, sem reiniciar.
+**AUTOMÁTICA** (padrão) usa TV BOX no Android e PC no Windows. Se o jogo não passar de uns 38 quadros por segundo, ela desce um nível sozinha e grava. Trocar a qualidade no menu recarrega o jogo ao sair do menu. Para testar no PC: `--qualidade=leve`, `tvbox` ou `pc`.
 
 **APK, no Windows:** clique duas vezes em **`gerar_apk.bat`**. Ele acha o Godot 3.6 (ou pergunta onde está, só na primeira vez), confere a preparação e gera `exportado/toca_do_dino.apk`.
 
@@ -144,7 +150,7 @@ Na primeira vez o Windows pode mostrar *"O Windows protegeu o computador"*: **Ma
 
 ## 5. Autoteste
 
-Joga sozinho e confere a vitrine, a partida (pontos, acertos, combo, espinhudo, martelada no buraco vazio), os recordes, o modo FICHA, o menu (troca de buracos) e o APRENDER BOTÕES (moedeiro e botões aprendidos). No fim mostra **TODOS OS TESTES PASSARAM**:
+Joga sozinho duas partidas e confere as 5 tocas (3 atrás, 2 na frente), a vitrine, a partida (pontos, acertos, combo, espinhudo, martelada no buraco vazio), os recordes, o modo FICHA, o menu e o APRENDER BOTÕES (moedeiro e botões aprendidos). No fim mostra **TODOS OS TESTES PASSARAM**:
 ```bash
 godot --path . --autoteste
 ```

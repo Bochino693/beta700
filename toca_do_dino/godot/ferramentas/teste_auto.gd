@@ -1,7 +1,7 @@
 extends Node
-## Autoteste da TOCA DO DINO (Godot 3.6): um robo joga partidas inteiras com
-## 6, 9 e 5 tocas e confere pontos, combo, espinhudo, recorde, modo
-## FICHA, menu do operador e APRENDER BOTOES. Usa um arquivo de
+## Autoteste da TOCA DO DINO (Godot 3.6): um robo joga duas partidas inteiras
+## nas 5 tocas (3 atras, 2 na frente) e confere pontos, combo, espinhudo,
+## recorde, modo FICHA, menu do operador e APRENDER BOTOES. Usa um arquivo de
 ## configuracao proprio (user://toca_do_dino_teste.cfg), nao mexe no real.
 ##
 ##   godot --path . --autoteste                    (use o Godot headless, sem janela)
@@ -17,8 +17,8 @@ var tp := 0.0
 var fotos := {}
 var espetou := false
 var errou_de_proposito := false
-var layout_i := 0
-const LAYOUTS := [6, 9, 5]
+var partida := 0
+const PARTIDAS := 2
 
 
 func _ready() -> void:
@@ -97,6 +97,14 @@ func _process(delta: float) -> void:
 				foto("01_vitrine")
 			if tp > 2.5:
 				checar(m.estado == Main.VITRINE, "abre na vitrine")
+				var bs: Array = m.buracos
+				var ok_pos: bool = bs.size() == 5
+				if ok_pos:
+					ok_pos = bs[0].p3.z == bs[1].p3.z and bs[1].p3.z == bs[2].p3.z and bs[3].p3.z == bs[4].p3.z
+					ok_pos = ok_pos and bs[0].p3.z < bs[3].p3.z
+					ok_pos = ok_pos and bs[0].p3.x < bs[3].p3.x and bs[3].p3.x < bs[1].p3.x and bs[1].p3.x < bs[4].p3.x and bs[4].p3.x < bs[2].p3.x
+				checar(ok_pos, "5 tocas: 3 atras e 2 na frente, encaixadas")
+				checar(m._buraco_do_cod("k%d" % KEY_A) == 3 and m._buraco_do_cod("k%d" % KEY_S) == 4, "Q W E / A S de fabrica")
 				checar(m._musica_pronta != null or not m._job.empty(), "musica sintetizada ou sendo sintetizada")
 				m.cena_vit = 1
 				m.t_cena = 1.0
@@ -125,37 +133,36 @@ func _process(delta: float) -> void:
 		4:
 			_robo()
 			if tp > 6.0:
-				foto("05_jogo_%d" % m.buracos.size())
+				foto("05_jogo_%d" % (partida + 1))
 			if m.reta_final:
 				foto("06_reta_final")
 			if m.estado == Main.FIM:
 				proximo()
 		5:
 			if tp > 3.2:
-				foto("07_fim_%d" % m.buracos.size())
+				foto("07_fim_%d" % (partida + 1))
 			if tp > 3.6:
 				checar(m.pontos > 0, "fez pontos: %d" % m.pontos)
 				checar(m.acertos > 0, "acertou dinos: %d" % m.acertos)
 				checar(m.recordes.size() >= 1, "recorde gravado (%d na lista)" % m.recordes.size())
 				checar(m.melhor_combo >= 2, "fez combo: %d" % m.melhor_combo)
-				if layout_i == 0:
+				if partida == 0:
 					checar(espetou == (m.espetadas > 0), "espinhudo conta como espetada")
 					checar(m.erros > 0, "martelada no buraco vazio conta como erro")
 				for k in m.recordes.size() - 1:
 					checar(int(m.recordes[k].pontos) >= int(m.recordes[k + 1].pontos), "recordes em ordem")
 				tecla(KEY_ESCAPE)
 				checar(m.estado == Main.VITRINE, "Esc volta para a vitrine")
-				layout_i += 1
-				if layout_i < LAYOUTS.size():
-					m.cfg.buracos = LAYOUTS[layout_i]
-					m._montar_buracos()
+				partida += 1
+				if partida < PARTIDAS:
+					m.cfg.dificuldade = 2
 					passo = 2
 					tp = 0.0
 				else:
 					proximo()
 		6:
 			if tp > 1.0:
-				foto("08_vitrine_5_buracos")
+				foto("08_vitrine")
 				m.cena_vit = 2
 				m.t_cena = 1.0
 				proximo()
@@ -188,12 +195,12 @@ func _process(delta: float) -> void:
 			if tp > 0.4:
 				foto("11_menu")
 			if tp > 0.8:
-				var antes = int(m.cfg.buracos)
-				m.menu_i = m.ITENS_MENU.find("buracos")
+				checar(not "buracos" in m.ITENS_MENU, "sem opcao de buracos: a maquina tem 5 tocas")
+				var antes = int(m.cfg.tempo)
+				m.menu_i = m.ITENS_MENU.find("tempo")
 				tecla(KEY_RIGHT)
-				checar(int(m.cfg.buracos) != antes and m.buracos.size() == int(m.cfg.buracos), "menu troca os buracos (%d -> %d)" % [antes, int(m.cfg.buracos)])
-				m.cfg.buracos = 6
-				m._montar_buracos()
+				checar(int(m.cfg.tempo) != antes, "menu troca o tempo (%d -> %d s)" % [antes, int(m.cfg.tempo)])
+				m.cfg.tempo = 30
 				m.menu_i = m.ITENS_MENU.find("aprender")
 				tecla(KEY_ENTER)
 				checar(m.estado == Main.APRENDER and not m.menu_aberto, "APRENDER BOTOES abre")
@@ -202,10 +209,10 @@ func _process(delta: float) -> void:
 			if tp > 0.4:
 				foto("12_aprender")
 			if tp > 0.8:
-				for k in 6:
+				for k in 5:
 					joy(10 - k)
 				joy(10)
-				checar(m.apr_codigos.size() == 6, "botao repetido nao e aceito duas vezes")
+				checar(m.apr_codigos.size() == 5, "botao repetido nao e aceito duas vezes")
 				tecla(KEY_P)
 				checar(m.apr_ficha == "k%d" % KEY_P, "ficha aprendida")
 				proximo()
@@ -213,7 +220,7 @@ func _process(delta: float) -> void:
 			if tp > 0.5:
 				foto("13_aprender_servico")
 			if m.estado == Main.VITRINE and m.menu_aberto and tp > 1.0:
-				checar(m.mapas.has(6) and m.mapas[6][0] == "j10" and m.mapas[6][5] == "j5", "mapa aprendido gravado")
+				checar(m.mapas.has(5) and m.mapas[5][0] == "j10" and m.mapas[5][4] == "j6", "mapa aprendido gravado")
 				checar(m.cod_ficha == "k%d" % KEY_P and m.cod_servico == "", "ficha e servico gravados")
 				tecla(KEY_ESCAPE)
 				checar(not m.menu_aberto, "Esc fecha a configuracao")
@@ -228,7 +235,7 @@ func _process(delta: float) -> void:
 				tecla(KEY_F1)
 				m.menu_i = m.ITENS_MENU.find("botoes_fabrica")
 				tecla(KEY_ENTER)
-				checar(not m.mapas.has(6) and m._buraco_do_cod("k%d" % KEY_Q) == 0, "botoes de fabrica de volta")
+				checar(not m.mapas.has(5) and m._buraco_do_cod("k%d" % KEY_Q) == 0, "botoes de fabrica de volta")
 				tecla(KEY_ESCAPE)
 				proximo()
 		12:
@@ -250,7 +257,7 @@ func _robo() -> void:
 			continue
 		var idade: float = m.t - float(b.t_nasceu)
 		if b.tipo == Main.ESPINHO:
-			if not espetou and layout_i == 0 and idade > 0.3:
+			if not espetou and partida == 0 and idade > 0.3:
 				espetou = true
 				botao(i)
 			continue
