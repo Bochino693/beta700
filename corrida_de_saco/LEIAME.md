@@ -1,6 +1,6 @@
 # CORRIDA DE SACO 3D — festa junina (Godot 3.6)
 
-Corrida de saco em **3D** para **1 criança por vez**, na TV, com **botões arcade**. A câmera fica atrás da criança, que pula dentro do saco por uma pista de terra de **4 faixas** contra 3 amigos (o computador), desviando de fardos de feno e poças de lama e pegando milhos até a chegada. Roda na **TV Box Android** (APK) e no **PC com Windows** (`.exe`).
+Corrida de saco em **3D** para **1 criança por vez**, na TV, com **botões arcade** ou com **pulo de verdade** num tapete lido por um **Arduino**. A câmera fica atrás da criança, que pula dentro do saco por uma pista de terra de **4 faixas** contra 3 amigos (o computador), desviando de fardos de feno e poças de lama e pegando milhos até a chegada. Roda na **TV Box Android** (APK) e no **PC com Windows** (`.exe`).
 
 | Arquivo | O que é |
 |---------|---------|
@@ -9,6 +9,8 @@ Corrida de saco em **3D** para **1 criança por vez**, na TV, com **botões arca
 | `godot/fontes/` | fontes **Unbounded** e **Sora** (licença livre OFL) |
 | `godot/ferramentas/teste_auto.gd` | autoteste: corre sozinho e confere tudo (seção 5) |
 | `godot/ferramentas/gerar_icone.gd` | gera o ícone com o próprio boneco 3D do jogo |
+| `godot/ferramentas/medir.gd` | mede o peso do jogo (quadros por segundo, desenhos, vértices) — seção 6 |
+| `arduino/corrida_de_saco_arduino/` | programa do Arduino (Leonardo / Pro Micro) do tapete de pulo — seção 2b |
 | `gerar_apk.bat` / `gerar_exe.bat` | geram o APK da TV Box e o `.exe` do PC (Windows) |
 
 ---
@@ -39,6 +41,14 @@ Chegou primeiro? **Pódio** com o campeão no alto. O tempo entra no recorde: **
 ### Máquina com um botão só?
 No menu, **DESVIOS: DESLIGADOS** tira o feno, a lama e o milho: a corrida fica só no ritmo do pulo, e ESQUERDA/DIREITA não fazem nada.
 
+### Pulo de verdade (tapete + Arduino)
+A criança pula **dentro do saco de verdade**, em cima de um tapete de contato. O Arduino manda um pulo cada vez que ela **sai do chão**, e o boneco sobe junto. No menu, **COMO A CRIANÇA PULA: PULO DE VERDADE (TAPETE)**:
+- pular rápido **nunca derruba** (o pulo fica guardado para quando o boneco cair);
+- **emendar um pulo no outro é PERFEITO** (vai mais longe): quem pula sem parar ganha;
+- as frases da tela mudam ("PULE NO TAPETE PARA CORRER!", "PULE SEM PARAR!").
+
+Sugestão: **DISTÂNCIA 40 m** (uns 35 pulos) e **DESVIOS DESLIGADOS**, ou ligue dois botões/tapetes de lado no Arduino.
+
 ## 2. Botões e encoder USB
 
 O encoder USB aparece para a TV Box como **teclado** ou como **controle (joystick)**: os dois funcionam.
@@ -48,6 +58,30 @@ O encoder USB aparece para a TV Box como **teclado** ou como **controle (joystic
 - **ESQUERDA / DIREITA:** setas, A / D, o direcional do controle ou o manche para os lados.
 
 **APRENDER BOTÕES** (no menu): a TV pede um botão de cada vez — **PULAR**, um **segundo botão de pular** (opcional, para máquina com dois botões grandes), **ESQUERDA**, **DIREITA**, a **entrada do moedeiro** e o **botão de serviço** (abre o menu). Vale botão do encoder, tecla ou o manche. Um botão não vale para duas funções. Não tem algum deles? Espere 8 s e ele pula (sem ESQUERDA, ele pula a DIREITA também). Depois de aprender, as teclas de fábrica deixam de valer; **BOTÕES DE FÁBRICA** volta para o padrão acima.
+
+## 2b. Arduino (tapete de pulo)
+
+O Arduino vira um **teclado USB**: a TV Box e o Windows reconhecem sozinhos, sem instalar nada, e o jogo já entende as teclas que ele manda.
+
+**Placa:** precisa ter USB próprio (chip **ATmega32U4**): **Arduino Leonardo**, **Arduino Micro** ou **Pro Micro 5 V / 16 MHz**. Uno e Nano **não** viram teclado. No Arduino IDE, abra `arduino/corrida_de_saco_arduino/corrida_de_saco_arduino.ino`, escolha a placa **Arduino Leonardo** (serve para o Pro Micro 5 V) e grave.
+
+| Ligação | Pino | Tecla que manda |
+|---------|------|-----------------|
+| tapete de contato (ou botão grande) | 2 | Espaço (PULAR) |
+| botão ou tapete da esquerda (opcional) | 3 | seta para a esquerda |
+| botão ou tapete da direita (opcional) | 4 | seta para a direita |
+| moedeiro (pulso para o GND) | 5 | F (uma ficha) |
+| botão de serviço | 6 | F1 (abre o menu) |
+
+Cada ligação: um fio no pino e o outro no **GND** (não precisa de resistor). O tapete é um contato **normalmente aberto** que fecha com a criança em cima (tapete de pressão, ou duas chapas finas separadas por espuma furada).
+
+No começo do programa:
+- `MODO_TAPETE 1` = tapete (manda o pulo quando a criança **sai** do chão) · `0` = botão grande (manda quando aperta);
+- `PULSOS_POR_FICHA` = quantos pulsos do moedeiro valem uma ficha;
+- `FIRME_AR_MS`, `NO_CHAO_MIN_MS`, `ENTRE_PULOS_MS` = filtros contra pulo fantasma (saco balançando, fio comprido);
+- `DEPURAR 1` = abra o **Monitor Serial** (115200) e veja quanto tempo a criança fica no chão e no ar.
+
+O LED da placa acende enquanto a criança está no tapete e pisca a cada pulo mandado. Ao ligar, a placa espera 1,5 s antes de começar (tempo de a TV Box reconhecer o teclado).
 
 ## 3. Menu do operador
 
@@ -60,7 +94,9 @@ Abre com a **tecla 9 do controle remoto**, **F1** ou **M** (ou o botão de servi
 | **FICHAS GUARDADAS** | fichas que já entraram e ainda não foram usadas (ficam salvas mesmo se desligar) |
 | **DISTÂNCIA DA CORRIDA** | 40, 60, 80 ou 100 m (cada distância tem os seus recordes) |
 | **DIFICULDADE** | FÁCIL · MÉDIO · DIFÍCIL: muda a janela do pulo perfeito, o tropeço, o quanto os amigos erram o ritmo e a quantidade de feno |
+| **COMO A CRIANÇA PULA** | APERTA O BOTÃO · PULO DE VERDADE (TAPETE) (seção 1) |
 | **DESVIOS (FENO, LAMA, MILHO)** | LIGADOS · DESLIGADOS (seção 1) |
+| **QUALIDADE DA IMAGEM** | AUTOMÁTICA · TV BOX LEVE · TV BOX · PC · PC MÁXIMA (seção 4); trocar reinicia o jogo ao sair do menu |
 | **VOLUME DA MÚSICA / DOS EFEITOS** | 0 a 10 |
 | **APRENDER BOTÕES / BOTÕES DE FÁBRICA** | seção 2 |
 | **ZERAR RECORDES** | pede OK duas vezes |
@@ -72,7 +108,18 @@ Abre com a **tecla 9 do controle remoto**, **F1** ou **M** (ou o botão de servi
 O jogo usa o **Godot 3.6** com **GLES2**, o renderizador mais leve: roda em TV Box com GPU antiga. Para o 3D não pesar:
 - os personagens e o cenário são malhas simples feitas no script, com **luz desenhada (toon)** e contorno preto;
 - o público é desenhado em lote (**MultiMesh**), a pista é dividida em pedaços de 30 m e o que está fora da câmera não é desenhado; neblina esconde o fim da pista;
-- o **antisserrilhado (MSAA) fica desligado**: em várias placas GLES2 ele deixa a tela preta.
+- o céu é uma cúpula desenhada (pôr do sol, nuvens e o sol com brilho), igual em toda placa de vídeo;
+- o **antisserrilhado (MSAA) fica desligado**: em várias placas GLES2 ele deixa a tela preta. No PC as bordas ficam lisas de outro jeito (abaixo).
+
+### Qualidade da imagem
+| Qualidade | Para quê | O que muda |
+|-----------|----------|------------|
+| **TV BOX LEVE** | TV Box mais fraca (ex.: Aquário STV-2000, 1 GB) | 3D em 75 % da tela, malhas com menos detalhe, metade do público, vê até 60 m |
+| **TV BOX** | TV Box comum (ex.: Aquário STV-3000, Mali-450 / S905W) | tela cheia, ~55 % menos vértices que o PC, vê até 74 m |
+| **PC** | Windows | 3D desenhado em 1,5× e reduzido (**bordas lisas**), **sombras de verdade**, **brilho** nas lâmpadas, no sol e no fogo, luz em cada ponto, texturas com o dobro de detalhe |
+| **PC MÁXIMA** | PC com placa de vídeo | 3D em 2×, sombras mais longe e mais suaves, mais público e mais detalhe |
+
+**AUTOMÁTICA** (padrão) usa **TV BOX** no Android e **PC** no Windows. Na TV Box ela mede os quadros por segundo na vitrine e, se ficar abaixo de ~38, passa sozinha para **TV BOX LEVE** e grava (aparece "AUTOMÁTICA (TV BOX LEVE)" no menu; escolher a AUTOMÁTICA de novo mede outra vez). Para ver no PC como fica na TV Box: `godot --path . --qualidade=tvbox` (ou `leve`, `pc`, `pc_max`).
 
 **APK, no Windows:** clique duas vezes em **`gerar_apk.bat`**. Ele acha o Godot 3.6 (ou pergunta onde está, só na primeira vez), confere a preparação e gera `exportado/corrida_de_saco.apk`.
 
@@ -101,8 +148,15 @@ Na primeira vez o Windows pode mostrar *"O Windows protegeu o computador"*: **Ma
 
 ## 5. Autoteste
 
-Corre duas corridas sozinho e confere: a vitrine e os 5 bonecos 3D; na 1ª corrida um robô que pula no ritmo perfeito, troca de faixa, pega milhos, se afoba de propósito (tropeço) e bate num feno e numa lama postos na frente dele — e mesmo assim ganha e faz NOVO RECORDE; na 2ª, sem desvios e sempre atrasado, chega mais devagar e entra em 2º no recorde. Depois confere o pódio, o modo FICHA, a volta para a vitrine, o menu (distância e desvios) e o APRENDER BOTÕES (dois botões de pular, manche, moedeiro). No fim mostra **TODOS OS TESTES PASSARAM**:
+Corre três corridas sozinho e confere: a vitrine e os 5 bonecos 3D; na 1ª corrida um robô que pula no ritmo perfeito, troca de faixa, pega milhos, se afoba de propósito (tropeço) e bate num feno e numa lama postos na frente dele — e mesmo assim ganha e faz NOVO RECORDE; na 2ª, sem desvios e sempre atrasado, chega mais devagar e entra em 2º no recorde; na 3ª, no **PULO DE VERDADE**, um "Arduino" pula a cada 0,27 s (mais rápido que o boneco) e confere que ninguém tropeça e que emendar os pulos é perfeito. Depois confere o pódio, o modo FICHA, a volta para a vitrine, o menu (distância e desvios) e o APRENDER BOTÕES (dois botões de pular, manche, moedeiro). No fim mostra **TODOS OS TESTES PASSARAM**:
 ```bash
 godot --path . --autoteste
 ```
 Com `--capturas=PASTA` ele salva fotos de cada tela; com `--icone=arquivo.png` gera o ícone (512 × 512). As duas opções precisam de janela (no Linux sem tela, use `xvfb-run`).
+
+## 6. Medir o peso (TV Box × PC)
+
+```bash
+godot --path . --autoteste --medir --qualidade=tvbox
+```
+Fica 8 s na vitrine e 8 s numa corrida apertando sozinho e mostra: milissegundos por quadro (o pior também), chamadas de desenho 3D e 2D, objetos, vértices, trocas de material, memória e as malhas mais pesadas. Com `--foto=/pasta/nome` salva uma foto de cada fase. Os números de verdade dependem da TV Box: nela, quem mede é a qualidade **AUTOMÁTICA** (seção 4).

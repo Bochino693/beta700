@@ -17,6 +17,16 @@ extends Spatial
 ##  Maquina com um botao so? No menu, DESVIOS: DESLIGADOS tira os obstaculos
 ##  e a corrida fica so no ritmo do pulo.
 ##
+##  PULO DE VERDADE: a crianca pula no saco em cima de um tapete de contato e
+##  um Arduino (arduino/corrida_de_saco_arduino) manda um pulo cada vez que ela
+##  sai do chao. No menu, COMO A CRIANCA PULA: PULO DE VERDADE (TAPETE): pular
+##  rapido nunca derruba e emendar um pulo no outro e PERFEITO.
+##
+##  QUALIDADE DA IMAGEM (menu): AUTOMATICA usa TV BOX no Android (e passa para
+##  TV BOX LEVE sozinha se a TV Box nao aguentar) e PC no Windows (imagem maior
+##  reduzida = bordas lisas, sombras de verdade e brilho nas luzes).
+##  Para testar no PC: --qualidade=leve, tvbox, pc ou pc_max.
+##
 ##  Chegou primeiro? Ouro! O tempo entra no recorde (os 5 melhores de cada
 ##  distancia). 1 crianca por vez.
 ##
@@ -25,8 +35,8 @@ extends Spatial
 ##  modelos, imagens, audios ou outras cenas). Basta um no Spatial com este
 ##  script. As fontes ficam em res://fontes (se faltarem, usa a padrao).
 ##
-##  BOTOES: o encoder USB pode aparecer como TECLADO ou como CONTROLE; os
-##  dois funcionam. Na configuracao, APRENDER BOTOES grava o botao de pular
+##  BOTOES: o encoder USB (ou o Arduino Leonardo / Pro Micro) pode aparecer
+##  como TECLADO ou como CONTROLE; os dois funcionam. Na configuracao, APRENDER BOTOES grava o botao de pular
 ##  (um ou dois), esquerda, direita, a entrada do moedeiro e o botao de servico.
 ##    sem aprender: PULAR = qualquer botao do controle (ou Espaco, Enter, seta
 ##                  para cima, W, Z, X); ESQUERDA/DIREITA = setas, A/D, o
@@ -45,6 +55,22 @@ const AA := true
 enum {VITRINE, CONTAGEM, CORRIDA, CHEGADA, FIM, APRENDER}
 
 const OPCOES_DIST := [40, 60, 80, 100]
+## qualidade da imagem: AUTOMATICA escolhe TV BOX no Android e PC no Windows
+const QUALIDADES := ["auto", "leve", "tvbox", "pc", "pc_max"]
+const NOMES_QUALIDADE := {"auto": "AUTOMÁTICA", "leve": "TV BOX LEVE", "tvbox": "TV BOX", "pc": "PC", "pc_max": "PC MÁXIMA"}
+##   escala ...... resolucao do 3D (1.5 e 2 = supersample: bordas lisas no PC)
+##   det ......... detalhe das malhas (menos = menos triangulos para a TV Box)
+##   torcida ..... quanta gente atras da cerca
+##   longe ....... ate onde a camera enxerga (metros)
+##   sombra ...... 0 = sombra redonda desenhada; 1 e 2 = sombras de verdade
+##   brilho ...... brilho em volta das lampadas, do sol e do fogo
+##   luz_pixel ... luz calculada em cada ponto da tela (mais bonito, mais pesado)
+const PERFIS := {
+	"leve": {"escala": 0.75, "det": 0.45, "det_boneco": 0.7, "torcida": 0.45, "longe": 60.0, "sombra": 0, "brilho": false, "luz_pixel": false, "tex": 1},
+	"tvbox": {"escala": 1.0, "det": 0.6, "det_boneco": 0.75, "torcida": 0.7, "longe": 74.0, "sombra": 0, "brilho": false, "luz_pixel": false, "tex": 1},
+	"pc": {"escala": 1.5, "det": 1.0, "det_boneco": 1.0, "torcida": 1.0, "longe": 95.0, "sombra": 1, "brilho": true, "luz_pixel": true, "tex": 2},
+	"pc_max": {"escala": 2.0, "det": 1.25, "det_boneco": 1.25, "torcida": 1.3, "longe": 110.0, "sombra": 2, "brilho": true, "luz_pixel": true, "tex": 2},
+}
 const NOMES_DIF := ["FÁCIL", "MÉDIO", "DIFÍCIL"]
 const CONTA := 3.0
 const TEMPO_FIM := 15.0
@@ -59,6 +85,7 @@ const PULO_ALTO_PERF := 0.6
 const ANTES_DO_CHAO := 0.1      # apertar um pouquinho antes de cair tambem vale perfeito
 const JANELA := [0.24, 0.18, 0.14]      # depois de cair, por nivel
 const TROPECA := [99, 4, 3]             # apertos no ar que derrubam, por nivel
+const JANELA_TAPETE := 0.36             # PULO DE VERDADE: emendar os pulos e perfeito
 const CAIDO_DUR := 1.1
 const LAMA_DUR := 0.75
 const INATIVO_AVISO := 4.0
@@ -82,6 +109,7 @@ const JOY_DIR := ["j15", "a0+"]
 
 # ---- cores -------------------------------------------------------------------------
 const C_TINTA := Color("#2B1B2E")
+const C_NEBLINA := Color("#FFBE88")     # neblina do por do sol (e o fim do chao)
 const C_CREME := Color("#FFF6E0")
 const C_BRANCO := Color("#FFFFFF")
 const C_AMARELO := Color("#FFD23F")
@@ -119,10 +147,10 @@ const ARQ_FONTES := {
 	"texto": "res://fontes/Sora-SemiBold.ttf",
 }
 
-const ITENS_MENU := ["modo", "fichas_partida", "creditos", "distancia", "dificuldade", "desvios",
+const ITENS_MENU := ["modo", "fichas_partida", "creditos", "distancia", "dificuldade", "pulo", "desvios", "qualidade",
 	"vol_musica", "vol_efeitos", "aprender", "botoes_fabrica", "zerar", "sair"]
 const ROTULOS_MENU := {"modo": "MODO", "fichas_partida": "FICHAS POR PARTIDA", "creditos": "FICHAS GUARDADAS",
-	"distancia": "DISTÂNCIA DA CORRIDA", "dificuldade": "DIFICULDADE", "desvios": "DESVIOS (FENO, LAMA, MILHO)",
+	"distancia": "DISTÂNCIA DA CORRIDA", "dificuldade": "DIFICULDADE", "desvios": "DESVIOS (FENO, LAMA, MILHO)", "qualidade": "QUALIDADE DA IMAGEM", "pulo": "COMO A CRIANÇA PULA",
 	"vol_musica": "VOLUME DA MÚSICA", "vol_efeitos": "VOLUME DOS EFEITOS", "aprender": "APRENDER BOTÕES",
 	"botoes_fabrica": "BOTÕES DE FÁBRICA", "zerar": "ZERAR RECORDES", "sair": "SALVAR E SAIR"}
 
@@ -135,6 +163,9 @@ var cfg := {
 	"distancia": 60,
 	"dificuldade": 1,
 	"desvios": true,
+	"qualidade": "auto",      # auto, leve, tvbox, pc, pc_max
+	"pulo": "botao",          # botao: aperta o botao | tapete: pula de verdade no tapete (Arduino)
+	"auto_leve": false,       # a AUTOMATICA mediu que a TV Box nao aguenta a TV BOX normal
 	"vol_musica": 6,
 	"vol_efeitos": 8,
 }
@@ -252,6 +283,14 @@ var _job := {}
 
 var autoteste := false
 
+# qualidade da imagem
+var perfil := {}
+var det := 1.0                  # detalhe das malhas que estao sendo montadas
+var _qualidade_ini := ""
+var vp3d: Viewport = null       # o 3D numa tela propria quando a escala nao e 1
+var tela3d: TextureRect = null
+var ceu: Spatial                # o ceu (acompanha a camera)
+
 
 # =============================================================================
 #  INICIO
@@ -269,10 +308,18 @@ func _ready() -> void:
 			d.remove(arq_cfg)
 	_carregar_fontes()
 	_carregar_cfg()
+	for a in OS.get_cmdline_args():
+		# para testar no PC como fica na TV Box: --qualidade=tvbox (ou leve, pc, pc_max)
+		if a.begins_with("--qualidade=") and a.substr(12) in QUALIDADES:
+			cfg.qualidade = a.substr(12)
+	_definir_perfil()
 	_montar_materiais()
 	_montar_mundo()
+	det = float(perfil.det_boneco)
 	for k in CORREDORES.size():
 		bonecos.append(_montar_boneco(k))
+	det = float(perfil.det)
+	_preparar_tela3d()
 	tela2d = CanvasLayer.new()
 	add_child(tela2d)
 	c_efeitos = _camada(tela2d, "_d_efeitos")
@@ -282,6 +329,97 @@ func _ready() -> void:
 	_mudar(VITRINE)
 	if autoteste and ResourceLoader.exists("res://ferramentas/teste_auto.gd"):
 		add_child(load("res://ferramentas/teste_auto.gd").new())
+
+
+func qualidade_real() -> String:
+	var q := str(cfg.qualidade)
+	if q == "auto":
+		if OS.get_name() in ["Android", "iOS", "HTML5"]:
+			q = "leve" if bool(cfg.auto_leve) else "tvbox"
+		else:
+			q = "pc"
+	return q
+
+
+## AUTOMATICA na TV Box: mede os quadros na vitrine; se ficar abaixo de ~38
+## quadros por segundo, passa para TV BOX LEVE (fica gravado)
+var _med_n := 0
+var _med_soma := 0.0
+
+func _medir_auto(delta: float) -> void:
+	if cfg.qualidade != "auto" or bool(cfg.auto_leve) or qualidade_real() != "tvbox":
+		return
+	if estado != VITRINE or t < 6.0 or menu_aberto:
+		return
+	_med_n += 1
+	_med_soma += delta
+	if _med_n >= 240:
+		if _med_soma / _med_n > 1.0 / 38.0:
+			cfg.auto_leve = true
+			_salvar_cfg()
+			get_tree().reload_current_scene()
+		_med_n = 0
+		_med_soma = 0.0
+		cfg.auto_leve = bool(cfg.auto_leve)
+		set_meta("medido", true)
+
+
+func _definir_perfil() -> void:
+	_qualidade_ini = str(cfg.qualidade)
+	var q := qualidade_real()
+	perfil = PERFIS[q].duplicate()
+	perfil["nome"] = q
+	det = float(perfil.det)
+
+
+## no PC o 3D e desenhado maior e reduzido com media de 4 pontos (bordas
+## lisas sem depender do antisserrilhado da placa); na TV BOX LEVE, menor
+func _preparar_tela3d() -> void:
+	if abs(float(perfil.escala) - 1.0) < 0.01:
+		return
+	vp3d = Viewport.new()
+	vp3d.render_target_v_flip = true
+	vp3d.render_target_update_mode = Viewport.UPDATE_ALWAYS
+	vp3d.usage = Viewport.USAGE_3D
+	vp3d.gui_disable_input = true
+	vp3d.shadow_atlas_size = 0
+	add_child(vp3d)
+	remove_child(camera)
+	vp3d.add_child(camera)
+	camera.current = true
+	var atras := CanvasLayer.new()
+	atras.layer = -1
+	add_child(atras)
+	tela3d = TextureRect.new()
+	tela3d.expand = true
+	tela3d.stretch_mode = TextureRect.STRETCH_SCALE
+	tela3d.rect_size = Vector2(W, H)
+	tela3d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tela3d.texture = vp3d.get_texture()
+	if float(perfil.escala) > 1.0:
+		var sm := ShaderMaterial.new()
+		sm.shader = Shader.new()
+		sm.shader.code = SHADER_REDUZ
+		tela3d.material = sm
+	atras.add_child(tela3d)
+	get_viewport().connect("size_changed", self, "_ajustar_tela3d")
+	_ajustar_tela3d()
+
+
+func _ajustar_tela3d() -> void:
+	if vp3d == null:
+		return
+	var real := get_viewport().size
+	if real.x < 8.0 or real.y < 8.0:
+		real = Vector2(W, H)
+	var alvo := real * float(perfil.escala)
+	var lim := 4096.0 if perfil.nome == "pc_max" else 3840.0
+	if alvo.x > lim:
+		alvo *= lim / alvo.x
+	vp3d.size = Vector2(round(alvo.x), round(alvo.y))
+	vp3d.get_texture().flags = Texture.FLAG_FILTER
+	if tela3d.material:
+		tela3d.material.set_shader_param("passo", Vector2(0.25, 0.25) / real)
 
 
 func _camada(pai: Node, metodo: String) -> Node2D:
@@ -344,6 +482,11 @@ func _carregar_cfg() -> void:
 	if not int(cfg.distancia) in OPCOES_DIST:
 		cfg.distancia = 60
 	cfg.desvios = bool(cfg.desvios)
+	cfg.auto_leve = bool(cfg.auto_leve)
+	if not str(cfg.pulo) in ["botao", "tapete"]:
+		cfg.pulo = "botao"
+	if not str(cfg.qualidade) in QUALIDADES:
+		cfg.qualidade = "auto"
 	cfg.dificuldade = int(clamp(int(cfg.dificuldade), 0, 2))
 	cfg.fichas_partida = int(clamp(int(cfg.fichas_partida), 1, 5))
 	cfg.creditos = int(clamp(int(cfg.creditos), 0, 999))
@@ -643,6 +786,8 @@ func _process(delta: float) -> void:
 	t += delta
 	t_estado += delta
 	_sintetizar_aos_poucos()
+	if not has_meta("medido"):
+		_medir_auto(delta)
 	match estado:
 		VITRINE:
 			_proc_vitrine(delta)
@@ -762,17 +907,28 @@ func _colisoes(k: int, c: Dictionary) -> void:
 				_pegou_milho(o)
 
 
+## PULO DE VERDADE: o Arduino le um tapete de contato e manda um aperto
+## cada vez que a crianca sai do chao
+func tapete() -> bool:
+	return cfg.pulo == "tapete"
+
+
 func _pular(k: int, do_jogador: bool) -> void:
 	var c: Dictionary = corr[k]
+	var real := do_jogador and tapete()
 	match c.fase:
 		"chao":
 			var janela: float = JANELA[int(cfg.dificuldade)]
+			if real:
+				janela = JANELA_TAPETE      # pulou de novo logo depois de cair: perfeito
 			var perf = c.tf <= janela and c.t_pouso > 0.0
 			if c.bot:
 				perf = c.perfeito_robo
 			_saltar(k, c, perf)
 		"ar":
-			if PULO_DUR - c.tf <= ANTES_DO_CHAO:
+			if real or PULO_DUR - c.tf <= ANTES_DO_CHAO:
+				# no tapete a crianca pode pular mais rapido que o boneco:
+				# guarda o pulo para quando ele cair (e nunca tropeca)
 				c.guardado = true
 			else:
 				c.afobado = int(c.afobado) + 1
@@ -1136,6 +1292,10 @@ func _fechar_menu() -> void:
 	menu_aberto = false
 	_salvar_cfg()
 	_tocar("menu", 0.8)
+	if qualidade_real() != str(perfil.nome):
+		# a qualidade muda as malhas e a tela 3D: monta o jogo de novo
+		get_tree().reload_current_scene()
+		return
 	if estado == VITRINE:
 		_mudar(VITRINE)     # distancia ou desvios podem ter mudado
 
@@ -1204,6 +1364,12 @@ func _menu_mudar(item: String, d: int) -> void:
 			cfg.dificuldade = int(clamp(int(cfg.dificuldade) + d, 0, 2))
 		"desvios":
 			cfg.desvios = not cfg.desvios
+		"pulo":
+			cfg.pulo = "tapete" if cfg.pulo == "botao" else "botao"
+		"qualidade":
+			var kq := QUALIDADES.find(str(cfg.qualidade))
+			cfg.qualidade = QUALIDADES[(kq + d + QUALIDADES.size()) % QUALIDADES.size()]
+			cfg.auto_leve = false        # voltando para AUTOMATICA, mede de novo
 		"vol_musica":
 			cfg.vol_musica = int(clamp(int(cfg.vol_musica) + d, 0, 10))
 		"vol_efeitos":
@@ -1234,6 +1400,15 @@ func _valor_menu(item: String) -> String:
 			return NOMES_DIF[int(cfg.dificuldade)]
 		"desvios":
 			return "LIGADOS" if cfg.desvios else "DESLIGADOS"
+		"pulo":
+			return "PULO DE VERDADE (TAPETE)" if tapete() else "APERTA O BOTÃO"
+		"qualidade":
+			var nq: String = NOMES_QUALIDADE[str(cfg.qualidade)]
+			if cfg.qualidade == "auto":
+				nq += " (%s)" % NOMES_QUALIDADE[qualidade_real()]
+			if qualidade_real() != str(perfil.nome):
+				nq += " · REINICIA AO SAIR"
+			return nq
 		"vol_musica":
 			return str(cfg.vol_musica)
 		"vol_efeitos":
@@ -1394,7 +1569,13 @@ func _xf(pos: Vector3, rot: Vector3 = Vector3.ZERO, esc: Vector3 = Vector3.ONE) 
 
 ## superficie de revolucao em volta do eixo Y. perfil: Vector2(raio, altura)
 ## de baixo para cima; ponto repetido = quina (normal dura)
+## numero de lados/aneis conforme o detalhe da qualidade
+func _q(n: int, minimo: int = 3) -> int:
+	return int(max(minimo, round(n * det)))
+
+
 func _torno(perfil: Array, lados: int) -> Array:
+	lados = _q(lados)
 	var v := PoolVector3Array()
 	var n := PoolVector3Array()
 	var uv := PoolVector2Array()
@@ -1422,18 +1603,25 @@ func _torno(perfil: Array, lados: int) -> Array:
 			uv.append(Vector2(float(j) / lados, 1.0 - float(i) / (np - 1)))
 	for j in lados:
 		for i in np - 1:
+			var p0: Vector2 = perfil[i]
+			var p1: Vector2 = perfil[i + 1]
+			if p0 == p1:
+				continue                    # quina dura: faixa sem area
 			var a = j * np + i
 			var b = (j + 1) * np + i
-			idx.append(a)
-			idx.append(a + 1)
-			idx.append(b)
-			idx.append(a + 1)
-			idx.append(b + 1)
-			idx.append(b)
+			if p0.x != 0.0:
+				idx.append(a)
+				idx.append(a + 1)
+				idx.append(b)
+			if p1.x != 0.0:
+				idx.append(a + 1)
+				idx.append(b + 1)
+				idx.append(b)
 	return [v, n, uv, idx]
 
 
 func _esfera(r: float, aneis: int = 10, lados: int = 16) -> Array:
+	aneis = _q(aneis, 3)
 	var p := []
 	for i in aneis + 1:
 		var a = -PI / 2 + PI * i / aneis
@@ -1458,6 +1646,7 @@ func _cilindro(r0: float, r1: float, h: float, lados: int = 14, tampas: bool = t
 
 
 func _toro(raio: float, grossura: float, lados: int = 18, aneis: int = 8) -> Array:
+	aneis = _q(aneis, 4)
 	var p := []
 	for i in aneis + 1:
 		var a = -PI / 2 + TAU * i / aneis
@@ -1481,6 +1670,7 @@ func _prisma(tam: Vector3) -> Array:
 
 ## tubo que segue uma linha de pontos (sobrancelha, boca, corda, tranca...)
 func _tubo(pts: Array, raios, lados: int = 8) -> Array:
+	lados = _q(lados)
 	var v := PoolVector3Array()
 	var n := PoolVector3Array()
 	var uv := PoolVector2Array()
@@ -1580,10 +1770,45 @@ void fragment() {
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	float k = mix(0.34, 0.8, smoothstep(0.0, 0.07, nl));
-	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * 0.28 * smoothstep(-0.3, 0.3, nl);
-	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * ATTENUATION * (k + rim);
+	// sombra de verdade (no PC) entra como mais um "lado escuro"
+	float aceso = smoothstep(0.0, 0.07, nl) * clamp(dot(ATTENUATION, vec3(0.3333)), 0.0, 1.0);
+	float k = mix(0.34, 0.8, aceso);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * 0.28 * smoothstep(-0.3, 0.3, nl) * aceso;
+	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * (k + rim);
 }
+"""
+
+## reduz a tela 3D grande (supersample) com a media de 4 pontos por pixel
+const SHADER_REDUZ := """shader_type canvas_item;
+uniform vec2 passo = vec2(0.0001);
+void fragment() {
+	vec4 c = texture(TEXTURE, UV + vec2(-passo.x, -passo.y));
+	c += texture(TEXTURE, UV + vec2(passo.x, -passo.y));
+	c += texture(TEXTURE, UV + vec2(-passo.x, passo.y));
+	c += texture(TEXTURE, UV + vec2(passo.x, passo.y));
+	COLOR = vec4(c.rgb * 0.25, 1.0);
+}
+"""
+
+## ceu, nuvens e sol: ficam sempre no fundo (desenhados na distancia maxima);
+## o alfa da cor diz a camada (1 = ceu, 0 = nuvem, na frente do ceu)
+const SHADER_CEU := """shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, ambient_light_disabled;
+void vertex() {
+	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	POSITION.z = POSITION.w * (0.99984 + 0.00006 * COLOR.a);
+}
+void fragment() { ALBEDO = COLOR.rgb; }
+"""
+
+## brilho do sol: soma luz por cima do ceu
+const SHADER_HALO := """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+void vertex() {
+	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	POSITION.z = POSITION.w * 0.99982;
+}
+void fragment() { ALBEDO = COLOR.rgb * COLOR.a; }
 """
 
 ## torcida: pula sem precisar de script (cada um no seu tempo)
@@ -1592,6 +1817,8 @@ render_mode specular_disabled, vertex_lighting;
 uniform float pulo = 0.12;
 void vertex() {
 	float f = WORLD_MATRIX[3].x * 1.7 + WORLD_MATRIX[3].z * 0.9;
+	// o alfa da cor marca os bracos: eles abanam
+	VERTEX.x += COLOR.a * sin(TIME * (6.0 + fract(f * 3.1) * 4.0) + f * 2.0) * 0.09 * clamp((VERTEX.y - 0.85) * 3.0, 0.0, 1.0);
 	VERTEX.y += abs(sin(TIME * (4.0 + fract(f) * 3.0) + f)) * pulo;
 }
 void fragment() { ALBEDO = COLOR.rgb; }
@@ -1682,22 +1909,28 @@ func _montar_materiais() -> void:
 
 	mat_cena = SpatialMaterial.new()
 	mat_cena.vertex_color_use_as_albedo = true
-	mat_cena.flags_vertex_lighting = true
+	mat_cena.flags_vertex_lighting = not perfil.luz_pixel
 	mat_cena.roughness = 1.0
+	mat_cena.metallic_specular = 0.0
 
 	# --- terra da pista com as faixas de cal ---
+	var tx := int(perfil.tex)          # 1 na TV Box, 2 no PC (texturas com o dobro de pontos)
+	var tn := 128 * tx
 	var tp := Image.new()
-	tp.create(128, 128, false, Image.FORMAT_RGB8)
+	tp.create(tn, tn, false, Image.FORMAT_RGB8)
 	tp.lock()
 	var larg_total := FAIXAS * LARG_FAIXA + 0.8
-	for y in 128:
-		for x in 128:
-			var xm = (x + 0.5) / 128.0 * larg_total - larg_total * 0.5
-			var c := Color("#C9935E").darkened(_ruido(x, y, 11) * 0.18)
-			if _ruido(x / 3, y / 3, 12) > 0.93:
+	for y in tn:
+		for x in tn:
+			var xm = (x + 0.5) / float(tn) * larg_total - larg_total * 0.5
+			var c := Color("#C9935E").darkened(_ruido(x, y, 11) * 0.16)
+			# manchas grandes de terra mais escura e mais clara
+			var mancha := _ruido(x / (6 * tx), y / (6 * tx), 16)
+			c = c.darkened(max(0.0, mancha - 0.6) * 0.35).lightened(max(0.0, 0.25 - mancha) * 0.25)
+			if _ruido(x / (3 * tx), y / (3 * tx), 12) > 0.93:
 				c = c.darkened(0.25)
-			if _ruido(x, y, 13) > 0.985:
-				c = Color("#E8D2B0")
+			if _ruido(x / tx, y / tx, 13) > 0.985:
+				c = Color("#E8D2B0")         # pedrinha
 			for f in FAIXAS + 1:
 				var xl = (f - FAIXAS * 0.5) * LARG_FAIXA
 				if abs(xm - xl) < 0.045 and _ruido(x, y, 14) > 0.12:
@@ -1709,18 +1942,25 @@ func _montar_materiais() -> void:
 	mat_cena_tex["pista"] = _mat_textura(tex_pista)
 
 	# --- grama ---
+	var gn := 64 * tx
 	var tg := Image.new()
-	tg.create(64, 64, false, Image.FORMAT_RGB8)
+	tg.create(gn, gn, false, Image.FORMAT_RGB8)
 	tg.lock()
-	for y in 64:
-		for x in 64:
-			var c := Color("#5BAE45").darkened(_ruido(x, y, 21) * 0.25).lightened(_ruido(x / 4, y / 4, 22) * 0.08)
-			if _ruido(x, y, 23) > 0.992:
+	for y in gn:
+		for x in gn:
+			# folhinhas: riscos em pe, uns mais claros e outros mais escuros
+			var fio := _ruido(x, y / (3 * tx), 25)
+			var c := Color("#5BAE45").darkened(_ruido(x, y, 21) * 0.18).lightened(_ruido(x / (4 * tx), y / (4 * tx), 22) * 0.1)
+			if fio > 0.8:
+				c = c.lightened(0.12)
+			elif fio < 0.15:
+				c = c.darkened(0.14)
+			if _ruido(x / tx, y / tx, 23) > 0.992:
 				c = [Color("#FFE15A"), Color("#FFFFFF"), Color("#FF7AA8")][int(_ruido(x, y, 24) * 3)]
 			tg.set_pixel(x, y, c)
 	tg.unlock()
 	var tex_grama := ImageTexture.new()
-	tex_grama.create_from_image(tg, Texture.FLAG_FILTER | Texture.FLAG_MIPMAPS | Texture.FLAG_REPEAT)
+	tex_grama.create_from_image(tg, Texture.FLAG_FILTER | Texture.FLAG_MIPMAPS | Texture.FLAG_REPEAT | Texture.FLAG_ANISOTROPIC_FILTER)
 	mat_cena_tex["grama"] = _mat_textura(tex_grama)
 
 	# --- sombra redonda (e poeira) ---
@@ -1756,8 +1996,9 @@ func _mat_textura(tx: Texture) -> SpatialMaterial:
 	var m := SpatialMaterial.new()
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = tx
-	m.flags_vertex_lighting = true
+	m.flags_vertex_lighting = not perfil.luz_pixel
 	m.roughness = 1.0
+	m.metallic_specular = 0.0
 	return m
 
 # =============================================================================
@@ -1766,6 +2007,7 @@ func _mat_textura(tx: Texture) -> SpatialMaterial:
 
 ## calota de esfera: do angulo a0 (0 = linha do equador) ate o topo
 func _calota(r: float, a0: float, aneis: int = 9, lados: int = 22) -> Array:
+	aneis = _q(aneis, 2)
 	var p := []
 	for i in aneis + 1:
 		var a = lerp(a0, PI / 2, float(i) / aneis)
@@ -1809,6 +2051,11 @@ func _rosto(x: float, y: float, fora: float = 0.003) -> Vector3:
 	return Vector3(x, y, sqrt(max(0.0, 0.0372 - x * x - y * y)) * 0.97 + fora)
 
 
+func _sem_sombra(g: GeometryInstance) -> GeometryInstance:
+	g.cast_shadow = GeometryInstance.SHADOW_CASTING_SETTING_OFF
+	return g
+
+
 func _mi(pai: Node, malha: Mesh, mat: Material, pos: Vector3 = Vector3.ZERO) -> MeshInstance:
 	var mi := MeshInstance.new()
 	mi.mesh = malha
@@ -1826,6 +2073,7 @@ func _rotulo3d(txt: String, tam: int, contorno: int, px: float, cor: Color) -> L
 	l.modulate = cor
 	l.shaded = false
 	l.double_sided = false
+	l.cast_shadow = GeometryInstance.SHADOW_CASTING_SETTING_OFF
 	return l
 
 
@@ -1839,6 +2087,7 @@ func _montar_boneco(k: int) -> Dictionary:
 	mat_liso.next_pass = null
 	var b := {"mat": mat_b, "mat_liso": mat_liso, "alfa": 1.0}
 	var raiz := Spatial.new()
+	raiz.name = "Boneco%d" % k
 	add_child(raiz)
 	raiz.visible = false
 	b["raiz"] = raiz
@@ -1846,6 +2095,8 @@ func _montar_boneco(k: int) -> Dictionary:
 	_mb_ini()
 	_mb_add(_plano(0.95, 0.95), Transform(), Color.white, Rect2(0, 0, 1, 1))
 	b["sombra"] = _mi(raiz, _mb_fim(), mat_sombra, Vector3(0, 0.012, 0))
+	_sem_sombra(b.sombra)
+	b.sombra.visible = int(perfil.sombra) == 0     # no PC a sombra e de verdade
 	# poeira dos pousos (fica no mundo, nao anda junto)
 	var po := CPUParticles.new()
 	po.emitting = false
@@ -1872,6 +2123,7 @@ func _montar_boneco(k: int) -> Dictionary:
 	rampa.set_color(1, Color(0.92, 0.8, 0.62, 0.0))
 	po.color_ramp = rampa
 	po.translation = Vector3(0, 0.08, 0)
+	_sem_sombra(po)
 	raiz.add_child(po)
 	b["poeira"] = po
 	var pulo := Spatial.new()
@@ -2322,15 +2574,19 @@ func _atualizar_camera(delta: float) -> void:
 	camera.translation = cam_pos + tr
 	camera.look_at(cam_alvo + tr * 0.5, Vector3.UP)
 	camera.fov = cam_fov
-	# o fundo (morros) acompanha a camera
+	# o fundo (morros) e o ceu acompanham a camera
 	fundo.translation.z = cam_pos.z
+	ceu.translation = cam_pos
 
 
 ## posicao na tela (2D) de um ponto do mundo 3D
 func _tela(p: Vector3) -> Vector2:
 	if camera == null or camera.is_position_behind(p):
 		return Vector2(-999, -999)
-	return camera.unproject_position(p)
+	var q := camera.unproject_position(p)
+	if vp3d != null:
+		q *= Vector2(W, H) / vp3d.size
+	return q
 
 # =============================================================================
 #  3D: O ARRAIAL (pista, barracas, bandeirinhas, torcida, fogueiras...)
@@ -2342,50 +2598,59 @@ var _rotulos_bar := 0
 
 
 func _montar_mundo() -> void:
+	var longe: float = perfil.longe
+	# o ceu e uma cupula desenhada (mais leve e igual em toda placa de video)
 	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var ceu := ProceduralSky.new()
-	ceu.sky_top_color = Color("#3D4FB8")
-	ceu.sky_horizon_color = Color("#FFB878")
-	ceu.sky_curve = 0.1
-	ceu.ground_horizon_color = Color("#FFB878")
-	ceu.ground_bottom_color = Color("#5E7F3A")
-	ceu.sun_color = Color("#FFE7B0")
-	ceu.sun_latitude = 7.0
-	ceu.sun_longitude = 0.0
-	ceu.sun_angle_min = 1.5
-	ceu.sun_angle_max = 9.0
-	ceu.sun_energy = 8.0
-	ceu.radiance_size = Sky.RADIANCE_SIZE_32
-	ceu.texture_size = ProceduralSky.TEXTURE_SIZE_512
-	env.background_sky = ceu
-	env.ambient_light_color = Color("#FFE0C0")
-	env.ambient_light_energy = 0.4
-	env.ambient_light_sky_contribution = 0.2
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = C_NEBLINA
+	env.ambient_light_color = Color("#F6D9C4")
+	env.ambient_light_energy = 0.46
 	env.fog_enabled = true
-	env.fog_color = Color("#FFBE88")
+	env.fog_color = C_NEBLINA
 	env.fog_sun_color = Color("#FFE0A8")
 	env.fog_sun_amount = 0.4
-	env.fog_depth_begin = 28.0
-	env.fog_depth_end = 88.0
+	env.fog_depth_begin = longe * 0.3
+	env.fog_depth_end = longe - 7.0
 	env.fog_depth_curve = 1.4
+	if perfil.brilho:
+		env.glow_enabled = true
+		env.glow_intensity = 0.7
+		env.glow_strength = 1.0
+		env.glow_bloom = 0.0
+		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+		env.glow_hdr_threshold = 0.93
+		env.set("glow_levels/1", false)
+		env.set("glow_levels/2", true)
+		env.set("glow_levels/3", true)
+		env.set("glow_levels/4", true)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	luz = DirectionalLight.new()
 	luz.rotation_degrees = Vector3(-40, 28, 0)
 	luz.light_color = Color("#FFF0DA")
-	luz.light_energy = 0.78
+	luz.light_energy = 0.8
+	if int(perfil.sombra) > 0:
+		luz.shadow_enabled = true
+		luz.shadow_color = Color(0.5, 0.42, 0.55)
+		luz.directional_shadow_mode = DirectionalLight.SHADOW_PARALLEL_2_SPLITS if int(perfil.sombra) == 1 else DirectionalLight.SHADOW_PARALLEL_4_SPLITS
+		luz.directional_shadow_max_distance = 24.0 if int(perfil.sombra) == 1 else 40.0
+		luz.directional_shadow_normal_bias = 0.6
+		luz.shadow_bias = 0.06
+		luz.directional_shadow_blend_splits = int(perfil.sombra) == 2
 	add_child(luz)
 	camera = Camera.new()
 	camera.fov = 62.0
-	camera.near = 0.1
-	camera.far = 95.0
+	camera.near = 0.2
+	camera.far = longe
 	add_child(camera)
 	camera.current = true
+	_montar_ceu()
 	cenario = Spatial.new()
+	cenario.name = "Arraial"
 	add_child(cenario)
 	no_obst = Spatial.new()
+	no_obst.name = "Obstaculos"
 	add_child(no_obst)
 	_montar_malhas_obst()
 
@@ -2396,10 +2661,10 @@ func _montar_mundo() -> void:
 	# chao: grama e a pista de terra
 	_mb_ini()
 	_mb_add(_grade(160.0, z0 - z1 + 60.0, 26, 44, Vector2(40, (z0 - z1 + 60.0) / 4.0)), _xf(Vector3(0, 0, (z0 + z1) * 0.5)), Color.white, Rect2(0, 0, 1, 1))
-	_mi(cenario, _mb_fim(), mat_cena_tex.grama)
+	_sem_sombra(_mi(cenario, _mb_fim(), mat_cena_tex.grama))
 	_mb_ini()
 	_mb_add(_grade(lt, z0 - z1, 2, 60, Vector2(1, (z0 - z1) / 3.0)), _xf(Vector3(0, 0.012, (z0 + z1) * 0.5)), Color.white, Rect2(0, 0, 1, 1))
-	_mi(cenario, _mb_fim(), mat_cena_tex.pista)
+	_sem_sombra(_mi(cenario, _mb_fim(), mat_cena_tex.pista))
 
 	# pedacos de 30 m (o que esta fora da camera nao e desenhado)
 	var z := z0
@@ -2473,20 +2738,141 @@ func _montar_mundo() -> void:
 	podio.add_child(rt)
 	# morros ao longe (acompanham a camera)
 	fundo = Spatial.new()
+	fundo.name = "Morros"
 	add_child(fundo)
 	_mb_ini()
+	var em := longe / 95.0
 	for i in 16:
 		var a = PI * (0.08 + 0.84 * i / 15.0)
-		var dd = 78.0 + (i % 3) * 6.0
-		_mb_add(_esfera(1.0, 6, 12), _xf(Vector3(cos(a) * dd, -6.0, -sin(a) * dd), Vector3.ZERO,
-			Vector3(rand_range(16, 26), rand_range(11, 18), rand_range(10, 16))), Color("#4F7A3A").darkened((i % 2) * 0.12))
+		var dd = (longe - 17.0) + (i % 3) * 6.0 * em
+		_mb_add(_esfera(1.0, 6, 12), _xf(Vector3(cos(a) * dd, -6.0 * em, -sin(a) * dd), Vector3.ZERO,
+			Vector3(rand_range(16, 26), rand_range(11, 18), rand_range(10, 16)) * em), Color("#4F7A3A").darkened((i % 2) * 0.12))
 	var mf := SpatialMaterial.new()
 	mf.vertex_color_use_as_albedo = true
 	mf.flags_unshaded = true
-	_mi(fundo, _mb_fim(), mf)
+	var morros := _mi(fundo, _mb_fim(), mf)
+	morros.cast_shadow = GeometryInstance.SHADOW_CASTING_SETTING_OFF
 	# particulas: lama e palha
 	respingo = _particulas(Color(0.4, 0.26, 0.14, 1.0), 14, 0.6, 2.2, 0.16)
 	brilho = _particulas(Color(0.98, 0.84, 0.4, 1.0), 16, 0.7, 2.6, 0.12)
+
+
+## cupula do ceu de por do sol, com nuvens e o sol; anda junto com a camera
+func _montar_ceu() -> void:
+	ceu = Spatial.new()
+	ceu.name = "Ceu"
+	add_child(ceu)
+	var r := 20.0
+	var sol_dir := Vector3(0, sin(deg2rad(7.0)), -cos(deg2rad(7.0)))
+	var v := PoolVector3Array()
+	var n := PoolVector3Array()
+	var c := PoolColorArray()
+	var idx := PoolIntArray()
+	var lados := _q(32, 12)
+	var faixas := [-0.35, -0.04, 0.0, 0.03, 0.08, 0.16, 0.28, 0.45, 0.65, 0.85, 1.0]   # seno da altura
+	var cores := [C_NEBLINA, C_NEBLINA, Color("#FFC08A"), Color("#FFB47E"), Color("#FCA285"), Color("#E98C96"),
+		Color("#B67DB0"), Color("#7D6DB8"), Color("#5559B5"), Color("#4049A8"), Color("#3A44A0")]
+	for j in lados + 1:
+		var ang = TAU * j / lados
+		for i in faixas.size():
+			var sy: float = faixas[i]
+			var cy := sqrt(max(0.0, 1.0 - sy * sy))
+			var d := Vector3(sin(ang) * cy, sy, -cos(ang) * cy)
+			v.append(d * r)
+			n.append(-d)
+			# perto do sol o ceu fica mais claro e quente
+			var perto: float = pow(max(0.0, d.dot(sol_dir)), 6.0)
+			var cor: Color = cores[i]
+			if sy > -0.01:
+				cor = cor.linear_interpolate(Color("#FFE2A8"), perto * 0.85)
+			cor.a = 1.0
+			c.append(cor)
+	var nf := faixas.size()
+	for j in lados:
+		for i in nf - 1:
+			var a = j * nf + i
+			var b = a + nf
+			idx.append_array(PoolIntArray([a, b, a + 1, a + 1, b, b + 1]))
+	# nuvens: bolos achatados, claros por cima e rosados por baixo
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for k in 14:
+		var az := rng.randf_range(-PI, PI)
+		if abs(az) < 0.25:
+			az += 0.5 * sign(az + 0.001)       # nao tampa o sol
+		var alt := rng.randf_range(0.05, 0.22)
+		var base := Vector3(sin(az) * cos(alt), sin(alt), -cos(az) * cos(alt)) * (r * 0.92)
+		var lado := Vector3(cos(az), 0, sin(az))
+		var tam := rng.randf_range(1.1, 2.2)
+		for b in 5:
+			var o = lado * (b - 2) * tam * 0.55 + Vector3(0, (1.0 - abs(b - 2) * 0.45) * tam * 0.25, 0)
+			var rb := tam * (0.55 - abs(b - 2) * 0.1)
+			var esf := _esfera(rb, 4, 8)
+			var bv: PoolVector3Array = esf[0]
+			var bi: PoolIntArray = esf[3]
+			var ini := v.size()
+			for q in bv.size():
+				var pq: Vector3 = bv[q]
+				pq.y *= 0.45
+				v.append(base + o + pq)
+				n.append(Vector3.UP)
+				var cc := Color("#F7A7A0").linear_interpolate(Color("#FFE9DA"), clamp(pq.y / rb * 2.2 + 0.4, 0.0, 1.0))
+				cc.a = 0.0
+				c.append(cc)
+			for q in bi.size():
+				idx.append(ini + bi[q])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_INDEX] = idx
+	var malha := ArrayMesh.new()
+	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var sm := ShaderMaterial.new()
+	sm.shader = Shader.new()
+	sm.shader.code = SHADER_CEU
+	var mi := _mi(ceu, malha, sm)
+	mi.cast_shadow = GeometryInstance.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 16384.0
+	# o sol: disco claro e um halo que soma luz
+	var hv := PoolVector3Array()
+	var hc := PoolColorArray()
+	var hi := PoolIntArray()
+	var lado1 := Vector3(1, 0, 0)
+	var lado2 := sol_dir.cross(lado1).normalized()
+	var centro := sol_dir * (r * 0.9)
+	var seg := _q(28, 12)
+	# disco e halo em aneis: (raio de dentro, raio de fora, cor); o alfa some para fora
+	var aneis := [[0.0, 0.8, Color(1.0, 0.98, 0.88, 1.0), Color(1.0, 0.96, 0.82, 1.0)],
+		[0.8, 0.95, Color(1.0, 0.96, 0.82, 1.0), Color(1.0, 0.85, 0.55, 0.55)],
+		[0.95, 2.6, Color(1.0, 0.85, 0.55, 0.55), Color(1.0, 0.7, 0.4, 0.12)],
+		[2.6, 6.0, Color(1.0, 0.7, 0.4, 0.12), Color(1.0, 0.6, 0.4, 0.0)]]
+	for an in aneis:
+		var ini := hv.size()
+		for j in seg + 1:
+			var a = TAU * j / seg
+			var dd: Vector3 = lado1 * cos(a) + lado2 * sin(a)
+			hv.append(centro + dd * float(an[0]))
+			hc.append(an[2])
+			hv.append(centro + dd * float(an[1]))
+			hc.append(an[3])
+		for j in seg:
+			var a = ini + j * 2
+			hi.append_array(PoolIntArray([a, a + 1, a + 2, a + 1, a + 3, a + 2]))
+	var arr2 := []
+	arr2.resize(Mesh.ARRAY_MAX)
+	arr2[Mesh.ARRAY_VERTEX] = hv
+	arr2[Mesh.ARRAY_COLOR] = hc
+	arr2[Mesh.ARRAY_INDEX] = hi
+	var malha2 := ArrayMesh.new()
+	malha2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr2)
+	var sh := ShaderMaterial.new()
+	sh.shader = Shader.new()
+	sh.shader.code = SHADER_HALO
+	var mh := _mi(ceu, malha2, sh)
+	mh.cast_shadow = GeometryInstance.SHADOW_CASTING_SETTING_OFF
+	mh.extra_cull_margin = 16384.0
 
 
 func _particulas(cor: Color, qtd: int, vida: float, vel: float, tam: float) -> CPUParticles:
@@ -2508,6 +2894,7 @@ func _particulas(cor: Color, qtd: int, vida: float, vel: float, tam: float) -> C
 	p.initial_velocity_random = 0.5
 	p.scale_amount_random = 0.5
 	p.color = cor
+	_sem_sombra(p)
 	add_child(p)
 	return p
 
@@ -2611,7 +2998,7 @@ func _montar_pedaco(za: float, zb: float, meia: float, nb: int) -> void:
 	_mb_ini()
 	for l in lamp_v:
 		_mb_add(_esfera(0.055, 4, 6), _xf(l[0]), l[1])
-	_mi(cenario, _mb_fim(), mat_fogo)
+	_sem_sombra(_mi(cenario, _mb_fim(), mat_fogo))
 	# torcida atras da cerca
 	_torcida(za, zb, meia)
 
@@ -2674,7 +3061,7 @@ func _fogueira(pos: Vector3) -> void:
 	_mb_add(_cilindro(0.34, 0.0, 1.0, 7), _xf(Vector3(0, 0.5, 0)), Color("#FF6A1F"))
 	_mb_add(_cilindro(0.22, 0.0, 0.8, 7), _xf(Vector3(0.06, 0.42, 0.06)), Color("#FFB627"))
 	_mb_add(_cilindro(0.12, 0.0, 0.55, 6), _xf(Vector3(-0.04, 0.3, 0.02)), Color("#FFF1A8"))
-	_mi(fogo, _mb_fim(), mat_fogo)
+	_sem_sombra(_mi(fogo, _mb_fim(), mat_fogo))
 	_mv = mb_ant[0]
 	_mn = mb_ant[1]
 	_mc = mb_ant[2]
@@ -2694,57 +3081,85 @@ func _fogueira(pos: Vector3) -> void:
 	fa.initial_velocity = 1.2
 	fa.color = Color(1.0, 0.7, 0.3, 1.0)
 	fa.translation = pos + Vector3(0, 0.8, 0)
+	_sem_sombra(fa)
 	cenario.add_child(fa)
 
 
 func _torcida(za: float, zb: float, meia: float) -> void:
 	var cores_cam := [Color("#E53935"), Color("#2F7DE1"), Color("#FFD23F"), Color("#3BB54A"), Color("#FF8A1F"), Color("#B07CFF"), Color("#FF6FAE"), Color("#FFFFFF")]
 	var peles := [Color("#F1C27D"), Color("#E0A47A"), Color("#C68642"), Color("#8D5524"), Color("#FFDBB4")]
+	var dens: float = perfil.torcida
 	var xs := []
 	for lado in [-1, 1]:
 		var z := za - rand_range(0.2, 1.0)
 		while z > zb:
-			if randf() < 0.88:
-				xs.append([Vector3(lado * (meia + rand_range(0.85, 1.35)), 0, z), rand_range(0.85, 1.15)])
-				if randf() < 0.4:
+			if randf() < 0.88 * min(1.0, dens):
+				var e := rand_range(0.85, 1.15) if randf() > 0.22 else rand_range(0.66, 0.76)   # tem crianca tambem
+				xs.append([Vector3(lado * (meia + rand_range(0.85, 1.35)), 0, z), e])
+				if randf() < 0.45 * dens:
 					xs.append([Vector3(lado * (meia + rand_range(1.6, 2.1)), 0, z + rand_range(-0.4, 0.4)), rand_range(0.95, 1.2)])
+				if dens > 1.0 and randf() < (dens - 1.0) * 1.5:
+					xs.append([Vector3(lado * (meia + rand_range(2.4, 2.9)), 0, z + rand_range(-0.4, 0.4)), rand_range(1.0, 1.25)])
 			z -= rand_range(0.7, 1.25)
 	if xs.empty():
 		return
 	if not _malhas.has("pessoa_corpo"):
+		var sem := Color(1, 1, 1, 0)      # alfa 0: parado; alfa 1: braco que abana
 		_mb_ini()
-		_mb_add(_cilindro(0.17, 0.2, 0.75, 8), _xf(Vector3(0, 0.45, 0)), Color.white)
-		_mb_add(_esfera(0.17, 4, 8), _xf(Vector3(0, 0.82, 0)), Color.white)
+		_mb_add(_cilindro(0.17, 0.2, 0.75, 8), _xf(Vector3(0, 0.45, 0)), sem)
+		_mb_add(_esfera(0.2, 4, 8), _xf(Vector3(0, 0.82, 0), Vector3.ZERO, Vector3(1, 0.5, 1)), sem)
 		for lado in [-1, 1]:
-			_mb_add(_cilindro(0.05, 0.05, 0.45, 5), _xf(Vector3(lado * 0.22, 1.02, 0.02), Vector3(0, 0, -lado * 0.45)), Color.white)
-		_mb_add(_cilindro(0.17, 0.15, 0.25, 8), _xf(Vector3(0, 0.12, 0)), Color("#4A5A8A"))
+			_mb_add(_cilindro(0.05, 0.055, 0.45, 5), _xf(Vector3(lado * 0.22, 1.02, 0.02), Vector3(0, 0, -lado * 0.45)), Color.white)
+		_mb_add(_cilindro(0.17, 0.15, 0.25, 8), _xf(Vector3(0, 0.12, 0)), Color(0.42, 0.45, 0.62, 0))
 		_malhas["pessoa_corpo"] = _mb_fim()
 		_mb_ini()
-		_mb_add(_esfera(0.16, 5, 8), _xf(Vector3(0, 1.08, 0)), Color.white)
-		_mb_add(_calota(0.168, -0.2, 4, 8), _xf(Vector3(0, 1.09, -0.02), Vector3(-0.4, 0, 0)), Color(0.25, 0.17, 0.12))
+		_mb_add(_esfera(0.16, 5, 8), _xf(Vector3(0, 1.08, 0)), sem)
+		_mb_add(_calota(0.168, -0.2, 4, 8), _xf(Vector3(0, 1.09, -0.02), Vector3(-0.4, 0, 0)), Color(0.25, 0.17, 0.12, 0))
 		for lado in [-1, 1]:
 			_mb_add(_esfera(0.055, 3, 6), _xf(Vector3(lado * 0.33, 1.2, 0.04)), Color.white)
 		_malhas["pessoa_cabeca"] = _mb_fim()
+		_mb_ini()
+		_mb_add(_cilindro(0.27, 0.27, 0.016, 12), _xf(Vector3(0, 1.17, -0.01), Vector3(-0.12, 0, 0)), Color(1, 1, 1, 0))
+		_mb_add(_cilindro(0.135, 0.11, 0.13, 10), _xf(Vector3(0, 1.24, -0.02), Vector3(-0.12, 0, 0)), Color(1, 1, 1, 0))
+		_mb_add(_cilindro(0.138, 0.134, 0.03, 10), _xf(Vector3(0, 1.195, -0.015), Vector3(-0.12, 0, 0)), Color(0.85, 0.25, 0.2, 0))
+		_malhas["pessoa_chapeu"] = _mb_fim()
 		var sh := Shader.new()
 		sh.code = SHADER_TORCIDA
 		_malhas["mat_torcida"] = ShaderMaterial.new()
 		_malhas["mat_torcida"].shader = sh
-	for parte in ["pessoa_corpo", "pessoa_cabeca"]:
+	var com_chapeu := []
+	for i in xs.size():
+		if (i * 5 + int(abs(xs[i][0].z) * 7.0)) % 5 < 2:
+			com_chapeu.append(xs[i])
+	for parte in ["pessoa_corpo", "pessoa_cabeca", "pessoa_chapeu"]:
+		var lista: Array = com_chapeu if parte == "pessoa_chapeu" else xs
+		if lista.empty():
+			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.color_format = MultiMesh.COLOR_8BIT
 		mm.mesh = _malhas[parte]
-		mm.instance_count = xs.size()
-		for i in xs.size():
-			var p: Vector3 = xs[i][0]
-			var e: float = xs[i][1]
-			var rot := -sign(p.x) * PI / 2.0 + rand_range(-0.3, 0.3)
+		mm.instance_count = lista.size()
+		for i in lista.size():
+			var p: Vector3 = lista[i][0]
+			var e: float = lista[i][1]
+			var rs := RandomNumberGenerator.new()
+			rs.seed = int(abs(p.z) * 1000.0) + int(abs(p.x) * 100.0)
+			var rot := -sign(p.x) * PI / 2.0 + rs.randf_range(-0.3, 0.3)
 			mm.set_instance_transform(i, Transform(Basis(Vector3(0, rot, 0)).scaled(Vector3.ONE * e), p))
-			var cor: Color = cores_cam[(i * 7 + int(abs(p.z) * 3.0)) % cores_cam.size()] if parte == "pessoa_corpo" else peles[(i * 3 + int(abs(p.z))) % peles.size()]
+			var cor: Color
+			if parte == "pessoa_corpo":
+				cor = cores_cam[(i * 7 + int(abs(p.z) * 3.0)) % cores_cam.size()]
+			elif parte == "pessoa_cabeca":
+				cor = peles[(i * 3 + int(abs(p.z))) % peles.size()]
+			else:
+				cor = Color("#E9C46A").linear_interpolate(Color("#F4DDA0"), rs.randf())
 			mm.set_instance_color(i, cor)
 		var mmi := MultiMeshInstance.new()
 		mmi.multimesh = mm
 		mmi.material_override = _malhas.mat_torcida
+		if int(perfil.sombra) < 2:
+			mmi.cast_shadow = GeometryInstance.SHADOW_CASTING_SETTING_OFF
 		cenario.add_child(mmi)
 
 
@@ -3042,9 +3457,9 @@ func _d_hud(ci: Node2D) -> void:
 	var parado := estado == CORRIDA and t - _t_ultimo_aperto > INATIVO_AVISO
 	var txt := ""
 	if parado:
-		txt = "APERTE O BOTÃO PARA PULAR!"
+		txt = "PULE! PULE! PULE!" if tapete() else "APERTE O BOTÃO PARA PULAR!"
 	elif estado == CORRIDA and t_corrida < 4.5:
-		txt = "APERTE QUANDO O SACO TOCAR O CHÃO!"
+		txt = "PULE SEM PARAR: VAI MAIS LONGE!" if tapete() else "APERTE QUANDO O SACO TOCAR O CHÃO!"
 	elif estado == CORRIDA and cfg.desvios and t_corrida < 9.0:
 		txt = "PARA OS LADOS: DESVIE DO FENO!"
 	if txt != "":
@@ -3154,7 +3569,7 @@ func _tela_vitrine(ci: CanvasItem) -> void:
 	if t - _t_sem_ficha < 0.4:
 		cr.position.x += sin(t * 60.0) * 10.0
 	_painel(ci, cr, C_AMARELO.linear_interpolate(C_BRANCO, pisca * 0.35), C_TINTA, 6, 50, 10.0)
-	var chamada := "APERTE O BOTÃO PARA CORRER!"
+	var chamada := "PULE NO TAPETE PARA CORRER!" if tapete() else "APERTE O BOTÃO PARA CORRER!"
 	if sem:
 		chamada = "INSIRA A FICHA PARA CORRER!"
 		if int(cfg.fichas_partida) > 1:
@@ -3166,10 +3581,12 @@ func _cartao_como_jogar(ci: CanvasItem, r: Rect2, a: float) -> void:
 	_painel(ci, r, _ca(C_CREME, a), _ca(C_TINTA, a))
 	_txt(ci, "titulo", 48, Vector2(r.position.x + r.size.x * 0.5, r.position.y + 60), "COMO JOGAR", _ca(C_TINTA, a))
 	var itens := [["APERTE E PULE", "Cada aperto é um pulo", C_AZUL], ["NO CHÃO = PERFEITO", "Aperte quando o saco cai", C_VERDE]]
+	if tapete():
+		itens = [["PULE DE VERDADE", "Cada pulo seu é um pulo dele", C_AZUL], ["SEM PARAR = PERFEITO", "Emende um pulo no outro", C_VERDE]]
 	if cfg.desvios:
 		itens.append(["DESVIE DO FENO", "Para os lados: troque de faixa", C_LARANJA])
 		itens.append(["PEGUE O MILHO", "Quantos você consegue?", C_ROXO])
-	elif int(cfg.dificuldade) > 0:
+	elif int(cfg.dificuldade) > 0 and not tapete():
 		itens.append(["CALMA NO AR!", "Apertou demais? Tropeça", C_VERMELHO])
 	var cols := itens.size()
 	for k in cols:
@@ -3279,7 +3696,7 @@ func _tela_fim(ci: CanvasItem) -> void:
 		_txt(ci, "forte", 26, Vector2(cx, r.position.y + 596), "TROPEÇOS: %d   ·   NO FENO: %d   ·   ATOLOU: %d" % [int(c.tropecos), int(c.fenos), int(c.lamas)], Color("#8A6A55"))
 	if t_estado > 3.0:
 		var pisca := 0.55 + 0.45 * sin(t * 5.0)
-		var txt := "APERTE O BOTÃO PARA CORRER DE NOVO" if _pode_jogar() else "INSIRA A FICHA PARA CORRER DE NOVO"
+		var txt := ("PULE PARA CORRER DE NOVO" if tapete() else "APERTE O BOTÃO PARA CORRER DE NOVO") if _pode_jogar() else "INSIRA A FICHA PARA CORRER DE NOVO"
 		_txt(ci, "titulo", _cabe("titulo", 30, txt, r.size.x - 60), Vector2(cx, r.end.y - 52), txt, _ca(C_TINTA, pisca))
 
 
@@ -3292,10 +3709,10 @@ func _tela_menu(ci: CanvasItem) -> void:
 	var y0 := r.position.y + 136
 	for k in ITENS_MENU.size():
 		var item: String = ITENS_MENU[k]
-		var y = y0 + k * 56
+		var y = y0 + k * 48
 		var sel = k == menu_i
 		if sel:
-			_painel(ci, Rect2(r.position.x + 36, y - 25, r.size.x - 72, 50), C_AMARELO, C_TINTA, 4, 25, 0.0)
+			_painel(ci, Rect2(r.position.x + 36, y - 22, r.size.x - 72, 44), C_AMARELO, C_TINTA, 4, 22, 0.0)
 		_txt(ci, "forte", 27, Vector2(r.position.x + 70, y), ROTULOS_MENU[item], C_TINTA, -1)
 		var v := _valor_menu(item)
 		if v != "":
@@ -3313,7 +3730,7 @@ func _tela_menu(ci: CanvasItem) -> void:
 		"aprendida" if cod_ficha != "" else "tecla F", "aprendido" if cod_servico != "" else "não"]
 	_txt(ci, "texto", _cabe("texto", 22, info, r.size.x - 60), Vector2(W / 2.0, r.end.y - 36), info, Color("#8A6A55"))
 	if t - _t_menu_msg < 2.0:
-		var rm := Rect2(W / 2.0 - 360, r.end.y - 160, 720, 64)
+		var rm := Rect2(W / 2.0 - 360, r.end.y - 152, 720, 60)
 		_painel(ci, rm, C_VERDE, C_TINTA, 5, 32, 6.0)
 		_txt(ci, "titulo", 28, rm.position + rm.size * 0.5, menu_msg, C_BRANCO, 0, 3)
 

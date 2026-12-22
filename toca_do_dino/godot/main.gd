@@ -23,6 +23,9 @@ extends Node2D
 ##    sem aprender: controle = botoes 1, 2, 3... na ordem de leitura;
 ##                  teclado  = Q W E / A S D / Z X C, o numerico
 ##                  (7 8 9 / 4 5 6 / 1 2 3) e, com 5 ou 6 buracos, 1 a 6.
+##  ARDUINO: a placa de arduino/toca_do_dino_arduino (Leonardo ou Pro Micro)
+##  vira um teclado USB e manda Q W E A S D Z X C, um por buraco, na ordem de
+##  leitura (com 5 buracos, da esquerda para a direita): funciona sem aprender.
 ##  CONFIGURACAO: tecla 9 do controle remoto, F1 ou M (ou o botao de servico).
 ##  FICHA: tecla F ou a entrada do moedeiro.  Esc: volta para a vitrine.
 ##  F11 ou Alt+Enter: tela cheia / janela (PC).
@@ -51,7 +54,7 @@ const ESPERA_APRENDER := 8.0
 ## teclas padrao, na ordem de leitura dos buracos (de cima para baixo,
 ## da esquerda para a direita)
 const TECLAS := {
-	5: [[KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T], [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]],
+	5: [[KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T], [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5], [KEY_Q, KEY_W, KEY_E, KEY_A, KEY_S]],
 	6: [[KEY_Q, KEY_W, KEY_E, KEY_A, KEY_S, KEY_D], [KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_1, KEY_KP_2, KEY_KP_3],
 		[KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]],
 	9: [[KEY_Q, KEY_W, KEY_E, KEY_A, KEY_S, KEY_D, KEY_Z, KEY_X, KEY_C],

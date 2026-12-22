@@ -20,6 +20,8 @@ var tp := 0.0
 var fotos := {}
 var corrida_n := 0          # 0: robo perfeito, desviando (tropeco, feno e lama de proposito); 1: sem desvios, so pulo bom
 var tempo_1 := 0.0
+var tempo_2 := 0.0
+var t_tapete := 0.0
 var afobou := false
 var viu_caido := false
 var viu_guardado := false
@@ -37,6 +39,11 @@ func _ready() -> void:
 			# so gera o icone (ferramentas/gerar_icone.gd) e sai
 			set_process(false)
 			add_child(load("res://ferramentas/gerar_icone.gd").new())
+			return
+		if a == "--medir":
+			# so mede o peso do jogo (ferramentas/medir.gd) e sai
+			set_process(false)
+			add_child(load("res://ferramentas/medir.gd").new())
 			return
 	for a in OS.get_cmdline_args():
 		if a.begins_with("--capturas="):
@@ -207,20 +214,27 @@ func _process(delta: float) -> void:
 					checar(m.milhos > 0, "pegou milhos: %d de %d" % [m.milhos, m.milhos_total])
 					checar(int(c.perfeitos) >= int(c.pulos) - 6, "pulos perfeitos: %d de %d" % [int(c.perfeitos), int(c.pulos)])
 					checar(viu_guardado, "apertar um pouquinho antes de cair tambem vale perfeito")
-				else:
+				elif corrida_n == 1:
 					checar(int(c.perfeitos) == 0, "apertando atrasado nao tem pulo perfeito")
 					checar(int(c.faixa) == Main.FAIXA_JOGADOR, "sem desvios as setas nao trocam de faixa")
 					checar(m.tempo_final > tempo_1, "so pulo bom e mais lento (%.1f s > %.1f s)" % [m.tempo_final, tempo_1])
 					checar(not m.novo_recorde and m.pos_recorde == 1, "segundo tempo entra em 2º nos recordes")
+					tempo_2 = m.tempo_final
+				else:
+					checar(int(c.tropecos) == 0, "PULO DE VERDADE: pular rapido demais nunca derruba")
+					checar(int(c.perfeitos) >= int(c.pulos) - 2, "PULO DE VERDADE: emendando os pulos e perfeito (%d de %d)" % [int(c.perfeitos), int(c.pulos)])
+					checar(m.tempo_final < tempo_2, "PULO DE VERDADE: pular sem parar e mais rapido (%.1f s < %.1f s)" % [m.tempo_final, tempo_2])
 				corrida_n += 1
-				if corrida_n < 2:
+				if corrida_n < 3:
 					m.cfg.desvios = false
+					m.cfg.pulo = "tapete" if corrida_n == 2 else "botao"
 					tecla(KEY_SPACE)
 					checar(m.estado == Main.CONTAGEM, "botao no fim comeca outra corrida")
 					checar(m.obst.empty(), "DESVIOS DESLIGADOS: pista sem obstaculos")
 					passo = 3
 					tp = 0.0
 				else:
+					m.cfg.pulo = "botao"
 					m.cfg.desvios = true
 					tecla(KEY_ESCAPE)
 					checar(m.estado == Main.VITRINE, "Esc volta para a vitrine")
@@ -342,6 +356,13 @@ func _process(delta: float) -> void:
 ## (sem desvios) aperta sempre atrasado e tenta trocar de faixa
 func _robo() -> void:
 	var c: Dictionary = m.corr[3]
+	if corrida_n == 2:
+		# PULO DE VERDADE: o "Arduino" manda um pulo a cada 0,27 s, mais rapido
+		# que o boneco (0,4 s no ar), sem olhar a tela
+		if m.t - t_tapete >= 0.27:
+			t_tapete = m.t
+			tecla(KEY_SPACE)
+		return
 	if corrida_n == 1:
 		if c.fase == "chao" and float(c.tf) > 0.3:
 			tecla(KEY_SPACE)

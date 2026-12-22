@@ -9,6 +9,8 @@ Jogo de martelar para **1 criança por vez**, na TV, com **botões arcade**. Os 
 | `godot/fontes/` | fontes **Unbounded** e **Sora** (licença livre OFL) |
 | `godot/ferramentas/teste_auto.gd` | autoteste: joga sozinho e confere tudo (seção 5) |
 | `godot/ferramentas/gerar_icone.gd` | gera o ícone com a arte do jogo |
+| `godot/ferramentas/medir.gd` | mede o peso do jogo (quadros por segundo, desenhos, memória) |
+| `arduino/toca_do_dino_arduino/` | programa do Arduino (Leonardo / Pro Micro) que lê as marteladas nas tocas — seção 2b |
 | `gerar_apk.bat` / `gerar_exe.bat` | geram o APK da TV Box e o `.exe` do PC (Windows) |
 
 > O nome aparece em poucos lugares do `main.gd` (logo, títulos e `config/name` no `project.godot`): dá para trocar sem mexer no jogo.
@@ -38,9 +40,37 @@ O encoder USB dos botões arcade aparece para a TV Box como **teclado** ou como 
 
 **Sem configurar nada:**
 - **controle:** botões 1, 2, 3… na ordem de leitura das tocas (da esquerda para a direita, de cima para baixo);
-- **teclado:** Q W E / A S D / Z X C, o teclado numérico (7 8 9 / 4 5 6 / 1 2 3) e, com 5 ou 6 tocas, também 1 a 6.
+- **teclado:** Q W E / A S D / Z X C (com 5 tocas, Q W E A S da esquerda para a direita), o teclado numérico (7 8 9 / 4 5 6 / 1 2 3) e, com 5 ou 6 tocas, também 1 a 6.
 
 **APRENDER BOTÕES** (no menu): a TV pede um botão de cada vez — cada **toca** (na ordem em que acendem na tela), depois a **entrada do moedeiro** (ficha) e o **botão de serviço** (abre o menu). Um botão não vale para duas tocas. A máquina não tem moedeiro ou botão de serviço? Espere 8 s e ele pula. Depois de aprender, as teclas de fábrica deixam de valer; **BOTÕES DE FÁBRICA** volta para o padrão acima.
+
+## 2b. Arduino (marteladas nas tocas de verdade)
+
+O Arduino lê as tocas da máquina e vira um **teclado USB**: a TV Box e o Windows reconhecem sozinhos, sem instalar nada, e ele manda **Q W E A S D Z X C** (uma tecla por toca), que o jogo entende com 5, 6 ou 9 tocas **sem precisar aprender botões**.
+
+**Placa:** precisa ter USB próprio (chip **ATmega32U4**): **Arduino Leonardo**, **Arduino Micro** ou **Pro Micro 5 V / 16 MHz**. Uno e Nano **não** viram teclado. No Arduino IDE, abra `arduino/toca_do_dino_arduino/toca_do_dino_arduino.ino`, escolha a placa **Arduino Leonardo** (serve para o Pro Micro 5 V) e grave.
+
+**Sensor de cada toca** (`USAR_PIEZO` no começo do programa):
+- `0` = **botão arcade, micro chave ou contato** embaixo da tampa: um fio no pino e o outro no GND, sem resistor;
+- `1` = **disco piezo** colado embaixo da tampa (sente a martelada): fio vermelho no pino, preto no GND e um **resistor de 1 MΩ** entre o pino e o GND. A martelada treme a mesa toda: o programa escuta todas as tocas por 3 ms e fica só com a batida mais forte.
+
+| Toca (ordem de leitura da tela) | Tecla | Pino com botão | Pino com piezo |
+|------|-------|----------------|----------------|
+| 1 | Q | 2 | A0 |
+| 2 | W | 3 | A1 |
+| 3 | E | 4 | A2 |
+| 4 | A | 5 | A3 |
+| 5 | S | 6 | 4 (A6) |
+| 6 | D | 7 | 6 (A7) |
+| 7 | Z | 8 | 8 (A8) |
+| 8 | X | 9 | 9 (A9) |
+| 9 | C | 10 | 10 (A10) |
+| moedeiro (pulso para o GND) | F | 0 (RX) | 0 (RX) |
+| botão de serviço | F1 | 1 (TX) | 1 (TX) |
+
+Ordem das tocas: de cima para baixo, da esquerda para a direita (com 5 tocas, que ficam numa fileira só, da esquerda para a direita). Com menos tocas, ligue só as primeiras e ajuste `QTD_TOCAS`.
+
+Outros ajustes no começo do programa: `LIMIAR` (força mínima da batida no piezo; suba se disparar sozinho), `ESPERA_MESMA_MS` (a mesma toca não conta duas vezes seguidas), `ESPERA_OUTRA_MS` (tremida que passa para a toca vizinha não conta), `PULSOS_POR_FICHA` (moedeiro). Com `DEPURAR 1`, o **Monitor Serial** (115200) mostra cada batida e a força dela — bom para acertar o `LIMIAR`. O LED da placa pisca a cada batida.
 
 ## 3. Menu do operador
 

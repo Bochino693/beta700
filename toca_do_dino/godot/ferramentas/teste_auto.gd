@@ -29,6 +29,11 @@ func _ready() -> void:
 			set_process(false)
 			add_child(load("res://ferramentas/gerar_icone.gd").new())
 			return
+		if a == "--medir":
+			# so mede o peso do jogo (ferramentas/medir.gd) e sai
+			set_process(false)
+			add_child(load("res://ferramentas/medir.gd").new())
+			return
 	for a in OS.get_cmdline_args():
 		if a.begins_with("--capturas="):
 			capturas = a.substr(11, a.length() - 11)
