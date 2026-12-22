@@ -15,9 +15,11 @@ extends Node2D
 ##
 ##  O JOGO E 3D, VISTO DO ALTO: tocas num terreiro de terra no meio da selva
 ##  (palmeiras, araucarias, samambaias, moitas, lagoa com taboas,
-##  brontossauro passeando, pterodatilos voando). Os dinos sao bonecos 3D facetados (cada
-##  face com a sua luz, contorno de desenho animado) que se mexem inteiros:
-##  cabeca, queixo, olhos, sobrancelhas e bracos. O martelo e 3D: desce,
+##  brontossauro passeando, pterodatilos voando). Os dinos sao FILHOTES 3D
+##  facetados (cada face com a sua luz, contorno de desenho animado): cabeca
+##  grande e redonda, olhos enormes com brilho, bochechas rosadas, sorriso
+##  com dois dentinhos, barriga oval. Mexem cabeca, queixo (a boca abre e
+##  mostra a linguinha), olhos, sobrancelhas e bracos. O martelo e 3D: desce,
 ##  achata o dino, da galo, olho em X, estrelinhas, poeira e tremor; o
 ##  capacete sai voando.
 ##
@@ -49,7 +51,7 @@ extends Node2D
 ##  F11 ou Alt+Enter: tela cheia / janela (PC).
 ## ============================================================================
 
-const VERSAO := "2.0"
+const VERSAO := "2.1"
 const W := 1920.0
 const H := 1080.0
 const MIX := 22050          # taxa dos sons sintetizados
@@ -1698,14 +1700,27 @@ func _bloco(tam: Vector3, ch: float = 0.2, lados: int = 8) -> Array:
 	return [vs, f[1], f[2]]
 
 
-func _bola(r: float, aneis: int = 3, lados: int = 7) -> Array:
+func _bola(r: float, aneis: int = 3, lados: int = 7, giro: float = 0.3) -> Array:
 	var p := []
 	for i in aneis + 1:
 		var a = -PI / 2 + PI * i / aneis
 		p.append(Vector2(cos(a) * r, sin(a) * r))
 	p[0].x = 0.0
 	p[aneis].x = 0.0
-	return _torno(p, lados, 0.3)
+	return _torno(p, lados, giro)
+
+
+## bola com a face da frente (+Z) inteira, raios diferentes em x, y, z
+func _ovo(pos: Vector3, raios: Vector3, aneis: int = 5, lados: int = 12, rot: Vector3 = Vector3.ZERO) -> Array:
+	var f := _bola(1.0, aneis, lados, PI / lados)
+	var xf := _xf(pos, rot, raios)
+	var vs: PoolVector3Array = f[0]
+	var ns: PoolVector3Array = f[2]
+	var nb := xf.basis.inverse().transposed()
+	for i in vs.size():
+		vs[i] = xf.xform(vs[i])
+		ns[i] = nb.xform(ns[i]).normalized()
+	return [vs, f[1], ns]
 
 
 func _cone(r: float, h: float, lados: int = 5) -> Array:
@@ -2615,46 +2630,89 @@ func _visual_do(b: Dictionary) -> int:
 	return int(b.get("especie", 0))
 
 
+## cabeca de filhote: cranio grande e redondo, focinho curto embaixo
+const CRANIO := Vector3(0, 0.4, -0.02)
+const CRANIO_R := Vector3(0.52, 0.46, 0.5)
+const FOCINHO := Vector3(0, 0.18, 0.3)
+const FOCINHO_R := Vector3(0.36, 0.2, 0.32)
+const OLHO_POS := Vector3(0.2, 0.56, 0.37)
+const SOBR_POS := Vector3(0.19, 0.77, 0.25)
+const TOPO_CAB := 0.86
+
+
+## ponto na frente de um elipsoide (c, raios) na altura y e no x pedidos
+func _na_frente(c: Vector3, rr: Vector3, x: float, y: float, fora: float = 0.0) -> Vector3:
+	var k: float = 1.0 - pow(x / rr.x, 2) - pow((y - c.y) / rr.y, 2)
+	var z: float = c.z + rr.z * sqrt(max(0.0, k))
+	return Vector3(x, y, z + fora)
+
+
+## normal do elipsoide num ponto
+func _normal_ovo(c: Vector3, rr: Vector3, p: Vector3) -> Vector3:
+	var d := p - c
+	return Vector3(d.x / (rr.x * rr.x), d.y / (rr.y * rr.y), d.z / (rr.z * rr.z)).normalized()
+
+
+## ponto no alto do cranio (x, z)
+func _no_topo(x: float, z: float) -> Vector3:
+	var k: float = 1.0 - pow(x / CRANIO_R.x, 2) - pow((z - CRANIO.z) / CRANIO_R.z, 2)
+	return Vector3(x, CRANIO.y + CRANIO_R.y * sqrt(max(0.0, k)), z)
+
+
+## tirinha curva (sorriso, sobrancelha): tubinhos ligando os pontos
+func _tira(pts: Array, r: float, cor: Color, lados: int = 6) -> void:
+	for i in pts.size() - 1:
+		_mb_add(_seg(pts[i], pts[i + 1], r, r, lados), Transform(), cor)
+	for i in range(1, pts.size() - 1):
+		_mb_add(_bola(r, 2, lados), _xf(pts[i]), cor)
+
+
 func _montar_malhas_dino() -> void:
 	for v in 5:
 		malhas_dino.append(_malhas_visual(v))
 	# pecas iguais para todos
+	# olho: branco grande; pupila enorme com dois brilhos (olhar de filhote)
 	_mb_ini()
-	_mb_add(_bola(1.0, 3, 8), _xf(Vector3.ZERO, Vector3.ZERO, Vector3(0.15, 0.17, 0.1)), Color(1, 1, 1))
+	_mb_add(_ovo(Vector3.ZERO, Vector3(0.16, 0.185, 0.1), 5, 14), Transform(), Color(1, 1, 1))
 	pecas["olho"] = _mb_fim()
 	_mb_ini()
-	_mb_add(_bola(1.0, 2, 7), _xf(Vector3.ZERO, Vector3.ZERO, Vector3(0.085, 0.1, 0.04)), Color("#1E1222"))
-	_mb_add(_bola(0.028, 2, 5), _xf(Vector3(-0.028, 0.035, 0.035)), Color(1, 1, 1))
+	_mb_add(_ovo(Vector3.ZERO, Vector3(0.105, 0.125, 0.04), 4, 12), Transform(), Color("#1E1428"))
+	_mb_add(_ovo(Vector3(0, -0.035, 0.012), Vector3(0.07, 0.06, 0.035), 3, 10), Transform(), Color("#43305E"))
+	_mb_add(_ovo(Vector3(-0.036, 0.048, 0.03), Vector3(0.04, 0.04, 0.016), 3, 10), Transform(), Color(1, 1, 1))
+	_mb_add(_ovo(Vector3(0.04, -0.05, 0.03), Vector3(0.02, 0.02, 0.012), 2, 8), Transform(), Color(1, 1, 1))
 	pecas["pupila"] = _mb_fim()
 	_mb_ini()
 	for s in [-1.0, 1.0]:
 		for g in [-1.0, 1.0]:
-			_mb_add(_bloco(Vector3(0.26, 0.055, 0.05), 0.3), _xf(Vector3(s * 0.24, 0.58, 0.44), Vector3(-0.45, 0, g * 0.8)), Color("#1E1222"))
+			_mb_add(_bloco(Vector3(0.24, 0.055, 0.05), 0.3), _xf(Vector3(s * OLHO_POS.x, OLHO_POS.y, OLHO_POS.z + 0.1), Vector3(-0.3, 0, g * 0.8)),
+				Color("#1E1428"))
 	pecas["olhos_x"] = _mb_fim()
 	_mb_ini()
-	_mb_add(_bloco(Vector3(0.24, 0.05, 0.42), 0.4), _xf(Vector3(0, 0, 0.21)), Color("#FF6F8E"))
+	_mb_add(_ovo(Vector3(0, 0, 0.2), Vector3(0.12, 0.035, 0.21), 3, 10), Transform(), Color("#FF6F8E"))
+	_mb_add(_bloco(Vector3(0.016, 0.02, 0.26), 0.3), _xf(Vector3(0, 0.03, 0.2)), Color("#E0466B"))
 	pecas["lingua"] = _mb_fim()
 	_mb_ini()
-	_mb_add(_bola(0.17, 3, 7), Transform(), Color("#FF8C8C"))
-	_mb_add(_bola(0.05, 2, 5), _xf(Vector3(-0.06, 0.1, 0.06)), Color("#FFD0D0"))
+	_mb_add(_ovo(Vector3.ZERO, Vector3(0.17, 0.17, 0.17), 4, 10), Transform(), Color("#FF8C8C"))
+	_mb_add(_ovo(Vector3(-0.06, 0.1, 0.06), Vector3(0.05, 0.05, 0.05), 2, 6), Transform(), Color("#FFD0D0"))
 	pecas["galo"] = _mb_fim()
 	_mb_ini()
 	_mb_add(_chapa(_estrela_pol(0.13, 0.06), 0.05), Transform(), C_AMARELO)
 	pecas["estrela"] = _mb_fim()
-	# capacete de obra
+	# capacete de obra (cobre o cranio todo)
 	_mb_ini()
-	_mb_add(_torno([Vector2(0, 0), Vector2(0.53, 0), Vector2(0.53, 0.08), Vector2(0.47, 0.3), Vector2(0.3, 0.45), Vector2(0, 0.49)], 8, PI / 8),
+	_mb_add(_torno([Vector2(0, 0), Vector2(0.56, 0), Vector2(0.56, 0.08), Vector2(0.5, 0.3), Vector2(0.32, 0.46), Vector2(0, 0.5)], 12, PI / 12),
 		Transform(), Color("#FFD21F"))
-	_mb_add(_torno([Vector2(0, -0.02), Vector2(0.72, -0.02), Vector2(0.7, 0.04), Vector2(0, 0.04)], 8, PI / 8), Transform(), Color("#FFB800"))
-	_mb_add(_bloco(Vector3(0.12, 0.09, 0.8), 0.3), _xf(Vector3(0, 0.44, 0)), Color("#F2A900"))
+	_mb_add(_torno([Vector2(0, -0.02), Vector2(0.7, -0.02), Vector2(0.68, 0.04), Vector2(0, 0.04)], 12, PI / 12), Transform(), Color("#FFB800"))
+	_mb_add(_bloco(Vector3(0.12, 0.09, 0.84), 0.3), _xf(Vector3(0, 0.45, 0)), Color("#F2A900"))
 	pecas["capacete"] = _mb_fim()
 	# coroa do dourado
 	_mb_ini()
-	_mb_add(_torno([Vector2(0, 0), Vector2(0.33, 0), Vector2(0.35, 0.16), Vector2(0, 0.16)], 8, PI / 8), Transform(), Color("#FFD94A"))
+	_mb_add(_torno([Vector2(0, 0), Vector2(0.36, 0), Vector2(0.38, 0.16), Vector2(0, 0.16)], 10, PI / 10), Transform(), Color("#FFD94A"))
 	for k in 5:
 		var a = TAU * k / 5.0
-		_mb_add(_cone(0.08, 0.24, 4), _xf(Vector3(sin(a) * 0.28, 0.14, cos(a) * 0.28)), Color("#FFE45C"))
-	_mb_add(_icosa(0.07), _xf(Vector3(0, 0.08, 0.34)), C_VERMELHO)
+		_mb_add(_cone(0.08, 0.24, 6), _xf(Vector3(sin(a) * 0.3, 0.14, cos(a) * 0.3)), Color("#FFE45C"))
+		_mb_add(_ovo(Vector3(sin(a) * 0.3, 0.4, cos(a) * 0.3), Vector3(0.04, 0.04, 0.04), 2, 6), Transform(), Color("#FFF3A0"))
+	_mb_add(_icosa(0.07), _xf(Vector3(0, 0.08, 0.37)), C_VERMELHO)
 	pecas["coroa"] = _mb_fim()
 	# aviso "!" do espinhudo
 	_mb_ini()
@@ -2674,28 +2732,34 @@ func _malhas_visual(v: int) -> Dictionary:
 	var barriga: Color = cs[1]
 	var mancha: Color = cs[2]
 	var enfeite: Color = cs[3]
+	var bochecha: Color = corpo.linear_interpolate(Color("#FF5C8A"), 0.55).lightened(0.1)
+	var escuro := Color("#2A1430")
 	var m := {}
-	# ---------- corpo ----------
+	# ---------- corpo: gordinho, barriga oval clara ----------
 	_mb_ini()
-	_mb_add(_torno(PERFIL_CORPO, 8, PI / 8), Transform(), corpo)
-	for k in 4:
-		var y: float = 0.0 + k * 0.19
-		var larg: float = 0.62 - k * 0.08
-		var r := _raio_perfil(PERFIL_CORPO, y) * cos(PI / 8)
-		_mb_add(_bloco(Vector3(larg, 0.16, 0.14), 0.3), _xf(Vector3(0, y, r - 0.03), Vector3(-0.1 - k * 0.07, 0, 0)), barriga)
-	for p in [[-1.2, 0.3, 0.12], [1.25, 0.45, 0.1], [-1.4, 0.62, 0.08], [1.4, 0.08, 0.09], [-1.0, -0.05, 0.1], [2.6, 0.4, 0.12]]:
+	_mb_add(_torno(PERFIL_CORPO, 12, PI / 12), Transform(), corpo)
+	var rb := _raio_perfil(PERFIL_CORPO, 0.15) * cos(PI / 12)
+	_mb_add(_ovo(Vector3(0, 0.12, rb - 0.07), Vector3(0.36, 0.5, 0.12), 5, 12), Transform(), barriga)
+	for k in 3:
+		var y: float = -0.12 + k * 0.2
+		var w: float = 0.3 - abs(k - 1) * 0.06
+		var rz := _raio_perfil(PERFIL_CORPO, y) * cos(PI / 12) + 0.04
+		_mb_add(_bloco(Vector3(w, 0.022, 0.03), 0.3), _xf(Vector3(0, y, rz), Vector3(-0.15, 0, 0)), barriga.darkened(0.12))
+	for p in [[-1.25, 0.3, 0.11], [1.3, 0.45, 0.09], [-1.45, 0.62, 0.07], [1.45, 0.08, 0.08], [-1.0, -0.1, 0.09], [2.6, 0.4, 0.12],
+			[-2.4, 0.15, 0.1], [3.0, -0.05, 0.08]]:
 		var a: float = p[0]
 		var y: float = p[1]
-		var r := _raio_perfil(PERFIL_CORPO, y) * 0.96
-		_mb_add(_bola(float(p[2]), 2, 6), _xf(Vector3(sin(a) * r, y, cos(a) * r), Vector3(0, a, 0), Vector3(1, 1, 0.4)), mancha)
+		var r := _raio_perfil(PERFIL_CORPO, y) * 0.97
+		_mb_add(_ovo(Vector3(sin(a) * r, y, cos(a) * r), Vector3(float(p[2]), float(p[2]) * 0.9, 0.035), 3, 9, Vector3(0, a, 0)),
+			Transform(), mancha)
 	match v:
 		0, 4:
-			for k in 3:
-				_mb_add(_cone(0.11, 0.26 - k * 0.04, 4), _xf(Vector3(0, 0.75 - k * 0.24, -0.38 - k * 0.04), Vector3(-1.0, 0, 0)), enfeite)
+			for k in 4:
+				_mb_add(_cone(0.12 - k * 0.015, 0.24 - k * 0.03, 6), _xf(Vector3(0, 0.78 - k * 0.24, -0.4 - k * 0.03), Vector3(-1.05, 0, 0)), enfeite)
 		2:
 			for k in 3:
 				var y = 0.72 - k * 0.27
-				_mb_add(_chapa([Vector2(0, 0), Vector2(0.18, 0.2), Vector2(0, 0.46), Vector2(-0.18, 0.2)], 0.06),
+				_mb_add(_chapa([Vector2(0, 0), Vector2(0.19, 0.18), Vector2(0.12, 0.38), Vector2(0, 0.46), Vector2(-0.12, 0.38), Vector2(-0.19, 0.18)], 0.07),
 					_xf(Vector3(0, y, -0.4 - k * 0.05), Vector3(-0.6, PI * 0.5, 0)), enfeite if k % 2 == 0 else Color("#FFD23F"))
 		3:
 			for k in 7:
@@ -2703,78 +2767,106 @@ func _malhas_visual(v: int) -> Dictionary:
 				var y = 0.55 + 0.08 * (k % 2)
 				var r := _raio_perfil(PERFIL_CORPO, y)
 				var dir := Vector3(sin(a), 0.55, cos(a) * 0.6).normalized()
-				_mb_add(_cone(0.09, 0.36, 4), Transform(_base_y(dir), Vector3(sin(a) * r * 0.9, y, cos(a) * r * 0.9)), enfeite)
+				_mb_add(_cone(0.09, 0.34, 5), Transform(_base_y(dir), Vector3(sin(a) * r * 0.9, y, cos(a) * r * 0.9)), enfeite)
 	m["corpo"] = _mb_fim()
-	# ---------- cabeca ----------
+	# ---------- cabeca: cranio, focinho, narinas, bochechas, sorriso ----------
 	_mb_ini()
-	_mb_add(_bloco(Vector3(0.96, 0.62, 0.86), 0.24), _xf(Vector3(0, 0.36, -0.02)), corpo)
-	_mb_add(_bloco(Vector3(0.78, 0.34, 0.64), 0.26), _xf(Vector3(0, 0.21, 0.4)), corpo.lightened(0.12))
+	_mb_add(_ovo(CRANIO, CRANIO_R, 7, 16), Transform(), corpo)
+	_mb_add(_ovo(FOCINHO, FOCINHO_R, 5, 14), Transform(), corpo.lightened(0.1))
+	# boca por dentro (aparece quando o queixo abre)
+	_mb_add(_ovo(Vector3(0, 0.07, 0.29), Vector3(0.27, 0.09, 0.2), 3, 10), Transform(), Color("#5A1426"))
 	for s in [-1.0, 1.0]:
-		_mb_add(_bloco(Vector3(0.1, 0.045, 0.07), 0.3), _xf(Vector3(s * 0.14, 0.38, 0.7), Vector3(0, s * 0.3, 0)), Color("#1E1222"))
-		_mb_add(_bola(0.07, 2, 5), _xf(Vector3(s * 0.43, 0.28, 0.18), Vector3.ZERO, Vector3(0.5, 1, 1)), mancha)
-	for k in 5:
-		var x = (k - 2) * 0.13
-		_mb_add(_cone(0.045, 0.11, 4), _xf(Vector3(x, 0.06, 0.66 - abs(k - 2) * 0.04), Vector3(PI, 0, 0)), Color(1, 1, 1))
-	_mb_add(_bloco(Vector3(0.6, 0.12, 0.56), 0.2), _xf(Vector3(0, 0.07, 0.38)), Color("#5A1426"))
+		# narina
+		var pn := _na_frente(FOCINHO, FOCINHO_R, s * 0.085, 0.32)
+		_mb_add(_ovo(Vector3.ZERO, Vector3(0.034, 0.012, 0.024), 2, 8), Transform(_base_y(_normal_ovo(FOCINHO, FOCINHO_R, pn)), pn), escuro)
+		# bochecha rosada
+		var pb := _na_frente(CRANIO, CRANIO_R, s * 0.33, 0.33)
+		_mb_add(_ovo(Vector3.ZERO, Vector3(0.085, 0.014, 0.06), 3, 10), Transform(_base_y(_normal_ovo(CRANIO, CRANIO_R, pb)), pb), bochecha)
+	# pintinhas no alto e atras da cabeca (aparecem de cima)
+	for q in [Vector2(-0.24, -0.12), Vector2(0.27, -0.2), Vector2(0.1, -0.34), Vector2(-0.12, -0.36), Vector2(0.33, 0.02)]:
+		var pt := _no_topo(q.x, q.y)
+		_mb_add(_ovo(Vector3.ZERO, Vector3(0.055, 0.014, 0.05), 3, 8), Transform(_base_y(_normal_ovo(CRANIO, CRANIO_R, pt)), pt), mancha)
+	# sorriso (fica no focinho, por cima do queixo)
+	var sorri := []
+	for i in 9:
+		var u: float = (i - 4) / 4.0
+		sorri.append(_na_frente(FOCINHO, FOCINHO_R, u * 0.2, 0.1 + 0.045 * u * u, 0.004))
+	_tira(sorri, 0.017, escuro)
+	# dentinhos (o espinhudo tem mais e mais pontudos)
+	var dentes := [-0.055, 0.055]
+	if v == 3:
+		dentes = [-0.14, -0.05, 0.05, 0.14]
+	for x in dentes:
+		var pd := _na_frente(FOCINHO, FOCINHO_R, float(x), 0.1 + 0.045 * pow(float(x) / 0.2, 2), -0.012)
+		if v == 3:
+			_mb_add(_cone(0.03, 0.08, 4), _xf(pd + Vector3(0, 0.005, 0), Vector3(PI, 0, 0)), Color(1, 1, 1))
+		else:
+			_mb_add(_bloco(Vector3(0.06, 0.07, 0.03), 0.35), _xf(pd + Vector3(0, -0.03, 0), Vector3(-0.2, 0, 0)), Color(1, 1, 1))
 	match v:
-		0:
+		0, 4:
+			# cristinha arredondada no alto da cabeca
 			for k in 3:
-				var h = [0.22, 0.3, 0.22][k]
-				_mb_add(_cone(0.1, h, 4), _xf(Vector3(0, 0.64, 0.12 - k * 0.25), Vector3(-0.25, 0, 0)), enfeite)
+				var pc := _no_topo(0.0, 0.14 - k * 0.24)
+				var h: float = [0.2, 0.26, 0.2][k]
+				_mb_add(_cone(0.1, h, 6), Transform(_base_y(_normal_ovo(CRANIO, CRANIO_R, pc) + Vector3(0, 0.6, 0)), pc - Vector3(0, 0.03, 0)), enfeite)
 		1:
-			# babado (gola) com pontas, chifres na testa e no nariz
-			var c := Vector3(0, 0.62, -0.4)
-			var b := Basis(Vector3(-0.42, 0, 0))
+			# babado (gola) com bolinhas na beira, chifrinhos na testa e no nariz
+			var c := Vector3(0, 0.56, -0.38)
+			var b := Basis(Vector3(-0.5, 0, 0))
 			var pol := []
-			for k in 10:
-				var a = PI * 0.0 + TAU * k / 10.0
-				pol.append(Vector2(sin(a) * 0.86, cos(a) * 0.86))
+			for k in 14:
+				var a = TAU * k / 14.0
+				pol.append(Vector2(sin(a) * 0.84, cos(a) * 0.84))
 			_mb_add(_chapa(pol, 0.08), Transform(b, c), enfeite)
 			var pol2 := []
-			for k in 10:
-				var a = TAU * k / 10.0
+			for k in 14:
+				var a = TAU * k / 14.0
 				pol2.append(Vector2(sin(a) * 0.62, cos(a) * 0.62))
 			_mb_add(_chapa(pol2, 0.1), Transform(b, c + b.xform(Vector3(0, 0, 0.01))), enfeite.darkened(0.12))
-			for k in 10:
-				var a = TAU * (k + 0.5) / 10.0
+			for k in 12:
+				var a = TAU * (k + 0.5) / 12.0
 				var d := Vector3(sin(a), cos(a), 0)
 				if d.y < -0.3:
 					continue
-				_mb_add(_cone(0.1, 0.22, 4), Transform(b * _base_y(d), c + b.xform(d * 0.84)), mancha)
+				_mb_add(_ovo(c + b.xform(d * 0.86), Vector3(0.09, 0.09, 0.07), 3, 8), Transform(), mancha)
 			for s in [-1.0, 1.0]:
-				_mb_add(_cone(0.075, 0.5, 6), _xf(Vector3(s * 0.25, 0.66, 0.2), Vector3(0.95, 0, -s * 0.25)), C_CREME)
-			_mb_add(_cone(0.06, 0.22, 5), _xf(Vector3(0, 0.36, 0.62), Vector3(0.5, 0, 0)), C_CREME)
+				var ph := _no_topo(s * 0.2, 0.2)
+				_mb_add(_cone(0.075, 0.34, 8), _xf(ph - Vector3(0, 0.04, 0), Vector3(0.75, 0, -s * 0.25)), C_CREME)
+			var pn2 := _na_frente(FOCINHO, FOCINHO_R, 0.0, 0.33)
+			_mb_add(_cone(0.06, 0.18, 8), _xf(pn2 + Vector3(0, -0.02, -0.04), Vector3(0.45, 0, 0)), C_CREME)
 		2:
 			for k in 3:
-				_mb_add(_chapa([Vector2(0, 0), Vector2(0.16, 0.17), Vector2(0, 0.4), Vector2(-0.16, 0.17)], 0.06),
-					_xf(Vector3(0, 0.62 - k * 0.04, 0.05 - k * 0.27), Vector3(-0.3, PI * 0.5, 0)), enfeite if k % 2 == 0 else Color("#FFD23F"))
+				var pp := _no_topo(0.0, 0.08 - k * 0.26)
+				_mb_add(_chapa([Vector2(0, 0), Vector2(0.15, 0.15), Vector2(0.1, 0.32), Vector2(0, 0.38), Vector2(-0.1, 0.32), Vector2(-0.15, 0.15)], 0.06),
+					_xf(pp - Vector3(0, 0.05, 0), Vector3(-0.3 - k * 0.25, PI * 0.5, 0)), enfeite if k % 2 == 0 else Color("#FFD23F"))
 		3:
 			for k in 9:
 				var a = -1.35 + k * 0.3375
 				var dir := Vector3(sin(a), cos(a) * 0.95, -0.45).normalized()
-				_mb_add(_cone(0.085, 0.34, 4), Transform(_base_y(dir), Vector3(0, 0.38, -0.08) + dir * 0.36), enfeite)
+				_mb_add(_cone(0.085, 0.32, 5), Transform(_base_y(dir), CRANIO + Vector3(0, -0.02, -0.06) + dir * 0.42), enfeite)
 	m["cabeca"] = _mb_fim()
-	# ---------- queixo ----------
+	# ---------- queixo (abre e fecha; claro como a barriga) ----------
 	_mb_ini()
-	_mb_add(_bloco(Vector3(0.72, 0.15, 0.72), 0.3), _xf(Vector3(0, -0.07, 0.36)), corpo.lightened(0.06))
-	_mb_add(_bloco(Vector3(0.58, 0.05, 0.6), 0.3), _xf(Vector3(0, -0.15, 0.34)), barriga)
-	for k in 4:
-		var x = (k - 1.5) * 0.15
-		_mb_add(_cone(0.04, 0.09, 4), _xf(Vector3(x, 0.0, 0.64 - abs(k - 1.5) * 0.05)), Color(1, 1, 1))
+	_mb_add(_ovo(Vector3(0, -0.05, 0.3), Vector3(0.32, 0.11, 0.25), 4, 12), Transform(), barriga)
+	# chao da boca e a linguinha (aparecem quando abre)
+	_mb_add(_ovo(Vector3(0, 0.0, 0.28), Vector3(0.27, 0.065, 0.21), 3, 12), Transform(), Color("#6A1A2E"))
+	_mb_add(_ovo(Vector3(0, 0.04, 0.3), Vector3(0.14, 0.035, 0.13), 3, 10), Transform(), Color("#FF7A94"))
 	m["queixo"] = _mb_fim()
-	# ---------- sobrancelha ----------
+	# ---------- sobrancelha: arquinho ----------
 	_mb_ini()
-	_mb_add(_bloco(Vector3(0.28, 0.075, 0.1), 0.4), Transform(), corpo.darkened(0.5))
+	_tira([Vector3(-0.08, -0.014, 0), Vector3(-0.035, 0.01, 0.004), Vector3(0.035, 0.01, 0.004), Vector3(0.08, -0.014, 0)], 0.018,
+		corpo.darkened(0.55), 6)
 	m["sobr"] = _mb_fim()
-	# ---------- bracos (um de cada lado) ----------
+	# ---------- bracinhos curtos com maozinha redonda ----------
 	for s in [-1, 1]:
 		_mb_ini()
-		var mao := Vector3(s * 0.2, -0.5, 0.6)
-		_mb_add(_seg(Vector3.ZERO, mao, 0.11, 0.085, 6), Transform(), corpo)
-		_mb_add(_bloco(Vector3(0.22, 0.13, 0.22), 0.3), _xf(mao + Vector3(0, -0.03, 0.04)), corpo.lightened(0.06))
+		var mao := Vector3(s * 0.16, -0.44, 0.5)
+		_mb_add(_seg(Vector3.ZERO, mao, 0.12, 0.1, 9), Transform(), corpo)
+		_mb_add(_ovo(Vector3.ZERO, Vector3(0.12, 0.12, 0.12), 3, 9), Transform(), corpo)
+		_mb_add(_ovo(mao + Vector3(0, -0.02, 0.03), Vector3(0.12, 0.1, 0.12), 4, 10), Transform(), corpo.lightened(0.08))
 		for k in 3:
-			var gx = (k - 1) * 0.07
-			_mb_add(_cone(0.033, 0.11, 4), _xf(mao + Vector3(gx, -0.05, 0.15), Vector3(PI * 0.5 + 0.4, 0, 0)), C_CREME)
+			var gx = (k - 1) * 0.065
+			_mb_add(_cone(0.028, 0.075, 5), _xf(mao + Vector3(gx, -0.06, 0.12), Vector3(PI * 0.5 + 0.5, 0, 0)), C_CREME)
 		m["braco%d" % s] = _mb_fim()
 	return m
 
@@ -2802,7 +2894,7 @@ func _montar_rig(pai: Node) -> Dictionary:
 	r["queixo"] = qx
 	r["queixo_mi"] = _mi(qx, null, mat)
 	var li := Spatial.new()
-	li.translation = Vector3(0, 0.02, 0.18)
+	li.translation = Vector3(0, 0.05, 0.12)
 	qx.add_child(li)
 	_sem_sombra(_mi(li, pecas.lingua, liso))
 	r["lingua"] = li
@@ -2811,19 +2903,19 @@ func _montar_rig(pai: Node) -> Dictionary:
 	r["sobr"] = []
 	for s in [-1.0, 1.0]:
 		var o := Spatial.new()
-		o.translation = Vector3(s * 0.24, 0.58, 0.36)
-		o.rotation.x = -0.45
+		o.translation = Vector3(s * OLHO_POS.x, OLHO_POS.y, OLHO_POS.z)
+		o.rotation = Vector3(-0.3, s * 0.22, 0)
 		cab.add_child(o)
 		_mi(o, pecas.olho, mat)
 		var pu := Spatial.new()
-		pu.translation = Vector3(0, -0.01, 0.075)
+		pu.translation = Vector3(0, -0.01, 0.072)
 		o.add_child(pu)
 		_sem_sombra(_mi(pu, pecas.pupila, liso))
 		r.olhos.append(o)
 		r.pupilas.append(pu)
 		var sb := Spatial.new()
-		sb.translation = Vector3(s * 0.24, 0.8, 0.32)
-		sb.rotation.x = -0.45
+		sb.translation = Vector3(s * SOBR_POS.x, SOBR_POS.y, SOBR_POS.z)
+		sb.rotation.x = -0.9
 		cab.add_child(sb)
 		r.sobr.append({"no": sb, "mi": _mi(sb, null, mat), "lado": s})
 	r["olhos_x"] = _mi(cab, pecas.olhos_x, mat)
@@ -2833,20 +2925,21 @@ func _montar_rig(pai: Node) -> Dictionary:
 		piv.translation = Vector3(s * 0.42, 0.6, 0.18)
 		sobe.add_child(piv)
 		r.bracos.append({"no": piv, "mi": _mi(piv, null, mat), "lado": s})
-	r["galo"] = _mi(cab, pecas.galo, mat, Vector3(0.08, 0.68, 0.16))
+	r["galo"] = _mi(cab, pecas.galo, mat, _no_topo(0.1, 0.06) - Vector3(0, 0.04, 0))
 	var est := Spatial.new()
-	est.translation = Vector3(0, 1.02, 0.05)
+	est.translation = Vector3(0, TOPO_CAB + 0.28, 0.0)
 	cab.add_child(est)
 	for k in 3:
 		var a = TAU * k / 3.0
 		var e := _sem_sombra(_mi(est, pecas.estrela, mat_brilho, Vector3(sin(a) * 0.45, 0, cos(a) * 0.45)))
 		e.rotation.y = a
 	r["estrelas"] = est
-	r["capacete"] = _mi(cab, pecas.capacete, mat, Vector3(0, 0.62, -0.02))
-	r["coroa"] = _mi(cab, pecas.coroa, mat, Vector3(0, 0.66, 0.0))
+	r["capacete"] = _mi(cab, pecas.capacete, mat, Vector3(0, 0.72, -0.06))
+	r.capacete.rotation.x = -0.22
+	r["coroa"] = _mi(cab, pecas.coroa, mat, Vector3(0, 0.7, -0.02))
 	var al := Spatial.new()
 	sobe.add_child(al)
-	al.translation = Vector3(0.0, 2.55, 0.1)
+	al.translation = Vector3(0.0, 2.72, 0.1)
 	_sem_sombra(_mi(al, pecas.alerta, mat))
 	r["alerta"] = al
 	raiz.visible = false
@@ -2955,17 +3048,17 @@ func _aplicar_pose(r: Dictionary, p: Dictionary) -> void:
 	var lg: float = p.lingua
 	r.lingua.visible = lg > 0.02
 	r.lingua.scale = Vector3(1, 1, 0.3 + lg * 0.9)
-	r.lingua.translation = Vector3(0, 0.02, 0.18 + lg * 0.2)
+	r.lingua.translation = Vector3(0, 0.05, 0.12 + lg * 0.22)
 	for k in 2:
 		var o: Spatial = r.olhos[k]
 		o.visible = not p.x
 		o.scale = Vector3(p.olho.x, max(0.06, p.olho.y), 1.0)
-		r.pupilas[k].translation = Vector3(float(p.olhar) * 0.05, -0.01, 0.075)
+		r.pupilas[k].translation = Vector3(float(p.olhar) * 0.045, -0.01, 0.072)
 		r.pupilas[k].scale = Vector3.ONE * float(p.pupila)
 		var sb: Dictionary = r.sobr[k]
 		var lado: float = sb.lado
-		sb.no.translation = Vector3(lado * 0.24 + float(p.olhar) * 0.03, 0.8 + float(p.sobr_y), 0.32)
-		sb.no.rotation = Vector3(-0.45, 0, lado * float(p.sobr))
+		sb.no.translation = Vector3(lado * SOBR_POS.x + float(p.olhar) * 0.03, SOBR_POS.y + float(p.sobr_y), SOBR_POS.z - float(p.sobr_y) * 0.6)
+		sb.no.rotation = Vector3(-0.9, lado * 0.2, lado * float(p.sobr))
 		var br: Dictionary = r.bracos[k]
 		var a: float = p.bracos[k]
 		br.no.rotation = Vector3(-a, 0, -float(br.lado) * a * 0.35)
@@ -2979,7 +3072,7 @@ func _aplicar_pose(r: Dictionary, p: Dictionary) -> void:
 	r.coroa.visible = p.coroa and not p.capacete
 	r.coroa.rotation.z = 0.08 * sin(t * 3.0)
 	r.alerta.visible = p.alerta
-	r.alerta.translation.y = 2.55 + 0.1 * sin(t * 5.0)
+	r.alerta.translation.y = 2.72 + 0.1 * sin(t * 5.0)
 	r.alerta.scale = Vector3.ONE * (1.0 + 0.12 * abs(sin(t * 6.0)))
 	r.mat.set_shader_param("flash", p.flash)
 	r.mat.set_shader_param("tom", p.tom)
@@ -3022,8 +3115,8 @@ func _topo_cabeca(i: int) -> Vector3:
 	var r: Dictionary = buracos[i].rig
 	var b: Dictionary = buracos[i].b
 	_aplicar_pose(r, _pose_dino(b, float(b.get("semente", 0.0))))
-	var y := 0.98 if bool(b.capacete) else 0.74
-	return r.cabeca.global_transform.xform(Vector3(0, y, 0.12))
+	var y := 1.14 if bool(b.capacete) else TOPO_CAB
+	return r.cabeca.global_transform.xform(Vector3(0, y, 0.06))
 
 
 ## o capacete sai voando girando

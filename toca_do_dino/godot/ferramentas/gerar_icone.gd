@@ -22,6 +22,11 @@ func _ready() -> void:
 	rt.b.piscar = 2.0
 	rt.b.fase = "sobe"
 	rt.b.tf = m.T_SOBE * 0.6
+	# camera mais perto: o filhote ocupa o icone
+	for c in rt.vp.get_children():
+		if c is Camera:
+			c.fov = 21.0
+			c.look_at_from_position(Vector3(0, 5.0, 5.8), Vector3(0, 1.2, 0), Vector3.UP)
 	# moldura de quinas cortadas por cima
 	vp = Viewport.new()
 	vp.size = Vector2(512, 512)
