@@ -119,7 +119,7 @@ O jogo usa o **Godot 3.6** com **GLES2**, o renderizador mais leve: roda em TV B
 | **PC** | Windows | 3D desenhado em 1,5× e reduzido (**bordas lisas**), **sombras de verdade**, **brilho** nas lâmpadas, no sol e no fogo, luz em cada ponto, texturas com o dobro de detalhe |
 | **PC MÁXIMA** | PC com placa de vídeo | 3D em 2×, sombras mais longe e mais suaves, mais público e mais detalhe |
 
-**AUTOMÁTICA** (padrão) usa **TV BOX** no Android e **PC** no Windows. Na TV Box ela mede os quadros por segundo na vitrine e, se ficar abaixo de ~38, passa sozinha para **TV BOX LEVE** e grava (aparece "AUTOMÁTICA (TV BOX LEVE)" no menu; escolher a AUTOMÁTICA de novo mede outra vez). Para ver no PC como fica na TV Box: `godot --path . --qualidade=tvbox` (ou `leve`, `pc`, `pc_max`).
+**AUTOMÁTICA** (padrão) usa **TV BOX** no Android e **PC** no Windows. Ela mede os quadros por segundo na vitrine e, se ficar abaixo de ~38, desce um nível sozinha (TV Box → **TV BOX LEVE**; PC fraco → **TV BOX**) e grava (aparece, por exemplo, "AUTOMÁTICA (TV BOX LEVE)" no menu; escolher a AUTOMÁTICA de novo mede outra vez). Para ver no PC como fica na TV Box: `godot --path . --qualidade=tvbox` (ou `leve`, `pc`, `pc_max`).
 
 **APK, no Windows:** clique duas vezes em **`gerar_apk.bat`**. Ele acha o Godot 3.6 (ou pergunta onde está, só na primeira vez), confere a preparação e gera `exportado/corrida_de_saco.apk`.
 

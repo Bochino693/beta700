@@ -22,9 +22,9 @@ extends Spatial
 ##  sai do chao. No menu, COMO A CRIANCA PULA: PULO DE VERDADE (TAPETE): pular
 ##  rapido nunca derruba e emendar um pulo no outro e PERFEITO.
 ##
-##  QUALIDADE DA IMAGEM (menu): AUTOMATICA usa TV BOX no Android (e passa para
-##  TV BOX LEVE sozinha se a TV Box nao aguentar) e PC no Windows (imagem maior
-##  reduzida = bordas lisas, sombras de verdade e brilho nas luzes).
+##  QUALIDADE DA IMAGEM (menu): AUTOMATICA usa TV BOX no Android e PC no
+##  Windows (imagem maior reduzida = bordas lisas, sombras de verdade e brilho
+##  nas luzes); se a maquina nao aguentar, desce um nivel sozinha.
 ##  Para testar no PC: --qualidade=leve, tvbox, pc ou pc_max.
 ##
 ##  Chegou primeiro? Ouro! O tempo entra no recorde (os 5 melhores de cada
@@ -46,7 +46,7 @@ extends Spatial
 ##  F11 ou Alt+Enter: tela cheia / janela (PC).
 ## ============================================================================
 
-const VERSAO := "2.0"
+const VERSAO := "2.1"
 const W := 1920.0
 const H := 1080.0
 const MIX := 22050
@@ -165,7 +165,7 @@ var cfg := {
 	"desvios": true,
 	"qualidade": "auto",      # auto, leve, tvbox, pc, pc_max
 	"pulo": "botao",          # botao: aperta o botao | tapete: pula de verdade no tapete (Arduino)
-	"auto_leve": false,       # a AUTOMATICA mediu que a TV Box nao aguenta a TV BOX normal
+	"auto_leve": false,       # a AUTOMATICA mediu que a maquina nao aguenta e desceu um nivel
 	"vol_musica": 6,
 	"vol_efeitos": 8,
 }
@@ -337,17 +337,17 @@ func qualidade_real() -> String:
 		if OS.get_name() in ["Android", "iOS", "HTML5"]:
 			q = "leve" if bool(cfg.auto_leve) else "tvbox"
 		else:
-			q = "pc"
+			q = "tvbox" if bool(cfg.auto_leve) else "pc"
 	return q
 
 
-## AUTOMATICA na TV Box: mede os quadros na vitrine; se ficar abaixo de ~38
-## quadros por segundo, passa para TV BOX LEVE (fica gravado)
+## AUTOMATICA: mede os quadros na vitrine; se ficar abaixo de ~38 quadros por
+## segundo, desce um nivel (TV BOX -> TV BOX LEVE, PC -> TV BOX) e grava
 var _med_n := 0
 var _med_soma := 0.0
 
 func _medir_auto(delta: float) -> void:
-	if cfg.qualidade != "auto" or bool(cfg.auto_leve) or qualidade_real() != "tvbox":
+	if cfg.qualidade != "auto" or bool(cfg.auto_leve) or autoteste:
 		return
 	if estado != VITRINE or t < 6.0 or menu_aberto:
 		return

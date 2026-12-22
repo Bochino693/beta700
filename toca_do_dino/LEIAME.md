@@ -84,6 +84,7 @@ Abre com a **tecla 9 do controle remoto**, **F1** ou **M** (ou o botão de servi
 | **BURACOS (BOTÕES)** | 5, 6 ou 9 tocas — o mesmo número de botões da máquina |
 | **TEMPO DE JOGO** | 30, 45, 60 ou 90 s |
 | **DIFICULDADE** | FÁCIL · MÉDIO · DIFÍCIL (velocidade dos dinos) |
+| **QUALIDADE DA IMAGEM** | AUTOMÁTICA · TV BOX · PC (seção 4) |
 | **VOLUME DA MÚSICA / DOS EFEITOS** | 0 a 10 |
 | **APRENDER BOTÕES / BOTÕES DE FÁBRICA** | seção 2 |
 | **ZERAR RECORDES** | pede OK duas vezes |
@@ -93,6 +94,16 @@ Abre com a **tecla 9 do controle remoto**, **F1** ou **M** (ou o botão de servi
 ## 4. TV Box (APK) e PC (.exe)
 
 O jogo usa o **Godot 3.6** com **GLES2**, o renderizador mais leve: roda até em TV Box com GPU antiga (Mali-400/450).
+
+### Leve na TV Box, caprichado no PC
+Tudo o que não mexe — o cenário (serra, vulcão, morros com mata, palmeiras, samambaias, cerca de troncos, gramado com folhinhas, pegadas, ninhos, pedras), o fundo e a beirada das tocas, o sol e as nuvens — é **pintado uma vez numa imagem**; cada dino vira um **retrato pintado** que só é refeito quando ele muda de cara (pisca, leva susto, fica tonto). A cada quadro a tela só cola essas imagens: **cerca de 120 desenhos por quadro, em vez de ~2000** (16 vezes menos), o que alivia muito a GPU fraca da TV Box.
+
+| Qualidade | O que muda |
+|-----------|------------|
+| **TV BOX** | as imagens são pintadas no tamanho da tela |
+| **PC** | as imagens são pintadas no **dobro do tamanho** e reduzidas: bordas lisas, sem serrilhado |
+
+**AUTOMÁTICA** (padrão) usa TV BOX no Android e PC no Windows. Trocar a qualidade repinta na hora, sem reiniciar.
 
 **APK, no Windows:** clique duas vezes em **`gerar_apk.bat`**. Ele acha o Godot 3.6 (ou pergunta onde está, só na primeira vez), confere a preparação e gera `exportado/toca_do_dino.apk`.
 
@@ -126,3 +137,5 @@ Joga sozinho e confere a vitrine, a partida (pontos, acertos, combo, espinhudo, 
 godot --path . --autoteste
 ```
 Com `--capturas=PASTA` ele salva fotos de cada tela; com `--icone=arquivo.png` gera o ícone (512 × 512). As duas opções precisam de janela (no Linux sem tela, use `xvfb-run`).
+
+**Medir o peso:** `godot --path . --autoteste --medir` fica 8 s na vitrine e 8 s numa partida e mostra os milissegundos por quadro, as chamadas de desenho e a memória (com `--foto=/pasta/nome`, salva uma foto de cada fase).

@@ -12,6 +12,8 @@ var fase := 0
 var dados := {}
 var ult := 0
 var t_aperto := 0.0
+var foto := ""
+var fotos_tiradas := {}
 const DUR := 8.0
 
 
@@ -21,6 +23,9 @@ func _ready() -> void:
 	OS.vsync_enabled = false
 	ult = OS.get_ticks_usec()
 	print("=== medir: ", ProjectSettings.get_setting("application/config/name"), " ===")
+	for a in OS.get_cmdline_args():
+		if a.begins_with("--foto="):
+			foto = a.substr(7)
 
 
 func _tecla(sc: int) -> void:
@@ -50,6 +55,11 @@ func _process(delta: float) -> void:
 		d.dc2d += Performance.get_monitor(Performance.RENDER_2D_DRAW_CALLS_IN_FRAME)
 		d.it2d += Performance.get_monitor(Performance.RENDER_2D_ITEMS_IN_FRAME)
 		d.mat += Performance.get_monitor(Performance.RENDER_MATERIAL_CHANGES_IN_FRAME)
+	if foto != "" and t > DUR * 0.6 and not fotos_tiradas.has(nome):
+		fotos_tiradas[nome] = true
+		var img: Image = get_viewport().get_texture().get_data()
+		img.flip_y()
+		img.save_png("%s_%s.png" % [foto, nome])
 	if fase == 1:
 		t_aperto += delta
 		if t_aperto > 0.36:
