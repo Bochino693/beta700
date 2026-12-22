@@ -34,13 +34,14 @@ Corrida de saco em **3D** para **1 criança por vez**, na TV, com **botões arca
 
 Chegou primeiro? **Pódio** com o campeão no alto. O tempo entra no recorde: **os 5 melhores de cada distância**.
 
-**Personagens:** VOCÊ (camisa xadrez vermelha e chapéu de palha), ZÉ (azul, chapéu de palha), CHICA (rosa, tranças de contas com laço e flor) e TONICO (verde, boné). Na vitrine corre também o LULA (laranja). Todos com olhos que piscam, expressões (feliz, boca aberta, tonto, aflito), braços que balançam, o número nas costas e o cabelo e o chapéu que **quicam** a cada pulo.
+**Personagens:** VOCÊ (camisa vermelha e chapéu de palha), ZÉ (azul, chapéu de palha), CHICA (rosa, tranças de contas com laço e flor) e TONICO (verde, boné). Na vitrine corre também o LULA (laranja). Todos com olhos que piscam, expressões (feliz, boca aberta, tonto, aflito), braços que balançam, o número nas costas e o cabelo e o chapéu que **quicam** a cada pulo.
 
-**Visual (versão 3.0): low-poly facetado.** Tudo é feito de faces retas, cada uma com a sua luz, e os bonecos têm contorno de desenho animado:
-- **bonecos:** cabeça de 6 lados com o rosto na face da frente (olhos grandes com contorno, pupila e brilho; nariz de pirâmide; boca em D com língua), franja em pontas, camisa de 8 lados com lenço, bolso e botões, saco de estopa com vincos, remendos e laço de corda;
-- **chapéus:** chapéu de palha de 12 lados com a palha arrepiada na beirada e remendos coloridos, boné de 6 lados com aba reta;
-- **arraial:** barracas, bandeirinhas, fogueiras, público, árvores com galhos, moitas com frutinhas, pedras e tufos de flores;
-- **placar:** painéis de quinas cortadas, com borda grossa e sombra dura.
+**Visual (versão 3.1): tudo 3D, liso e colorido.** Nada de textura de pixel: cada objeto é uma peça inteira, feita de malhas lisas com cor própria, num **dia de sol** de céu azul:
+- **bonecos:** crianças gordinhas de cabeça redonda e lisa, olhos grandes de desenho animado (íris, dois brilhos e cílios na Chica), bochechas rosadas, sardas, sorriso com dentes e língua, franja em mechas, camisa com lenço e botões, mãos com dedão e o número nas costas; o saco de estopa tem a boca enrolada, faixas coloridas, remendos redondos e laço de corda;
+- **chapéus:** chapéu de palha com a copa amassada, aros de palha, fita, palha arrepiada na beirada e remendos; boné com aba larga, botão e escudo de estrela; tranças com laços cor-de-rosa e uma flor;
+- **arraial:** grama e pista com cor suave (sem quadriculado), faixas brancas, cerca com pontas coloridas, árvores de copa redonda, moitas com frutinhas, flores, barracas, bandeirinhas e público colorido (com sombra redonda no chão);
+- **obstáculos:** fardo de feno com quinas arredondadas e barbante, milho com grãos, poça de lama;
+- **placar:** painéis com espessura 3D e letras com relevo.
 
 **Fluxo:** vitrine (os amigos correndo sozinhos, "como jogar" e recordes) → aperte PULAR (ou ponha a ficha) → a câmera mostra o rosto de cada um e gira para trás da criança no **3, 2, 1** → corrida → chegada → pódio e resultado (tempo, pulos perfeitos, milhos, tropeços).
 
@@ -131,18 +132,19 @@ Abre com a **tecla 9 do controle remoto**, **F1** ou **M** (ou o botão de servi
 ## 4. TV Box (APK) e PC (.exe)
 
 O jogo usa o **Godot 3.6** com **GLES2**, o renderizador mais leve: roda em TV Box com GPU antiga. Para o 3D não pesar:
-- os personagens e o cenário são malhas **low-poly facetadas** feitas no script (poucos lados, cada face com a sua luz), com **luz desenhada (toon)** e contorno escuro; tudo o que é parado vira uma malha só por pedaço de pista;
+- os personagens e o cenário são malhas **lisas** feitas no script, com cor nos vértices (sem textura nenhuma: nada de pixel quebrado), **luz desenhada (toon)** suave e contorno escuro; tudo o que é parado vira uma malha só por pedaço de pista;
+- as sombras são **manchas redondas** no chão (leves e iguais em toda placa), não sombras calculadas;
 - o público é desenhado em lote (**MultiMesh**), a pista é dividida em pedaços de 30 m e o que está fora da câmera não é desenhado; neblina esconde o fim da pista;
-- o céu é uma cúpula desenhada (pôr do sol, nuvens e o sol com brilho), igual em toda placa de vídeo;
-- o **antisserrilhado (MSAA) fica desligado**: em várias placas GLES2 ele deixa a tela preta. No PC as bordas ficam lisas de outro jeito (abaixo).
+- o céu é uma cúpula desenhada (azul de dia, nuvens fofas e o sol com brilho), igual em toda placa de vídeo;
+- o **antisserrilhado (MSAA) fica desligado**: em várias placas GLES2 ele deixa a tela preta. No lugar dele, todas as qualidades usam o **FXAA** (alisa as bordas sem pesar) e o PC ainda desenha o 3D maior e reduz (abaixo).
 
 ### Qualidade da imagem
 | Qualidade | Para quê | O que muda |
 |-----------|----------|------------|
-| **TV BOX LEVE** | TV Box mais fraca (ex.: Aquário STV-2000, 1 GB) | 3D em 75 % da tela, malhas com menos detalhe, metade do público, vê até 60 m |
-| **TV BOX** | TV Box comum (ex.: Aquário STV-3000, Mali-450 / S905W) | tela cheia, ~55 % menos vértices que o PC, vê até 74 m |
-| **PC** | Windows | 3D desenhado em 1,5× e reduzido (**bordas lisas**), **sombras de verdade**, **brilho** nas lâmpadas, no sol e no fogo, luz em cada ponto, texturas com o dobro de detalhe |
-| **PC MÁXIMA** | PC com placa de vídeo | 3D em 2×, sombras mais longe e mais suaves, mais público e mais detalhe |
+| **TV BOX LEVE** | TV Box mais fraca (ex.: Aquário STV-2000, 1 GB) | 3D em 75 % da tela, malhas com menos detalhe, um terço do público, vê até 60 m |
+| **TV BOX** | TV Box comum (ex.: Aquário STV-3000, Mali-450 / S905W) | tela cheia, bonecos e cenário com detalhe médio, metade do público, vê até 74 m |
+| **PC** | Windows | 3D desenhado em 1,5× e reduzido (**bordas bem lisas**), malhas com todo o detalhe, público cheio, luz calculada em cada ponto |
+| **PC MÁXIMA** | PC com placa de vídeo | 3D em 2×, ainda mais detalhe nas curvas, mais público, vê até 110 m |
 
 **AUTOMÁTICA** (padrão) usa **TV BOX** no Android e **PC** no Windows. Ela mede os quadros por segundo na vitrine e, se ficar abaixo de ~38, desce um nível sozinha (TV Box → **TV BOX LEVE**; PC fraco → **TV BOX**) e grava (aparece, por exemplo, "AUTOMÁTICA (TV BOX LEVE)" no menu; escolher a AUTOMÁTICA de novo mede outra vez). Para ver no PC como fica na TV Box: `godot --path . --qualidade=tvbox` (ou `leve`, `pc`, `pc_max`).
 

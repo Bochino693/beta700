@@ -1,6 +1,6 @@
 extends Node
 ## Gera o icone do jogo (PNG 512x512) com o proprio boneco 3D do jogo
-## (o VOCE, de chapeu de palha, pulando no saco) na frente do por do sol:
+## (o VOCE, de chapeu de palha, pulando no saco) num dia de sol:
 ##   godot --path . --autoteste --icone=/pasta/icone.png
 ## (precisa do Godot com janela; no Linux sem tela use xvfb-run)
 
@@ -26,15 +26,15 @@ func _ready() -> void:
 	var mundo := World.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
-	env.ambient_light_color = Color("#FFE0C0")
-	env.ambient_light_energy = 0.32
+	env.ambient_light_color = Color("#E4F3FF")
+	env.ambient_light_energy = 0.5
 	mundo.environment = env
 	vp3.world = mundo
 	add_child(vp3)
 	var luz := DirectionalLight.new()
 	luz.rotation_degrees = Vector3(-35, 205, 0)
-	luz.light_color = Color("#FFF0DA")
-	luz.light_energy = 0.72
+	luz.light_color = Color("#FFF7EC")
+	luz.light_energy = 0.78
 	vp3.add_child(luz)
 	var cam := Camera.new()
 	cam.fov = 37.0
@@ -83,22 +83,36 @@ func _desenhar(ci: Node2D) -> void:
 	var fora := Rect2(8, 8, 496, 496)
 	var ch := 64.0
 	var fundo: PoolVector2Array = m._pts_chanfro(fora, ch)
-	m._poly(ci, fundo, Color("#8E3F8F"))
-	# por do sol facetado (aneis de 12 lados)
-	var cores := [Color("#E86A7A"), Color("#FFB36B"), Color("#FFD98A")]
-	var raios := [170.0, 120.0, 70.0]
+	m._poly(ci, fundo, Color("#3FA9FF"))
+	# ceu: degrade liso, azul vivo em cima e clarinho perto do chao
+	for q in Geometry.intersect_polygons_2d(PoolVector2Array([Vector2(0, 0), Vector2(512, 0), Vector2(512, 400), Vector2(0, 400)]), fundo):
+		var cores := PoolColorArray()
+		for p in q:
+			cores.append(Color("#2F95F5").linear_interpolate(Color("#C8EEFF"), clamp((p.y - 40.0) / 360.0, 0.0, 1.0)))
+		ci.draw_polygon(q, cores)
+	# sol redondo com brilho
+	var cs := Vector2(392, 150)
 	for k in 3:
 		var sol := PoolVector2Array()
-		for i in 12:
-			var a: float = TAU * i / 12.0 + PI / 12.0
-			sol.append(Vector2(256, 340) + Vector2(cos(a), sin(a)) * float(raios[k]))
-		var corte := Geometry.intersect_polygons_2d(sol, fundo)
-		for q in corte:
-			m._poly(ci, q, cores[k])
+		for i in 48:
+			var a: float = TAU * i / 48.0
+			sol.append(cs + Vector2(cos(a), sin(a)) * [88.0, 66.0, 46.0][k])
+		for q in Geometry.intersect_polygons_2d(sol, fundo):
+			m._poly(ci, q, [Color(1, 1, 0.85, 0.25), Color(1, 0.97, 0.75, 0.5), Color("#FFF3A6")][k])
+	# nuvens fofas
+	for nv in [[Vector2(120, 200), 1.0], [Vector2(300, 250), 0.75]]:
+		var c0: Vector2 = nv[0]
+		var e: float = nv[1]
+		for bo in [[-38, 6, 26], [-10, -10, 34], [24, -2, 30], [48, 8, 22]]:
+			m._circ(ci, c0 + Vector2(bo[0], bo[1]) * e, float(bo[2]) * e, Color("#FFFFFF"))
+		m._poly(ci, PoolVector2Array([c0 + Vector2(-64, 14) * e, c0 + Vector2(70, 14) * e, c0 + Vector2(70, 30) * e, c0 + Vector2(-64, 30) * e]), Color("#FFFFFF"))
 	# grama (cortada pela moldura)
 	var grama := PoolVector2Array([Vector2(0, 392), Vector2(512, 392), Vector2(512, 512), Vector2(0, 512)])
 	for q in Geometry.intersect_polygons_2d(grama, fundo):
-		m._poly(ci, q, Color("#6FB84A"))
+		m._poly(ci, q, Color("#5ED04A"))
+	var pista := PoolVector2Array([Vector2(190, 392), Vector2(322, 392), Vector2(420, 512), Vector2(92, 512)])
+	for q in Geometry.intersect_polygons_2d(pista, fundo):
+		m._poly(ci, q, Color("#F0AE68"))
 	ci.draw_line(Vector2(16, 394), Vector2(496, 394), Color(1, 1, 1, 0.8), 6.0)
 	# bandeirinhas
 	var pts := PoolVector2Array()
